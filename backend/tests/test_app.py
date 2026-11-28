@@ -227,7 +227,20 @@ def test_chan_mo_hinh_noi_da_lam_ma_khong_goi_tool(ctx):
     )
     st, r = call(app, "POST", "/api/chat", {"text": "trừ phòng 4 một trăm rưỡi tiền bóng đèn"}, tok)
     assert st == 200 and r["tool"] == ["them_dieu_chinh"] and len(r["ban_nhap"]) == 1
-    assert "(Hệ thống)" in bedrock.calls[1]["messages"][-1]["content"][0]["text"]
+    assert bedrock.calls[1]["messages"][-1]["content"][0]["text"].startswith("(Hệ thống")
+
+
+def test_khong_lo_ten_tool_cho_chu_tro(ctx):
+    """Lỗi thật trên AWS 28/11: sau khi bị nhắc, Nova liệt kê tên tool và 'chưa gọi tool' cho chủ trọ."""
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(
+        tra_loi("Đã trừ 50k cho phòng 4."),
+        tra_loi("Hiện chưa có bản nháp vì chưa gọi tool. Thêm khoản cộng/trừ → dùng `them_dieu_chinh`."),
+    )
+    _, r = call(app, "POST", "/api/chat", {"text": "phòng 4 trừ thêm 50k"}, tok)
+    assert "tool" not in r["tra_loi"] and "them_dieu_chinh" not in r["tra_loi"]
+    assert "nói rõ hơn" in r["tra_loi"]
 
 
 def test_khong_nhac_khi_tra_loi_binh_thuong(ctx):

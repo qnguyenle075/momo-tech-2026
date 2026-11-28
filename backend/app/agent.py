@@ -26,9 +26,14 @@ MAX_LICH_SU = 6  # số cặp hỏi-đáp giữ lại
 _NOI_DA_LAM = re.compile(
     r"(đã|vừa)\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
 )
+_LO_NOI_BO = re.compile(
+    r"\btool\b|\(Hệ thống|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong|them_dieu_chinh|lap_hoa_don"
+    r"|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don)\b", re.I
+)
 NHAC_CHUA_GOI_TOOL = (
-    "(Hệ thống) Bạn vừa nói đã thực hiện thay đổi nhưng CHƯA gọi tool nào, nên CHƯA có gì được lưu. "
-    "Nếu yêu cầu cần thay đổi dữ liệu thì gọi đúng tool ngay bây giờ. Nếu không cần thì trả lời lại cho đúng sự thật."
+    "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã thực hiện "
+    "thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Hãy gọi đúng tool ngay bây giờ. Nếu thiếu thông tin "
+    "thì hỏi lại chủ trọ MỘT câu ngắn, tự nhiên, bằng tiếng Việt. Tuyệt đối không nhắc tới 'tool', tên hàm hay hệ thống."
 )
 
 
@@ -105,7 +110,9 @@ QUY TẮC BẮT BUỘC:
    VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
    ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong khung để chủ trọ sao chép.
 7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool.
-8. Viết số tiền kiểu Việt Nam: 2.873.000đ (dấu chấm ngăn nghìn). Không nhắc tới mã ảnh (A1, A2) hay tên tool với chủ trọ."""
+8. Khoản cộng/trừ nhắc tới THÁNG TRƯỚC (vd hoàn tiền tính dư): tạo điều chỉnh vào KỲ HIỆN TẠI ({ky}) và ghi rõ
+   lý do trong mo_ta (vd "Hoàn tiền rác tính dư tháng 10"), vì hóa đơn tháng trước có thể đã thu xong.
+9. Viết số tiền kiểu Việt Nam: 2.873.000đ (dấu chấm ngăn nghìn). Không nhắc tới mã ảnh (A1, A2) hay tên tool với chủ trọ."""
 
 
 class Agent:
@@ -233,6 +240,11 @@ class Agent:
 
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
+        if _LO_NOI_BO.search(tra_loi):  # không để lộ tên tool / thông báo hệ thống cho chủ trọ
+            tra_loi = (
+                "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else
+                "Em chưa làm được yêu cầu này. Anh/chị nói rõ hơn giúp em: phòng nào, việc gì, số tiền bao nhiêu nhé?"
+            )
 
         # Lưu lịch sử dạng chữ (không lưu ảnh, không lưu tool) để giữ ngữ cảnh mà vẫn rẻ.
         lich_su = (lich_su + [{"role": "user", "text": noi_dung}, {"role": "assistant", "text": tra_loi}])[-2 * MAX_LICH_SU:]
