@@ -216,6 +216,28 @@ def test_xem_hoa_don_khong_ky_lay_hoa_don_con_no(ctx):
     assert res["con_lai"] > 0
 
 
+def test_chan_mo_hinh_noi_da_lam_ma_khong_goi_tool(ctx):
+    """Lỗi thật trên AWS 28/11: 'trừ phòng 4 một trăm rưỡi' → Nova trả lời 'Đã ghi khoản trừ' mà không gọi tool."""
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(
+        tra_loi("Tốt! Đã ghi khoản trừ 150,000 VND cho phòng P4."),  # bịa
+        goi_tool("them_dieu_chinh", {"phong": "P4", "mo_ta": "Bóng đèn", "so_tien": -150000}),
+        tra_loi("Đã tạo bản nháp trừ 150.000đ cho P4, anh/chị bấm Duyệt nhé."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "trừ phòng 4 một trăm rưỡi tiền bóng đèn"}, tok)
+    assert st == 200 and r["tool"] == ["them_dieu_chinh"] and len(r["ban_nhap"]) == 1
+    assert "(Hệ thống)" in bedrock.calls[1]["messages"][-1]["content"][0]["text"]
+
+
+def test_khong_nhac_khi_tra_loi_binh_thuong(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(tra_loi("Chào anh, em có thể giúp gì?"))
+    st, r = call(app, "POST", "/api/chat", {"text": "chào"}, tok)
+    assert st == 200 and len(bedrock.calls) == 1
+
+
 def test_tool_loi_tra_ve_cho_mo_hinh(ctx):
     app, bedrock = ctx
     tok = demo(app)

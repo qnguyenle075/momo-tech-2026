@@ -11,6 +11,7 @@ Chạy được trong Lambda (hiện tại) và đóng gói lại cho AgentCore 
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable
 
 from . import config
@@ -20,6 +21,15 @@ from .service import LoiNghiepVu, Service
 
 MAX_VONG = 6
 MAX_LICH_SU = 6  # số cặp hỏi-đáp giữ lại
+
+# Câu khẳng định đã thay đổi dữ liệu. Nếu xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa.
+_NOI_DA_LAM = re.compile(
+    r"(đã|vừa)\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
+)
+NHAC_CHUA_GOI_TOOL = (
+    "(Hệ thống) Bạn vừa nói đã thực hiện thay đổi nhưng CHƯA gọi tool nào, nên CHƯA có gì được lưu. "
+    "Nếu yêu cầu cần thay đổi dữ liệu thì gọi đúng tool ngay bây giờ. Nếu không cần thì trả lời lại cho đúng sự thật."
+)
 
 
 def _tool(name: str, desc: str, props: dict, required: list[str]) -> dict:
@@ -85,7 +95,8 @@ Nhà trọ: {prof.get('ten', '')}. Các phòng: {ds}.
 Bảng giá: {gia}.
 
 QUY TẮC BẮT BUỘC:
-1. Khi chủ trọ yêu cầu thay đổi dữ liệu, gọi tool tương ứng. Tool chỉ tạo BẢN NHÁP; nói rõ "đã tạo bản nháp, anh/chị bấm Duyệt".
+1. MỖI yêu cầu thay đổi dữ liệu (kể cả khi giống yêu cầu trước) đều phải GỌI TOOL. Tool chỉ tạo BẢN NHÁP, chưa áp dụng.
+   Chỉ được nói "đã tạo bản nháp, anh/chị bấm Duyệt" khi tool vừa trả về da_tao_ban_nhap. Không bao giờ nói "đã ghi nhận/đã trừ" khi chưa duyệt.
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
@@ -93,7 +104,8 @@ QUY TẮC BẮT BUỘC:
 6. Khi soạn tin nhắn gửi người thuê: gọi xem_hoa_don (bỏ trống ky để lấy hóa đơn còn nợ gần nhất), rồi viết tin nhắn
    VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
    ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong khung để chủ trọ sao chép.
-7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool."""
+7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool.
+8. Viết số tiền kiểu Việt Nam: 2.873.000đ (dấu chấm ngăn nghìn). Không nhắc tới mã ảnh (A1, A2) hay tên tool với chủ trọ."""
 
 
 class Agent:
@@ -157,7 +169,8 @@ class Agent:
         except (KeyError, ValueError, TypeError) as e:
             return {"loi": f"Tham số không hợp lệ: {e}"}
         nhap_moi.append(d)
-        return {"da_tao_ban_nhap": d["mo_ta"], "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
+        return {"da_tao_ban_nhap": d["mo_ta"], "trang_thai": "CHƯA áp dụng — chờ chủ trọ bấm Duyệt",
+                "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
 
     # ---------- vòng lặp ----------
 
@@ -188,6 +201,7 @@ class Agent:
         tool_da_goi: list[str] = []
         tra_loi = ""
         system = [{"text": _system(self.svc, ct)}]
+        da_nhac = False
         for _ in range(MAX_VONG):
             r = self.ai.converse(
                 ct, config.MODEL_CHAT, system=system, messages=messages,
@@ -198,6 +212,11 @@ class Agent:
             uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
             text_out = bo_the_suy_nghi("".join(c.get("text", "") for c in msg["content"]))
             if not uses:
+                # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
+                if not nhap_moi and not da_nhac and _NOI_DA_LAM.search(text_out):
+                    da_nhac = True
+                    messages.append({"role": "user", "content": [{"text": NHAC_CHUA_GOI_TOOL}]})
+                    continue
                 tra_loi = text_out
                 break
             results = []
