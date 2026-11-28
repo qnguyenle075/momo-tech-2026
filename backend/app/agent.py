@@ -122,6 +122,8 @@ QUY TẮC BẮT BUỘC:
 
 
 class Agent:
+    so_luong_song_song = 4  # số ảnh đọc cùng lúc
+
     def __init__(self, svc: Service, ai: AI, doc_anh: Callable[[str, str], dict] | None = None) -> None:
         """doc_anh(ct, s3_key) -> kết quả đọc ảnh (có cache ở tầng gọi)."""
         self.svc = svc
@@ -138,6 +140,9 @@ class Agent:
             elif name == "ghi_chi_so":
                 anh = anh_map.get(str(a.get("anh") or "").upper())
                 ma = _ma(a["phong"])
+                if anh and anh.get("phong") and anh["phong"] != ma:
+                    return {"loi": f"Ảnh {a.get('anh')} là của phòng {anh['phong']} (theo thứ tự chủ trọ nói), "
+                                   f"không phải {ma}. Gọi lại ghi_chi_so với đúng phòng."}
                 if anh and anh["doc"].get("can_chup_lai"):
                     goi_y = anh["doc"].get("goi_y") or []
                     return {"loi": f"Ảnh phòng {ma} không đọc chắc chắn được ({anh['doc'].get('ly_do_chup_lai')}). "
@@ -211,25 +216,30 @@ class Agent:
         keys = anh_keys or []
         # Đọc các ảnh SONG SONG (mỗi ảnh đồng hồ ~10 giây vì đọc 2 lần, một lần có suy nghĩ)
         if keys and self.doc_anh:
-            with ThreadPoolExecutor(max_workers=min(4, len(keys))) as ex:
+            with ThreadPoolExecutor(max_workers=max(1, min(self.so_luong_song_song, len(keys)))) as ex:
                 docs = list(ex.map(lambda k: self.doc_anh(ct, k), keys))
         else:
             docs = [{"loai": "khac"} for _ in keys]
+        phong_cua_anh = ghep_anh_voi_phong(text, len(keys)) if keys else None
         for i, (key, doc) in enumerate(zip(keys, docs), start=1):
             ma = f"A{i}"
-            anh_map[ma] = {"key": key, "doc": doc}
+            anh_map[ma] = {"key": key, "doc": doc, "phong": phong_cua_anh[i - 1] if phong_cua_anh else None}
+            # Code ghép ảnh ↔ phòng theo thứ tự chủ trọ nói; không có thì để mô hình hỏi lại
+            pg = f" — của phòng {phong_cua_anh[i - 1]}" if phong_cua_anh else ""
             if doc.get("can_chup_lai"):
                 goi_y = doc.get("goi_y") or []
                 mo_ta_anh.append(
-                    f"[Ảnh {ma}: loại={doc.get('loai')}, KHÔNG ĐỌC CHẮC CHẮN ({doc.get('ly_do_chup_lai')})"
+                    f"[Ảnh {ma}{pg}: loại={doc.get('loai')}, KHÔNG ĐỌC CHẮC CHẮN ({doc.get('ly_do_chup_lai')})"
                     + (f"; số đọc được nhưng chưa chắc: {', '.join(map(str, goi_y))}" if goi_y else "")
-                    + ". Không ghi chỉ số cho ảnh này; nói rõ ảnh của phòng nào chưa đọc được, "
+                    + ". Không ghi chỉ số cho ảnh này; nói rõ phòng nào chưa đọc được, "
                     "nêu số gợi ý (nếu có) và nhờ chủ trọ gõ lại số đúng hoặc chụp lại.]"
                 )
             else:
                 mo_ta_anh.append(
-                    f"[Ảnh {ma}: loại={doc.get('loai')}, chỉ số đọc được={doc.get('chi_so')}, "
-                    f"số tiền={doc.get('so_tien')}, độ tin cậy={doc.get('do_tin_cay')}]"
+                    f"[Ảnh {ma}{pg}: loại={doc.get('loai')}, chỉ số đọc được={doc.get('chi_so')}, "
+                    f"số tiền={doc.get('so_tien')}, độ tin cậy={doc.get('do_tin_cay')}"
+                    + (f". Gọi ghi_chi_so cho phòng {phong_cua_anh[i - 1]} với anh={ma}" if phong_cua_anh else "")
+                    + "]"
                 )
         noi_dung = (text or "").strip()
         if mo_ta_anh:
@@ -279,6 +289,7 @@ class Agent:
 
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
+        tra_loi = doi_ma_anh(tra_loi)
         if _LO_NOI_BO.search(tra_loi):  # không để lộ tên tool / thông báo hệ thống cho chủ trọ
             tra_loi = (
                 "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else
@@ -290,6 +301,25 @@ class Agent:
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su})
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
+
+
+_DS_PHONG = re.compile(r"(?:ph[oò]ng|\bp)\s*((?:\d{1,4}\s*(?:,|và|&|-|;|\s)\s*)*\d{1,4})", re.I)
+
+
+def ghep_anh_voi_phong(text: str, so_anh: int) -> list[str] | None:
+    """
+    "lần lượt phòng 3, 4, 2" + 3 ảnh → ["P3", "P4", "P2"]. Chỉ ghép khi số phòng nêu ra ĐÚNG bằng số ảnh,
+    để mô hình không phải tự đoán (lỗi thật trên AWS 28/11: gán ảnh của P4 cho P2).
+    """
+    phong: list[str] = []
+    for m in _DS_PHONG.finditer(text or ""):
+        phong += [f"P{int(x)}" for x in re.findall(r"\d{1,4}", m.group(1))]
+    return phong if phong and len(phong) == so_anh else None
+
+
+def doi_ma_anh(text: str) -> str:
+    """Không để lộ mã nội bộ A1, A2 cho chủ trọ: 'ảnh A2' / 'A2' → 'ảnh 2'."""
+    return re.sub(r"(?:ảnh\s+)?\bA(\d{1,2})\b", r"ảnh \1", text)
 
 
 def doc_anh_co_cache(store, ai: AI, files_mod) -> Callable[[str, str], dict]:

@@ -388,3 +388,36 @@ def test_gia_lap_chi_cho_demo(ctx):
     app, _ = ctx
     _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro4", "mat_khau": "matkhau123"})
     assert call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma"}, d["token"])[0] == 403
+
+
+def test_ghep_anh_voi_phong():
+    from app.agent import doi_ma_anh, ghep_anh_voi_phong
+
+    assert ghep_anh_voi_phong("lần lượt phòng 3, 4, 2", 3) == ["P3", "P4", "P2"]
+    assert ghep_anh_voi_phong("phòng 1 và 2", 2) == ["P1", "P2"]
+    assert ghep_anh_voi_phong("P5", 1) == ["P5"]
+    assert ghep_anh_voi_phong("phòng 3", 2) is None  # số phòng ≠ số ảnh → để mô hình hỏi lại
+    assert ghep_anh_voi_phong("chốt số giúp em", 1) is None
+    assert doi_ma_anh("Kiểm tra lại ảnh A2 và A3") == "Kiểm tra lại ảnh 2 và ảnh 3"
+
+
+def test_ba_anh_lan_luot_ghep_dung_phong(ctx):
+    """Lỗi thật trên AWS 28/11: 'lần lượt phòng 3, 4, 2' nhưng mô hình gán ảnh 2 (của P4) cho P2."""
+    app, bedrock = ctx
+    app.agent.so_luong_song_song = 1  # Bedrock giả trả phản hồi theo thứ tự → đọc tuần tự trong test
+    tok = demo(app)
+    keys = [call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)[1]["key"] for _ in range(3)]
+    bedrock.them(
+        *doc_dong_ho(11718), *doc_dong_ho(10111), *doc_dong_ho(12268),
+        goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": 10111, "anh": "A2"}),  # gán sai
+        goi_tool("ghi_chi_so", {"phong": "P4", "loai": "dien", "gia_tri": 10111, "anh": "A2"}),  # sửa lại
+        tra_loi("Đã tạo bản nháp cho ảnh A2."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "lần lượt phòng 3, 4, 2", "anh": keys}, tok)
+    assert st == 200
+    mo_ta = bedrock.calls[9]["messages"][-1]["content"][0]["text"]
+    assert "của phòng P3" in mo_ta and "của phòng P4" in mo_ta and "của phòng P2" in mo_ta
+    loi = bedrock.calls[10]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]["loi"]
+    assert "của phòng P4" in loi
+    assert [n["payload"]["ma"] for n in r["ban_nhap"]] == ["P4"]
+    assert "A2" not in r["tra_loi"] and "ảnh 2" in r["tra_loi"]
