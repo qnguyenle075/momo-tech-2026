@@ -70,7 +70,9 @@ export default function ChatPanel({
       const r = await api<ChatKetQua>("/api/chat", { body: { text: noiDung, anh: keys } });
       const docAnh = Object.values(r.anh || {})
         .map((d, i) =>
-          d.chi_so != null
+          d.can_chup_lai
+            ? `Ảnh ${i + 1}: mờ, cần chụp lại`
+            : d.chi_so != null
             ? `Ảnh ${i + 1}: đọc được ${d.chi_so.toLocaleString("vi-VN")} (tin cậy ${Math.round((d.do_tin_cay || 0) * 100)}%)`
             : d.so_tien != null
               ? `Ảnh ${i + 1}: biên lai ${d.so_tien.toLocaleString("vi-VN")}đ`

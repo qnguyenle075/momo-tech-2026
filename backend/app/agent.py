@@ -105,7 +105,9 @@ QUY TẮC BẮT BUỘC:
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
-5. Nếu ảnh có độ tin cậy thấp hoặc chỉ số có vẻ sai, vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
+5. Ảnh ghi "KHÔNG ĐỌC ĐƯỢC — cần chụp lại": KHÔNG ghi chỉ số, nói rõ ảnh của phòng nào bị mờ và nhờ chụp lại
+   (gợi ý: đủ sáng, chụp thẳng, rõ các chữ số trắng). Ảnh khác trong cùng tin nhắn vẫn xử lý bình thường.
+   Chỉ số có vẻ bất thường thì vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
 6. Khi soạn tin nhắn gửi người thuê: gọi xem_hoa_don (bỏ trống ky để lấy hóa đơn còn nợ gần nhất), rồi viết tin nhắn
    VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
    ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong khung để chủ trọ sao chép.
@@ -131,6 +133,9 @@ class Agent:
                 d = svc.de_xuat_tao_nha_tro(ct, a)
             elif name == "ghi_chi_so":
                 anh = anh_map.get(str(a.get("anh") or "").upper())
+                if anh and anh["doc"].get("can_chup_lai"):
+                    return {"loi": f"Ảnh này không đọc chắc chắn được ({anh['doc'].get('ly_do_chup_lai')}). "
+                                   f"KHÔNG ghi chỉ số; hãy nhờ chủ trọ chụp lại ảnh phòng {_ma(a['phong'])} rõ hơn."}
                 d = svc.de_xuat_chi_so(ct, a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
                                        anh_key=anh["key"] if anh else None,
                                        do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None)
@@ -188,10 +193,16 @@ class Agent:
             ma = f"A{i}"
             doc = self.doc_anh(ct, key) if self.doc_anh else {"loai": "khac"}
             anh_map[ma] = {"key": key, "doc": doc}
-            mo_ta_anh.append(
-                f"[Ảnh {ma}: loại={doc.get('loai')}, chỉ số đọc được={doc.get('chi_so')}, "
-                f"số tiền={doc.get('so_tien')}, độ tin cậy={doc.get('do_tin_cay')}]"
-            )
+            if doc.get("can_chup_lai"):
+                mo_ta_anh.append(
+                    f"[Ảnh {ma}: loại={doc.get('loai')}, KHÔNG ĐỌC ĐƯỢC — cần chụp lại ({doc.get('ly_do_chup_lai')}). "
+                    f"Không ghi chỉ số cho ảnh này; nhờ chủ trọ chụp lại ảnh của phòng tương ứng.]"
+                )
+            else:
+                mo_ta_anh.append(
+                    f"[Ảnh {ma}: loại={doc.get('loai')}, chỉ số đọc được={doc.get('chi_so')}, "
+                    f"số tiền={doc.get('so_tien')}, độ tin cậy={doc.get('do_tin_cay')}]"
+                )
         noi_dung = (text or "").strip()
         if mo_ta_anh:
             noi_dung = (noi_dung + "\n\n" + "\n".join(mo_ta_anh)).strip()

@@ -69,7 +69,7 @@ export type ChatKetQua = {
   tra_loi: string;
   ban_nhap: BanNhap[];
   tool: string[];
-  anh: Record<string, { loai?: string; chi_so?: number | null; so_tien?: number | null; do_tin_cay?: number }>;
+  anh: Record<string, { loai?: string; chi_so?: number | null; so_tien?: number | null; do_tin_cay?: number; can_chup_lai?: boolean }>;
 };
 
 export class ApiLoi extends Error {

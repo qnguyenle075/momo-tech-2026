@@ -176,6 +176,36 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     assert r["ket_qua"] == "chua_thay_tien_ve"
 
 
+def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
+    """Yêu cầu của đội: ảnh mờ thì yêu cầu chụp lại, không đoán số."""
+    app, bedrock = ctx
+    tok = demo(app)
+    _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
+    bedrock.them(
+        # mô hình vẫn đưa ra một con số nhưng tin cậy thấp → code phải bỏ số đó
+        json_tra_ve({"loai": "dong_ho_dien", "chi_so": 4123, "do_tin_cay": 0.4}),
+        goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 4123, "anh": "A1"}),
+        tra_loi("Ảnh phòng 1 bị mờ, anh chụp lại giúp em nhé."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "phòng 1", "anh": [up["key"]]}, tok)
+    assert st == 200 and r["ban_nhap"] == []
+    assert r["anh"]["A1"]["can_chup_lai"] is True and r["anh"]["A1"]["chi_so"] is None
+    assert "cần chụp lại" in bedrock.calls[1]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
+    res = bedrock.calls[2]["messages"][-1]["content"][0]["toolResult"]
+    assert res["status"] == "error" and "chụp lại" in res["content"][0]["json"]["loi"]
+
+
+def test_chuan_hoa_doc_anh():
+    from app.ai import chuan_hoa_doc_anh
+
+    assert chuan_hoa_doc_anh({"loai": "dong_ho_dien", "chi_so": 11718, "do_tin_cay": 0.95})["can_chup_lai"] is False
+    d = chuan_hoa_doc_anh({"loai": "dong_ho_nuoc", "chi_so": None, "do_tin_cay": 0.9})
+    assert d["can_chup_lai"] is True and d["ly_do_chup_lai"]
+    d = chuan_hoa_doc_anh({"loai": "dong_ho_nuoc", "chi_so": 801, "do_tin_cay": 0.9, "can_chup_lai": True})
+    assert d["chi_so"] is None  # mô hình tự báo mờ thì không dùng số
+    assert chuan_hoa_doc_anh({"loai": "bien_lai", "so_tien": 500000, "do_tin_cay": 0.3})["can_chup_lai"] is False
+
+
 def test_tra_cuu_khong_tao_nhap(ctx):
     app, bedrock = ctx
     tok = demo(app)

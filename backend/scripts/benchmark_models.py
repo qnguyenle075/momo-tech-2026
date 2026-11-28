@@ -31,6 +31,8 @@ import boto3
 from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))  # dùng đúng prompt + luật đọc ảnh của sản phẩm
+from app.ai import PROMPT_DOC_ANH, _so_nguyen, bo_the_suy_nghi, chuan_hoa_doc_anh, tach_json  # noqa: E402
 CASES = ROOT / "benchmark_cases.json"
 IMG_DIR = ROOT.parent.parent / "demo-data" / "benchmark"
 OUT_DIR = ROOT / "results"
@@ -256,7 +258,7 @@ def run_vision(rt, model_id: str, case: dict) -> dict | None:
                     "role": "user",
                     "content": [
                         {"image": {"format": fmt, "source": {"bytes": path.read_bytes()}}},
-                        {"text": VISION_PROMPT[case["loai"]]},
+                        {"text": PROMPT_DOC_ANH if case["loai"] == "dong_ho" else VISION_PROMPT[case["loai"]]},
                     ],
                 }
             ],
@@ -266,13 +268,31 @@ def run_vision(rt, model_id: str, case: dict) -> dict | None:
         return {"id": case["file"], "ok": False, "loi": e.response["Error"]["Message"][:200]}
     ms = int((time.perf_counter() - t0) * 1000)
     text = _text_of(r["output"]["message"]["content"])
-    data = _parse_json(text) or {}
     usage = r.get("usage", {})
-    sai = check_args(case["expect"], data)
-    return {
-        "id": case["file"], "ms": ms, "in": usage.get("inputTokens", 0), "out": usage.get("outputTokens", 0),
-        "doc_duoc": data, "ok": not sai, "sai": sai,
-    }
+    base = {"id": case["file"], "ghi_chu": case.get("ghi_chu", ""), "ms": ms,
+            "in": usage.get("inputTokens", 0), "out": usage.get("outputTokens", 0)}
+    if case["loai"] != "dong_ho":
+        data = _parse_json(text) or {}
+        sai = check_args(case["expect"], data)
+        return {**base, "doc_duoc": data, "ok": not sai, "sai": sai, "ket_qua": "dung" if not sai else "sai"}
+
+    # Đồng hồ: xử lý giống hệt sản phẩm (cùng prompt, cùng luật chụp lại)
+    d = tach_json(bo_the_suy_nghi(text)) or {"loai": "khac"}
+    d["chi_so"] = _so_nguyen(d.get("chi_so"))
+    try:
+        d["do_tin_cay"] = max(0.0, min(1.0, float(d.get("do_tin_cay", 0))))
+    except (TypeError, ValueError):
+        d["do_tin_cay"] = 0.0
+    d = chuan_hoa_doc_anh(d)
+    dung = case["expect"]["chi_so"]
+    if d["can_chup_lai"]:
+        # Xin chụp lại ảnh khó là hành vi đúng; ảnh rõ mà xin chụp lại thì tính là trượt (nhưng không nguy hiểm)
+        kq = "chup_lai_hop_ly" if case.get("kho") else "chup_lai_thua"
+    else:
+        kq = "dung" if d["chi_so"] == dung else "SAI_NGUY_HIEM"
+    return {**base, "doc_duoc": {k: d.get(k) for k in ("loai", "chi_so", "do_tin_cay", "ly_do_chup_lai")},
+            "mong_doi": dung, "ket_qua": kq, "ok": kq in ("dung", "chup_lai_hop_ly"),
+            "sai": [] if kq != "SAI_NGUY_HIEM" else [f"đọc {d['chi_so']}, đúng là {dung}"]}
 
 
 def summarize(name: str, rows: list[dict], gia: dict | None) -> str:
@@ -299,6 +319,7 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="chỉ liệt kê model Nova/DeepSeek có trong region")
     ap.add_argument("--models", nargs="*", help="modelId hoặc inference profile (mặc định: DEFAULT_MODELS)")
     ap.add_argument("--gia", type=Path, help="file JSON giá USD/1M token theo modelId")
+    ap.add_argument("--chi-anh", action="store_true", help="chỉ chạy phần đọc ảnh (bỏ 12 câu văn bản)")
     a = ap.parse_args()
 
     session = boto3.Session(region_name=a.region)
@@ -329,7 +350,7 @@ def main() -> int:
         invoke_id = mid if base != mid else (resolve_invoke_id(bedrock, m, a.region) or mid)
         print(f"\n=== {mid} (gọi bằng {invoke_id}) ===")
         text_rows = []
-        for c in cases["text"]:
+        for c in ([] if a.chi_anh else cases["text"]):
             r = run_text(rt, invoke_id, c)
             text_rows.append(r)
             print(f"  [{'OK ' if r['ok'] else 'SAI'}] {r['id']}: {r.get('loi') or '; '.join(r.get('sai', []))}")
@@ -341,13 +362,19 @@ def main() -> int:
                     print(f"  [BỎ QUA] {c['file']}: chưa có ảnh trong demo-data/benchmark/")
                     continue
                 vision_rows.append(r)
-                print(f"  [{'OK ' if r['ok'] else 'SAI'}] ảnh {r['id']}: {r.get('loi') or r.get('doc_duoc')}")
+                nhan = {"dung": "ĐÚNG ", "chup_lai_hop_ly": "CHỤP LẠI (ok)", "chup_lai_thua": "CHỤP LẠI (thừa)",
+                        "SAI_NGUY_HIEM": "❌ SAI NGUY HIỂM", "sai": "SAI"}.get(r.get("ket_qua"), "LỖI")
+                print(f"  [{nhan}] {r.get('ghi_chu') or r['id']}: mong {r.get('mong_doi')} → "
+                      f"{r.get('loi') or r.get('doc_duoc')}")
         else:
             print("  (model không nhận ảnh — bỏ qua phần ảnh)")
         gia = gia_all.get(mid)
         lines.append(summarize(f"{mid} [văn bản]", text_rows, gia))
         if vision_rows:
-            lines.append(summarize(f"{mid} [ảnh]", vision_rows, gia))
+            dem = {k: sum(r.get("ket_qua") == k for r in vision_rows) for k in ("dung", "chup_lai_hop_ly", "chup_lai_thua", "SAI_NGUY_HIEM")}
+            lines.append(summarize(f"{mid} [ảnh]", vision_rows, gia)
+                         + f"\n    → đúng {dem['dung']} · xin chụp lại hợp lý {dem['chup_lai_hop_ly']} · "
+                           f"chụp lại thừa {dem['chup_lai_thua']} · ❌ SAI NGUY HIỂM {dem['SAI_NGUY_HIEM']}")
         report[mid] = {"invoke_id": invoke_id, "text": text_rows, "vision": vision_rows}
 
     print("\n===== TỔNG KẾT =====")
