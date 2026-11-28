@@ -187,6 +187,19 @@ def test_tra_cuu_khong_tao_nhap(ctx):
     assert tool_result["so_phong_no"] == 2
 
 
+def test_cong_no_khi_mo_hinh_tu_dien_ky_hien_tai(ctx):
+    """Lỗi thật trên AWS 28/11: Nova điền kỳ hiện tại (chưa có hóa đơn) → trả lời sai 'không ai nợ'."""
+    app, bedrock = ctx
+    tok = demo(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    bedrock.them(goi_tool("tra_cuu_cong_no", {"ky": s["ky_hien_tai"]}),
+                 tra_loi("<response>P2 và P5 còn nợ.</response>"))
+    _, r = call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
+    res = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert res["so_phong_no"] == 0 and len(res["tat_ca_cac_ky"]) == 2 and "mọi kỳ" in res["ghi_chu"]
+    assert r["tra_loi"] == "P2 và P5 còn nợ."  # đã bỏ thẻ <response>
+
+
 def test_tool_loi_tra_ve_cho_mo_hinh(ctx):
     app, bedrock = ctx
     tok = demo(app)

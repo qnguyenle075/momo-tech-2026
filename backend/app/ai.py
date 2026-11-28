@@ -37,8 +37,10 @@ def chi_phi_micro_usd(model_id: str, tin: int, tout: int) -> int:
 
 
 def bo_the_suy_nghi(text: str) -> str:
-    """Nova hay chèn <thinking>...</thinking> trước câu trả lời."""
-    return re.sub(r"<thinking>.*?</thinking>", "", text, flags=re.S).strip()
+    """Nova hay chèn <thinking>...</thinking> và bọc câu trả lời trong <response>...</response>."""
+    text = re.sub(r"<thinking>.*?</thinking>", "", text, flags=re.S)
+    text = re.sub(r"</?response>", "", text)
+    return text.strip()
 
 
 def tach_json(text: str) -> dict | None:

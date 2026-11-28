@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Backend P0 xong (agent trong Lambda, 28 test qua), frontend P0 xong (build OK), có server local. CHƯA deploy lên AWS (chờ Nova hết "verifying"), CHƯA deploy Vercel.**
+> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Backend đã chạy trên AWS: Lambda + AgentCore Runtime + Nova đã kiểm thử thật, 33 test qua. Frontend P0 xong nhưng CHƯA deploy Vercel. Chưa benchmark Nova (T1), chưa có ảnh mẫu thật.**
 
 ---
 
@@ -298,6 +298,8 @@ README.md               README nộp bài (mục 11)                            
 3. Test: `cd backend && uv run pytest`.
 
 **API đang chạy (deploy 28/11):** `https://udfcd7x5bck7iqbewhk4dx3nx40bztzn.lambda-url.us-east-1.on.aws`. Webhook SePay: thêm `/webhooks/sepay` vào cuối URL này.
+**AgentCore Runtime:** `arn:aws:bedrock-agentcore:us-east-1:580538967498:runtime/phongtro_agent-xwTdw4F3V2`. Đã thử thật: chat qua AgentCore khoảng 5 giây mỗi câu, khoảng 0,015 cent mỗi lượt gọi Nova Lite.
+Bài học từ lần thử thật: Nova bọc câu trả lời trong `<response>` (đã lọc bỏ), và hay tự điền kỳ hiện tại vào tham số tra cứu (đã xử lý ở tool công nợ).
 
 **Deploy (trong CloudShell), theo thứ tự:**
 1. `cd ~/momo-tech-2026 && git pull && bash infra/deploy.sh`: tạo DynamoDB, S3, Lambda và API URL.

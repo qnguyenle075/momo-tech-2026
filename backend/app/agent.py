@@ -57,7 +57,9 @@ TOOLS = [
         "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
     }, ["phong", "mo_ta", "so_tien"]),
     _tool("lap_hoa_don", "Lập hóa đơn cho tất cả phòng trong một kỳ (hệ thống tự tính tiền). Tạo bản nháp.", {"ky": KY}, []),
-    _tool("tra_cuu_cong_no", "Xem các phòng còn nợ tiền và số tiền nợ.", {"ky": KY}, []),
+    _tool("tra_cuu_cong_no", "Xem các phòng còn nợ tiền và số tiền nợ, cộng dồn MỌI kỳ chưa trả đủ. "
+          "Chỉ điền ky khi chủ trọ hỏi rõ một tháng cụ thể.",
+          {"ky": {"type": "string", "description": "Kỳ YYYY-MM; BỎ TRỐNG để xem nợ của tất cả các kỳ"}}, []),
     _tool("tra_cuu_doanh_thu", "Xem doanh thu phải thu và đã thu trong khoảng kỳ.", {
         "tu_ky": {"type": "string"}, "den_ky": {"type": "string"}}, ["tu_ky", "den_ky"]),
     _tool("xem_hoa_don", "Xem chi tiết hóa đơn của một phòng (để giải thích hoặc soạn tin nhắn gửi người thuê).", {
@@ -115,7 +117,15 @@ class Agent:
             elif name == "lap_hoa_don":
                 d = svc.de_xuat_lap_hoa_don(ct, a.get("ky") or None)
             elif name == "tra_cuu_cong_no":
-                return svc.cong_no(ct, a.get("ky") or None)
+                ky = a.get("ky") or None
+                kq = svc.cong_no(ct, ky)
+                if ky:
+                    # Mô hình hay tự điền kỳ hiện tại → luôn kèm tổng nợ mọi kỳ để không trả lời sai "không ai nợ"
+                    tat_ca = svc.cong_no(ct)
+                    kq["ghi_chu"] = (f"Đây là nợ riêng {K.ten_ky(ky)}. Tính mọi kỳ: {tat_ca['so_phong_no']} khoản nợ, "
+                                     f"tổng {tat_ca['tong_no']} VND.")
+                    kq["tat_ca_cac_ky"] = tat_ca["chi_tiet"]
+                return kq
             elif name == "tra_cuu_doanh_thu":
                 return svc.doanh_thu(ct, a["tu_ky"], a["den_ky"])
             elif name == "xem_hoa_don":
