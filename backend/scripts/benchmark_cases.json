@@ -1,0 +1,80 @@
+{
+  "text": [
+    {
+      "id": "tao-nha-tro",
+      "prompt": "Nhà tôi có 8 phòng, mỗi phòng 2tr5, điện 3k5 một số, nước 100k một người, wifi 50k mỗi phòng",
+      "expect_tool": "tao_nha_tro",
+      "expect_args": { "so_phong": 8, "gia_phong": 2500000, "don_gia_dien": 3500, "cach_tinh_nuoc": "theo_nguoi", "don_gia_nuoc": 100000 }
+    },
+    {
+      "id": "tru-tien-sua-voi",
+      "prompt": "phòng 3 tháng này trừ 200 nghìn tiền sửa vòi nước",
+      "expect_tool": "sua_hoa_don",
+      "expect_args": { "phong": 3, "so_tien": -200000 }
+    },
+    {
+      "id": "cong-tien-xe",
+      "prompt": "P5 cộng thêm 150k tiền gửi xe",
+      "expect_tool": "sua_hoa_don",
+      "expect_args": { "phong": 5, "so_tien": 150000 }
+    },
+    {
+      "id": "tru-tieng-long",
+      "prompt": "trừ phòng 1 một trăm rưỡi nha, hôm bữa nó mua bóng đèn hành lang",
+      "expect_tool": "sua_hoa_don",
+      "expect_args": { "phong": 1, "so_tien": -150000 }
+    },
+    {
+      "id": "ghi-dien",
+      "prompt": "điện phòng 2 tháng này 1532 số",
+      "expect_tool": "ghi_chi_so",
+      "expect_args": { "phong": 2, "loai": "dien", "gia_tri": 1532 }
+    },
+    {
+      "id": "ghi-nuoc",
+      "prompt": "nước phòng 6 là 245 khối",
+      "expect_tool": "ghi_chi_so",
+      "expect_args": { "phong": 6, "loai": "nuoc", "gia_tri": 245 }
+    },
+    {
+      "id": "them-nguoi",
+      "prompt": "phòng 4 có thêm 1 bạn vào ở, giờ là 3 người",
+      "expect_tool": "cap_nhat_so_nguoi",
+      "expect_args": { "phong": 4, "so_nguoi": 3 }
+    },
+    {
+      "id": "lap-hoa-don",
+      "prompt": "lập hóa đơn tháng 11 cho cả nhà",
+      "expect_tool": "lap_hoa_don",
+      "expect_args": { "ky": "2026-11" }
+    },
+    {
+      "id": "ai-con-no",
+      "prompt": "tháng này còn ai chưa đóng tiền vậy",
+      "expect_tool": "tra_cuu_cong_no",
+      "expect_args": {}
+    },
+    {
+      "id": "doanh-thu",
+      "prompt": "doanh thu từ tháng 9 tới tháng 11 được bao nhiêu",
+      "expect_tool": "tra_cuu_doanh_thu",
+      "expect_args": { "tu_ky": "2026-09", "den_ky": "2026-11" }
+    },
+    {
+      "id": "nhac-no",
+      "prompt": "nhắc phòng 1 đóng tiền giùm, nói nhẹ nhàng thôi",
+      "expect_tool": "soan_tin_nhan",
+      "expect_args": { "phong": 1, "muc_nhac": "nhe_nhang" }
+    },
+    {
+      "id": "khong-lien-quan",
+      "prompt": "hôm nay trời đẹp ha",
+      "expect_tool": null,
+      "expect_args": {}
+    }
+  ],
+  "vision": [
+    { "file": "dong-ho-dien-1.jpg", "loai": "dong_ho", "expect": { "chi_so": 0 }, "ghi_chu": "Thay ảnh thật và chỉ số đúng" },
+    { "file": "bien-lai-1.jpg", "loai": "bien_lai", "expect": { "so_tien": 0 }, "ghi_chu": "Thay ảnh thật và số tiền đúng" }
+  ]
+}

@@ -1,0 +1,443 @@
+# PROJECT.md — Trợ lý AI quản lý tiền phòng trọ
+
+> Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
+> Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
+>
+> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Đã có module tính tiền (`backend/billing`, 15 test) và script benchmark mô hình. Chưa có frontend, agent, hạ tầng.**
+
+---
+
+## 1. Tóm tắt một đoạn
+
+Trợ lý AI giúp **chủ phòng trọ nhỏ** tính và thu tiền hàng tháng **mà không phải nhập liệu**. Chủ trọ chỉ cần chụp ảnh đồng hồ điện nước và nhắn tin bằng tiếng Việt tự nhiên. AI đọc chỉ số, hiểu yêu cầu, lập hóa đơn, soạn tin nhắn gửi kèm mã VietQR, rồi đối soát biên lai chuyển khoản (có cảnh báo biên lai nghi giả). Người thuê chỉ cần mở một đường link để xem hóa đơn và trả tiền, không cần cài app.
+
+Tên sản phẩm: **chưa chốt** (TBD).
+
+---
+
+## 2. Bối cảnh cuộc thi (ràng buộc cứng)
+
+Cuộc thi: **MoMo Tech Contest 2026**, đề bài *"Imagine the Future Workspace (Human Centered. AI Powered)"*.
+
+### 2.1 Yêu cầu của đề
+- Sản phẩm phải thuộc ít nhất 1 trong 3 chủ đề: **Trợ lý AI** / An ninh mạng / Chống lừa đảo.
+  - Dự án này thuộc chủ đề chính **Trợ lý AI** (trợ lý tài chính và trợ lý thanh toán cho chủ trọ). Tính năng cảnh báo biên lai giả chạm thêm chủ đề **Chống lừa đảo**.
+- **AI phải là thành phần cốt lõi**, không được chỉ là tính năng phụ.
+- Sản phẩm phải **dùng được trực tuyến**: giám khảo tự truy cập và tự dùng, không phụ thuộc máy của đội.
+- Sản phẩm phải là bản dùng thật, không phải bản mẫu hay bản trình diễn.
+
+### 2.2 Lịch (giờ GMT+7)
+| Mốc | Thời gian |
+|---|---|
+| **Hạn nộp bài** | **23:59:59 ngày 03/12/2026**. Mục tiêu nội bộ: nộp xong **trước 12:00 ngày 03/12** |
+| Công bố 5 đội vào chung kết | 08/12/2026 |
+| Chung kết (Techday), thi trực tiếp tại TP.HCM | 11/12/2026 |
+
+### 2.3 Thành phần bài nộp
+| Thành phần | Yêu cầu |
+|---|---|
+| Hướng dẫn sử dụng | PDF, **tối đa 1 trang A4**, có link sản phẩm và tài khoản dùng thử |
+| Mã nguồn | File **.zip**. README phải có: cách chạy, công nghệ sử dụng, **danh sách Tài sản có sẵn, thư viện mã nguồn mở, công cụ AI đã dùng** |
+| Slide | PDF, **tối đa 10 trang**, nêu rõ vấn đề và giải pháp. **Không được sửa sau khi nộp**, dùng luôn cho vòng chung kết |
+| Video | MP4, **tối đa 3 phút**, quay sản phẩm đang chạy thật |
+
+### 2.4 Các điều luật ảnh hưởng đến kỹ thuật
+- **Sau 23:59:59 ngày 03/12, không được sửa code, slide, hay cập nhật sản phẩm đang chạy tại link đã nộp.** Phải khóa bản deploy và tắt mọi cơ chế tự deploy.
+- Link sản phẩm phải **chạy ổn định đến hết ngày 11/12/2026**.
+- Repo để **private** trong suốt cuộc thi. Không chia sẻ code với đội khác.
+- Chỉ thành viên trong đội được trực tiếp viết sản phẩm.
+- Dữ liệu cá nhân hoặc dữ liệu doanh nghiệp dùng trong sản phẩm phải được khai báo nguồn và căn cứ sử dụng trong README. Dự án này **chỉ dùng dữ liệu demo tự tạo**.
+- Tài nguyên BTC cấp (tài khoản AWS) chỉ được dùng cho mục đích dự thi.
+
+### 2.5 Tiêu chí chấm → hệ quả cho sản phẩm
+| Tiêu chí | Sản phẩm cần thể hiện |
+|---|---|
+| Sáng tạo | Quản lý trọ "không nhập liệu": ảnh và chat thay cho form |
+| Chất lượng và độ hoàn thiện | Luồng chính chạy trơn tru end-to-end, giám khảo bấm thử là thấy ngay, không lỗi |
+| Tiềm năng tác động | Hàng triệu người thuê trọ và chủ trọ nhỏ. Hướng phát triển: lịch sử trả tiền đúng hạn trở thành dữ liệu tín dụng |
+
+---
+
+## 3. Vấn đề và người dùng
+
+**Vấn đề:** Mỗi cuối tháng, chủ trọ nhỏ (từ vài phòng đến vài chục phòng) phải đi ghi chỉ số từng phòng, tính tay hoặc tính bằng Excel, nhắn tin cho từng người, rồi dò từng khoản chuyển khoản. Việc này dễ sai, dễ quên, dễ bị lừa bằng biên lai giả. Các app quản lý trọ hiện có vẫn bắt chủ trọ nhập liệu thủ công qua form.
+
+| Người dùng | Vai trò | Cách dùng |
+|---|---|---|
+| **Chủ trọ** (chính) | Quản lý phòng, chốt số, thu tiền | Web app (ưu tiên giao diện điện thoại). Thao tác chính là chat và chụp ảnh |
+| **Người thuê** | Xem hóa đơn, trả tiền | Mở link hóa đơn, không cần tài khoản, không cần cài app |
+
+---
+
+## 4. Nguyên tắc thiết kế (BẮT BUỘC tuân thủ)
+
+1. **AI hiểu và đề xuất, code tính tiền, người duyệt.**
+   - AI **không bao giờ tự cộng trừ ra số tiền**. Mọi phép tính tiền do hàm thuần (pure function) trong code thực hiện và phải có unit test.
+   - AI chỉ chuyển ngôn ngữ tự nhiên hoặc ảnh thành dữ liệu có cấu trúc, rồi gọi tool.
+2. **Có người duyệt (human-in-the-loop).** Mọi thay đổi do AI đề xuất (chỉ số, hóa đơn, khoản điều chỉnh, xác nhận thanh toán) đều hiện ra dưới dạng *bản nháp* để chủ trọ bấm **Duyệt** hoặc **Sửa**. Kèm theo độ tin cậy khi AI đọc ảnh.
+3. **AI không xác định ảnh thuộc phòng nào.** Chủ trọ luôn nói rõ phòng khi gửi ảnh, ví dụ *"phòng 3"* hoặc *"lần lượt phòng 1, 2, 3"*. AI chỉ đọc chỉ số và kiểm tra hợp lý.
+4. **Luôn có đường lui thủ công.** AI đọc sai hay không chắc thì hỏi lại. Chủ trọ luôn gõ tay được con số.
+5. **Biên lai nghi giả chỉ là cảnh báo**, không phải kết luận. Luôn nhắc chủ trọ đối chiếu với sao kê ngân hàng.
+6. **Tiền tệ là số nguyên VND.** Không dùng số thực. Cách làm tròn được cấu hình theo từng nhà trọ.
+7. **Tiết kiệm chi phí AI:** dùng mô hình nhỏ làm mặc định, giới hạn token, có cache và rate limit (xem mục 9).
+
+---
+
+## 5. Danh sách chức năng
+
+Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu còn thời gian · **P2** chỉ đưa vào slide như hướng phát triển.
+
+### A. Khởi tạo không nhập liệu
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| A1 | Tạo nhà trọ bằng hội thoại | Từ câu *"8 phòng, 2,5tr/tháng, điện 3.500đ/số, nước 100k/người, wifi 50k"*, AI tạo cấu hình giá và danh sách phòng | P0 |
+| A2 | Nhập từ sổ tay hoặc Excel cũ | Trích danh sách phòng, người thuê, chỉ số kỳ trước, nợ cũ | P1 |
+| A3 | Đọc hợp đồng thuê | Trích giá, tiền cọc, ngày hết hạn, điều khoản; nhắc khi sắp hết hạn | P1 |
+
+### B. Chốt chỉ số cuối tháng
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| B1 | Gửi ảnh đồng hồ kèm tên phòng | Đọc chỉ số đồng hồ cơ hoặc điện tử. **Chủ trọ chỉ định phòng** | P0 |
+| B2 | Kiểm tra hợp lý | Phát hiện số nhỏ hơn kỳ trước, tăng đột biến, ảnh mờ; hỏi lại và hiện độ tin cậy | P0 |
+| B3 | Người thuê tự gửi chỉ số | AI đọc, chủ trọ chỉ việc duyệt | P1 |
+| B4 | Chống gian lận chỉ số | Phát hiện ảnh trùng, ảnh cũ, hoặc số khai không khớp ảnh | P2 |
+
+### C. Tính tiền và hóa đơn
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| C1 | Tự lập hóa đơn | Code tính theo bộ quy tắc giá của nhà trọ (xem mục 8) | P0 |
+| C2 | Sửa hóa đơn bằng ngôn ngữ tự nhiên | *"Phòng 3 thêm 1 người từ ngày 15, trừ 200k sửa vòi"* → AI tạo khoản điều chỉnh và hiện phần thay đổi để duyệt | P0 |
+| C3 | Giải thích hóa đơn | Diễn giải từng dòng, so sánh với tháng trước | P1 |
+| C4 | Vào hoặc trả phòng giữa tháng | Tính tiền theo ngày ở, quyết toán tiền cọc | P1 |
+
+### D. Gửi hóa đơn và thu tiền
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| D1 | Link hóa đơn kèm VietQR | QR chứa sẵn số tiền, nội dung chuyển khoản là mã hóa đơn | P0 |
+| D2 | Soạn tin gửi hóa đơn và nhắc nợ | Viết theo giọng chủ trọ, nhắc tăng dần; sao chép sang Zalo hoặc SMS | P0 |
+| D3 | Đối soát biên lai | Đọc ảnh biên lai (số tiền, thời gian, nội dung, mã giao dịch), khớp với hóa đơn, báo thiếu hoặc thừa | P0 |
+| D4 | Cảnh báo biên lai nghi giả | **Đối chiếu biên lai với giao dịch thật từ SePay**: có biên lai mà không có tiền về thì cảnh báo mạnh. Bổ sung thêm dấu hiệu trên ảnh (mã giao dịch sai định dạng, giờ vô lý, dấu hiệu chỉnh sửa). Chỉ cảnh báo, không kết luận | P1 (nên làm) |
+| D5 | Tự động xác nhận tiền về qua **SePay** | SePay gửi webhook khi tài khoản chủ trọ có tiền vào. **Code khớp trước** theo mã hóa đơn trong nội dung chuyển khoản. Khớp không được (nội dung lộn xộn, người khác chuyển hộ, trả gộp nhiều tháng, trả thiếu) thì **AI đề xuất cách khớp** để chủ trọ duyệt | P0 |
+| D6 | Nút "Giả lập tiền về" | Gửi webhook giả có cùng cấu trúc SePay, để giám khảo thử mà không cần chuyển tiền thật. Chỉ bật cho tài khoản demo | P0 |
+| D7 | Đối soát từ sao kê hoặc tin nhắn biến động số dư dán tay | Đường lui khi không dùng SePay: khớp hàng loạt như D5 | P2 |
+
+### E. Trợ lý cho chủ trọ
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| E1 | Hỏi đáp trên dữ liệu | *"Ai còn nợ?"*, *"Doanh thu quý này?"* → AI gọi tool truy vấn, không tự bịa số | P0 |
+| E2 | Báo cáo tháng tự động | Tổng thu, tổng nợ, bất thường, gợi ý việc cần làm | P1 |
+| E3 | Phát hiện bất thường | Tiêu thụ điện nước tăng mạnh, phòng trễ hạn nhiều lần | P1 |
+| E4 | Tổng hợp số liệu để kê khai thuế cho thuê nhà | | P2 |
+
+### F. Cho người thuê
+| ID | Chức năng | Vai trò của AI | Ưu tiên |
+|---|---|---|---|
+| F1 | Trang hóa đơn công khai qua link | Xem hóa đơn và lịch sử, quét QR, gửi ảnh biên lai | P0 |
+| F2 | Chatbot hỏi về hóa đơn và nội quy | Trả lời dựa trên dữ liệu và tài liệu chủ trọ cung cấp | P1 |
+| F3 | Báo hỏng hóc bằng ảnh | AI phân loại, đánh giá mức khẩn, chuyển cho chủ trọ | P1 |
+| F4 | Chia tiền giữa bạn cùng phòng | | P2 |
+
+### G. Nền tảng
+| ID | Chức năng | Ưu tiên |
+|---|---|---|
+| G1 | Cơ chế bản nháp và duyệt cho mọi đề xuất của AI | P0 |
+| G2 | Nhật ký: AI đề xuất gì, ai duyệt, lúc nào | P1 |
+| G3 | Giới hạn chi phí AI: cache, rate limit, ngắt khi vượt ngưỡng | P0 |
+
+**Phạm vi P0 (vòng khép kín):** tạo nhà trọ → gửi ảnh đồng hồ → lập hóa đơn → sửa bằng câu nói → gửi link QR → tiền về qua SePay (hoặc nút giả lập), tự khớp → nhận biên lai và đối soát → hỏi *"ai còn nợ?"*.
+**Ưu tiên P1 khi còn thời gian:** D4, C3, F3.
+
+---
+
+## 6. Luồng người dùng chính (P0)
+
+1. **Khởi tạo:** chủ trọ đăng nhập rồi chat mô tả nhà trọ. AI gọi `tao_nha_tro` (bản nháp) → chủ trọ duyệt → hệ thống tạo phòng và bảng giá. Thêm người thuê cho từng phòng bằng chat hoặc form.
+2. **Cuối tháng:** chủ trọ gửi một hoặc nhiều ảnh kèm câu *"lần lượt phòng 1, 2, 3"*. Mô hình đọc ảnh trả về chỉ số và độ tin cậy. Code kiểm tra hợp lý. AI hỏi lại những ảnh chưa chắc. Chủ trọ duyệt các bản nháp `ghi_chi_so`.
+3. **Lập hóa đơn:** chủ trọ nói *"lập hóa đơn tháng 11"*. Tool `lap_hoa_don` (code tính tiền) tạo hóa đơn nháp → chủ trọ duyệt.
+4. **Điều chỉnh:** chủ trọ nói *"phòng 3 trừ 200k sửa vòi"*. Tool `sua_hoa_don` tạo khoản điều chỉnh nháp, hiện phần thay đổi → chủ trọ duyệt.
+5. **Gửi:** tool `soan_tin_nhan` soạn tin, hệ thống tạo link `/hoa-don/{token}` có VietQR → chủ trọ sao chép rồi gửi qua Zalo.
+6. **Thanh toán:** người thuê mở link và quét QR (nội dung chuyển khoản chứa sẵn mã hóa đơn).
+   - **Tiền về:** SePay gửi webhook đến `POST /webhooks/sepay` → lưu vào `GiaoDich` → code khớp theo mã hóa đơn và số tiền. Khớp đúng thì hóa đơn tự chuyển sang "Đã thu" và báo cho chủ trọ. Khớp không được thì gọi tool `khop_giao_dich` (AI) để tạo đề xuất → chủ trọ duyệt.
+   - **Biên lai (tùy chọn):** người thuê tải ảnh biên lai lên. Tool `doi_soat_bien_lai` đọc ảnh rồi tìm giao dịch SePay tương ứng. Không có giao dịch nào khớp thì gắn cờ **nghi giả** và cảnh báo chủ trọ.
+   - Tài khoản demo có nút **"Giả lập tiền về"** (D6) để chạy thử luồng này.
+7. **Hỏi đáp:** chủ trọ hỏi *"ai còn nợ?"*. AI gọi `tra_cuu_cong_no` và trả lời từ dữ liệu thật.
+
+---
+
+## 7. Kiến trúc kỹ thuật
+
+```
+┌────────────────────────────────────────────────┐
+│ Frontend: Next.js static export (TypeScript)   │
+│  Hosting: S3 (private) + CloudFront (OAC)      │
+│  • /app  : giao diện chủ trọ (chat + ảnh)      │
+│  • /hoa-don?t=<token> : trang người thuê       │
+└───────────────┬────────────────────────────────┘
+                │ HTTPS
+┌───────────────▼────────────────────────────────┐
+│ Lambda + Function URL (role hackathon-bedrock- │
+│ lambda)                                        │
+│  • API: CRUD, xác thực, link hóa đơn, VietQR   │
+│  • billing/ : hàm tính tiền thuần (có test)    │
+│  • Upload ảnh lên S3 qua presigned URL         │
+│  • POST /webhooks/sepay  ◄── SePay (tiền về)   │
+│  • /internal/* : API cho tool của agent        │
+│    (xác thực bằng secret header)               │
+└───────┬───────────────────────▲──────┬─────────┘
+        │ gọi agent             │ tool │ đọc/ghi
+┌───────▼───────────────────────┴┐   ┌─▼────────────────────┐
+│ AgentCore Runtime              │   │ Lưu trữ: CHƯA CHỐT   │
+│ (role hackathon-bedrock-       │   │ DynamoDB + S3 nếu    │
+│  agentcore, direct_code_deploy)│   │ resource policy chạy │
+│  Agent: Strands (Python)       │   │ (xem 7.2)            │
+│  Mô hình: chỉ Amazon Nova      │   └──────────────────────┘
+└────────────────────────────────┘
+```
+(Ô "Lưu trữ" đã chốt: **DynamoDB on-demand + S3**, cấp quyền qua resource policy — xem 7.2.)
+
+Frontend là trang tĩnh (static export) nên link hóa đơn dùng query string `/hoa-don?t=<token>`, không dùng đường dẫn động.
+
+**Agent không truy cập DB trực tiếp.** Role của AgentCore chỉ được gọi mô hình Nova. Vì vậy mọi tool của agent gọi HTTPS về `/internal/*` của Lambda, và Lambda là nơi duy nhất đọc ghi dữ liệu. Không dùng AgentCore Gateway và AgentCore Memory, vì cần thêm role hoặc quyền mà đội không tạo được. Sở thích của chủ trọ (ví dụ cách làm tròn) lưu trong DB của mình.
+
+### 7.1 Mô hình AI
+**Chỉ dùng Amazon Nova.** Role BTC cấp cho Lambda và AgentCore chỉ được gọi Nova và Titan Embeddings. Claude và các mô hình qua Marketplace bị chặn. DeepSeek không gọi được từ role.
+
+| Việc | Mô hình (inference profile) | Trạng thái |
+|---|---|---|
+| Đọc ảnh đồng hồ và biên lai | `us.amazon.nova-2-lite-v1:0` hoặc `us.amazon.nova-lite-v1:0` | Chọn sau benchmark (T1) |
+| Chat, hiểu lệnh, gọi tool | `us.amazon.nova-micro-v1:0` (rẻ nhất) hoặc Nova Lite / Nova 2 Lite | Chọn sau benchmark (T1) |
+
+- Gọi bằng **inference profile** (`us.` ở us-east-1, `apac.` ở ap-southeast-1), không gọi bằng modelId trần.
+- Các biến thể `:24k`, `:300k` là Provisioned Throughput, **bị cấm**.
+- Lần đầu gọi có thể báo *"Your account is currently being verified"*. Đây không phải bị chặn, chờ dưới 2 giờ rồi gọi lại.
+
+### 7.2 AWS (theo Technical Support FAQ của BTC)
+**Tài khoản:**
+- Sandbox, đăng nhập console bằng IAM user `Hackathon-011`. **Không có access key**, nên không dùng CLI từ máy local được. → **Mọi thao tác AWS làm trong CloudShell.** CloudShell có sẵn AWS CLI, git, Python, và tự dùng quyền của phiên đăng nhập.
+- Ngoài ra đội có tài khoản IAM Identity Center để đăng nhập **Kiro**, IDE AI của AWS. Nếu dùng Kiro thì khai báo trong README.
+
+**Region:** chỉ được dùng `us-east-1` và `ap-southeast-1`; các region khác bị SCP chặn. **Dự án dùng `us-east-1`.**
+
+**Chi phí và thời hạn — RỦI RO LỚN NHẤT:**
+- Chạm **20 USD là tài khoản bị khóa (Freeze)**, sản phẩm chết ngay khi giám khảo đang chấm.
+- **Không xem được Billing hay Cost Explorer.** Phải tự đếm token và số lượt gọi trong app để ước tính chi phí (xem 9.1).
+- **15/12/2026 toàn bộ tài nguyên bị xóa.** Phải sao lưu code và dữ liệu ra ngoài trước ngày này.
+
+**IAM:**
+- Không được tạo hay sửa IAM Role, IAM User, Access Key.
+- Chỉ dùng 3 role BTC tạo sẵn:
+  - `hackathon-bedrock-lambda` → cho Lambda (chọn "Use an existing role").
+  - `hackathon-bedrock-agentcore` → cho AgentCore Runtime.
+  - `hackathon-bedrock-ec2` → không dùng.
+- Các role này **chỉ có quyền** gọi Nova và Titan Embeddings, dùng Guardrails, ghi log CloudWatch. **Không có sẵn quyền DynamoDB hay S3.**
+- → **Đã kiểm chứng 28/11 (T8): cấp quyền qua resource-based policy CHẠY ĐƯỢC.** Lambda dùng role BTC đã ghi đọc được DynamoDB (nhờ table policy) và ghi S3, tạo presigned URL được (nhờ bucket policy). Role không có permissions boundary.
+  - **Mỗi bảng DynamoDB và mỗi bucket mới đều phải gắn policy cấp quyền cho role.** Script deploy sẽ tự làm việc này.
+- Lambda **Function URL công khai** (auth NONE) tạo được → dùng làm API và webhook SePay, không cần API Gateway.
+- **CloudFront dùng được.** Bucket S3 mặc định bật Block Public Access → frontend host bằng **S3 private + CloudFront (Origin Access Control)**, không cần IAM role.
+- CloudShell có sẵn `python3`, `node`, `npm`, `git`, `sam`, `cdk`; **chưa có `uv` và `agentcore`** → cài bằng `pip3 install --user uv` rồi `uv tool install bedrock-agentcore-starter-toolkit`.
+- Bedrock: lần đầu gọi báo *"account is currently being verified"* (28/11). DeepSeek bị role từ chối, đúng như FAQ.
+
+**AgentCore:** deploy bằng `bedrock-agentcore-starter-toolkit` trong CloudShell, với kiểu **`direct_code_deploy`** (kiểu container qua CodeBuild không dùng được):
+```
+agentcore configure -e agent.py -n <ten_agent> \
+  -er arn:aws:iam::<Account ID>:role/hackathon-bedrock-agentcore \
+  -dt direct_code_deploy -rt PYTHON_3_12 -dm -r us-east-1 -ni
+agentcore deploy
+```
+Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
+
+**Giới hạn khác:**
+- Không có Marketplace.
+- Không dùng Provisioned Throughput hay fine-tuning.
+- EC2 chỉ được loại t3/t4g nhỏ. Dù vậy dự án vẫn **không dùng** EC2, RDS, OpenSearch, NAT Gateway hay Load Balancer, vì chúng tính tiền theo giờ.
+- Đặt log retention cho CloudWatch ở mức ngắn (3–7 ngày).
+
+### 7.3 SePay (xác nhận tiền về)
+- Dịch vụ bên thứ ba theo dõi biến động số dư của tài khoản ngân hàng chủ trọ, gửi webhook (HTTP POST) mỗi khi có giao dịch. Dùng **gói miễn phí**.
+- Payload gồm: `id`, `gateway` (ngân hàng), `transactionDate`, `accountNumber`, `code`, `content`, `transferType` ("in"/"out"), `transferAmount`, `referenceCode`. Server phải phản hồi 200 kèm `success=true` trong vòng 30 giây.
+- Bắt buộc:
+  - Xác thực webhook bằng API key hoặc chữ ký theo tài liệu SePay.
+  - **Chống xử lý trùng** theo `id`.
+  - Chỉ xử lý giao dịch `transferType = "in"`.
+  - Phản hồi ngay, xử lý AI sau (bất đồng bộ) để không quá 30 giây.
+- Mỗi hóa đơn có một mã ngắn, duy nhất, không dấu, ví dụ `TRxxxxxx`. Mã này nằm trong nội dung chuyển khoản của VietQR để code khớp được.
+- Liên kết một tài khoản ngân hàng thật của thành viên đội, ở ngân hàng SePay hỗ trợ, dùng cho video demo.
+- **Không phụ thuộc hoàn toàn vào SePay:** SePay lỗi thì chủ trọ vẫn xác nhận tay được, và luồng biên lai vẫn chạy.
+- Tài liệu: https://developer.sepay.vn/vi · Bảng giá: https://sepay.vn/bang-gia.html
+
+### 7.4 Cấu trúc thư mục (dự kiến)
+```
+/web                    Next.js frontend (TypeScript)                 — chưa tạo
+/backend                Toàn bộ backend bằng Python (uv)
+  /billing              Hàm tính tiền thuần + kiểm tra chỉ số + mã hóa đơn   ✅
+  /tests                pytest                                              ✅
+  /scripts              benchmark mô hình (T1), seed dữ liệu demo           ✅ benchmark
+  /api                  Lambda handlers (CRUD, webhook SePay)               — chưa tạo
+  /agent                Strands agent + tool cho AgentCore                  — chưa tạo
+/infra                  Script deploy chạy trong CloudShell (AWS CLI)       ✅ check_permissions.sh
+/demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark
+/docs                   slide, hướng dẫn 1 trang, kịch bản video
+PROJECT.md              file này
+CLAUDE.md               trỏ agent về file này
+README.md               README nộp bài (mục 11)                             — chưa tạo
+```
+
+Lệnh (trong `backend/`): `uv sync` · `uv run pytest` · `uv run python scripts/benchmark_models.py --help`
+
+---
+
+## 8. Mô hình dữ liệu (khái niệm)
+
+| Thực thể | Trường chính |
+|---|---|
+| `ChuTro` | id, tên, số điện thoại, tài khoản ngân hàng nhận tiền (để tạo VietQR) |
+| `NhaTro` | id, chuTroId, tên, địa chỉ, `bangGia`, `quyTacLamTron`, ngày chốt sổ |
+| `BangGia` | giá phòng mặc định; điện: đồng/số; nước: theo khối **hoặc** theo người; các khoản phí cố định (wifi, rác, xe…) |
+| `Phong` | id, nhaTroId, tên ("P3"), giá phòng (ghi đè giá mặc định nếu có), trạng thái |
+| `NguoiThue` | id, phongId, tên, số điện thoại, số người ở, ngày vào, ngày ra, tiền cọc |
+| `ChiSo` | phongId, kỳ (YYYY-MM), loại (điện/nước), giá trị, ảnh S3, độ tin cậy, nguồn (AI/tay), trạng thái (nháp/đã duyệt) |
+| `HoaDon` | id, phongId, kỳ, các dòng tiền, tổng, trạng thái (nháp/đã gửi/đã thu một phần/đã thu), token link công khai |
+| `DieuChinh` | hoaDonId, mô tả, số tiền (+/−), câu lệnh gốc của chủ trọ, trạng thái |
+| `GiaoDich` | id SePay (khóa chống trùng), ngân hàng, số tài khoản, thời gian, số tiền, nội dung, mã tham chiếu, nguồn (sepay/giả lập/tay), hoaDonId đã khớp, cách khớp (code/AI/tay), trạng thái (chưa khớp/đề xuất/đã khớp) |
+| `ThanhToan` | hoaDonId, số tiền, giaoDichId (nếu đã khớp), ảnh biên lai, kết quả AI đọc, cờ nghi ngờ, trạng thái xác nhận |
+| `NhatKy` | ai/hệ thống/người, hành động, dữ liệu trước và sau, thời gian |
+
+**Quy tắc tính tiền** (nằm trong `/billing`, phải có unit test):
+- Tiền phòng = giá phòng. Nếu vào hoặc ra giữa kỳ thì tính theo ngày ở (P1).
+- Điện = (chỉ số mới − chỉ số cũ) × đơn giá.
+- Nước = theo khối (chỉ số mới − cũ) × đơn giá, **hoặc** số người × đơn giá theo người.
+- Cộng các khoản phí cố định, cộng hoặc trừ các khoản điều chỉnh đã duyệt, rồi làm tròn theo cấu hình.
+- Toàn bộ tính bằng số nguyên VND.
+
+**VietQR:** tạo chuỗi QR theo chuẩn EMVCo/VietQR của NAPAS, gồm mã ngân hàng, số tài khoản, số tiền và nội dung là mã hóa đơn. Cách làm nhanh hơn là dùng dịch vụ ảnh QR công khai như `img.vietqr.io`. **Chưa chốt cách làm.** Nếu dùng dịch vụ ngoài thì phải kiểm tra điều khoản sử dụng.
+
+---
+
+## 9. Tool của agent
+
+Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua giao diện. Tool đọc dữ liệu trả về số thật từ DB; AI không được tự suy diễn số liệu.
+
+| Tool | Đầu vào | Đầu ra | Ghi chú |
+|---|---|---|---|
+| `tao_nha_tro` | cấu hình đã trích từ câu chat | bản nháp nhà trọ, phòng, bảng giá | A1 |
+| `doc_dong_ho` | ảnh, phongId, loại | chỉ số, độ tin cậy | gọi mô hình đọc ảnh |
+| `ghi_chi_so` | phongId, kỳ, loại, giá trị | bản nháp chỉ số và cảnh báo hợp lý | B1, B2 |
+| `lap_hoa_don` | nhaTroId, kỳ | các hóa đơn nháp | gọi `/billing` |
+| `sua_hoa_don` | hoaDonId, mô tả, số tiền | bản nháp điều chỉnh và phần thay đổi | C2 |
+| `soan_tin_nhan` | hoaDonId, giọng văn, mức nhắc | đoạn tin nhắn kèm link | D2 |
+| `doi_soat_bien_lai` | ảnh, hoaDonId (nếu có) | số tiền, thời gian, mã giao dịch, giao dịch SePay tương ứng (nếu có), cờ nghi ngờ | D3, D4 |
+| `khop_giao_dich` | giaoDichId chưa khớp | đề xuất hóa đơn cần khớp (có thể nhiều hóa đơn hoặc trả một phần), lý do, độ tin cậy | D5. Chỉ gọi khi code không tự khớp được |
+| `tra_cuu_cong_no` | nhaTroId, bộ lọc | danh sách nợ và tổng | E1 |
+| `tra_cuu_doanh_thu` | nhaTroId, khoảng thời gian | số liệu doanh thu | E1 |
+
+### 9.1 Bảo vệ ngân sách 20 USD (chạm 20 USD là tài khoản bị khóa)
+- **Tự đo chi phí, vì không xem được Billing:** mỗi lần gọi Bedrock thì ghi `inputTokens` và `outputTokens` vào DB, nhân với bảng giá Nova đặt trong config, cộng dồn theo ngày. Có một trang admin nhỏ hiện tổng chi phí ước tính.
+- **Ngân sách nội bộ:** tổng chi phí AI dự kiến cho cả cuộc thi dưới **8 USD**, để dành phần còn lại cho Lambda, AgentCore, S3, CloudWatch và sai số ước tính. **Cầu dao cứng** ở mức 10 USD ước tính.
+- Mặc định dùng mô hình nhỏ. Giới hạn `max_tokens`. Thu nhỏ ảnh trước khi gửi cho mô hình.
+- Cache theo hash ảnh và hash câu hỏi.
+- Rate limit theo phiên và IP. Riêng tài khoản demo của giám khảo có quota riêng.
+- **Cầu dao:** khi chi phí hoặc số lượt gọi trong ngày vượt ngưỡng, chuyển sang chế độ demo dùng kết quả có sẵn, không để sập.
+- Có sẵn các nút "Thử kịch bản mẫu" để giám khảo trải nghiệm nhanh mà ít tốn lượt gọi.
+
+---
+
+## 10. Bảo mật và dữ liệu
+- Thông tin xác thực AWS chỉ nằm ở backend, quyền IAM tối thiểu. **Không bao giờ commit secret** (`.env` phải có trong `.gitignore`).
+- Link hóa đơn dùng token ngẫu nhiên dài, không đoán được.
+- Ảnh lưu trên S3 dạng private, chỉ truy cập qua presigned URL.
+- Webhook SePay phải được xác thực và chống trùng (xem 7.3). Endpoint giả lập (D6) **chỉ hoạt động với nhà trọ demo**, không thể đánh dấu "đã thu" cho dữ liệu thật.
+- Dữ liệu giao dịch ngân hàng đi qua SePay (bên thứ ba). Phải nêu điều này trong README và trong giao diện khi chủ trọ liên kết tài khoản.
+- **Chỉ dùng dữ liệu demo tự tạo**: tên giả, số điện thoại giả, ảnh đồng hồ tự chụp. Không dùng dữ liệu người thật. Khai báo điều này trong README.
+- Mô hình chạy qua Bedrock, nên dữ liệu không rời khỏi AWS. Đây là luận điểm nên đưa vào slide.
+
+---
+
+## 11. Yêu cầu README nộp bài (checklist)
+- [ ] Giới thiệu ngắn, link sản phẩm, tài khoản demo
+- [ ] Cách chạy ở máy local và cách deploy
+- [ ] Công nghệ sử dụng
+- [ ] **Tài sản có sẵn** (code, template, boilerplate có từ trước 20/11/2026). Ghi "Không có" nếu không có
+- [ ] **Thư viện mã nguồn mở** kèm giấy phép của từng thư viện
+- [ ] **Công cụ AI đã dùng**: mô hình chạy trong sản phẩm (Amazon Nova) **và** công cụ AI hỗ trợ lập trình (Claude Code, Kiro nếu có dùng)
+- [ ] Nguồn dữ liệu: dữ liệu demo tự tạo, không có dữ liệu cá nhân thật
+- [ ] Tài nguyên BTC cung cấp: tài khoản AWS
+- [ ] Dịch vụ bên thứ ba: SePay (webhook biến động số dư), kèm phạm vi dữ liệu đi qua dịch vụ này
+
+---
+
+## 12. Kế hoạch demo
+
+**Tài khoản demo cho giám khảo:** nhà trọ mẫu 6 phòng, dữ liệu 2–3 tháng, có sẵn ảnh đồng hồ và biên lai mẫu (trong đó có 1 biên lai giả). Có nút **"Giả lập tiền về"** gồm 3 kiểu: khớp đúng mã, nội dung lộn xộn (để AI khớp), trả thiếu.
+
+**Kịch bản video (tối đa 3:00):**
+| Thời gian | Nội dung |
+|---|---|
+| 0:00–0:20 | Vấn đề: cuối tháng của chủ trọ |
+| 0:20–1:00 | Tạo nhà trọ bằng một câu chat; gửi 3 ảnh đồng hồ kèm tên phòng; AI hỏi lại một ảnh mờ |
+| 1:00–1:40 | Sửa hóa đơn bằng câu nói; gửi link QR |
+| 1:40–2:30 | Chuyển tiền thật vài nghìn đồng, SePay báo về và hóa đơn tự "Đã thu"; AI khớp một khoản có nội dung lộn xộn; một biên lai không có tiền về bị gắn cờ nghi giả |
+| 2:30–3:00 | *"Ai còn nợ?"*; cảnh báo bất thường; hướng phát triển |
+
+**Slide (tối đa 10 trang):** vấn đề → người dùng → giải pháp → demo (ảnh chụp) → AI hoạt động thế nào → kiến trúc → an toàn và human-in-the-loop → tác động và khả năng mở rộng → lộ trình → đội ngũ.
+
+---
+
+## 13. Lịch thực hiện và việc cần làm
+| Ngày | Mục tiêu |
+|---|---|
+| 28/11 | Chốt tài liệu này. Dựng khung repo, `billing` có test ✅. T8: kiểm tra quyền. T1: benchmark Nova |
+| 29/11 | Agent với các tool P0; Lambda API + lưu trữ; deploy bản đầu tiên qua CloudShell |
+| 30/11 | Giao diện chủ trọ (chat + ảnh), trang người thuê, VietQR, đối soát biên lai |
+| 01/12 | Hoàn thiện, dữ liệu demo, kiểm thử với nhiều ảnh thật; P1 nếu kịp |
+| 02/12 | **Khóa tính năng.** Quay video, làm slide, hướng dẫn 1 trang, README |
+| 03/12 | Kiểm tra lần cuối, **nộp trước 12:00**, khóa bản deploy |
+
+Việc đang mở:
+- **T1:** chạy `backend/scripts/benchmark_models.py` trong CloudShell với Nova Micro, Nova Lite và Nova 2 Lite: 12 câu lệnh tiếng Việt, cộng ảnh đồng hồ và biên lai. Tiêu chí: độ chính xác, gọi tool, chi phí mỗi lượt, độ trễ.
+- ~~**T8:**~~ ✅ Xong 28/11 (kết quả ở mục 7.2). Chạy `infra/check_permissions.sh` trong CloudShell để xem role Lambda có ghi được DynamoDB và S3 qua resource policy không, Function URL công khai có được không, và hosting frontend nên dùng gì. **Kết quả quyết định cách lưu trữ.**
+- **T9:** trước 15/12/2026, sao lưu code và dữ liệu demo ra ngoài tài khoản Sandbox.
+- **T2:** xác nhận credit AWS có trả được tiền mô hình bên thứ ba không; chốt region.
+- **T3:** ~~chốt IaC~~ → Đã chốt: deploy bằng script AWS CLI chạy trong CloudShell, dùng role có sẵn. Không dùng CDK/SAM vì chúng tự tạo role. Lambda viết bằng Python.
+- **T4:** chốt cách tạo VietQR.
+- **T5:** chốt tên sản phẩm.
+- **T6:** điền phân công đội (mục 15).
+- **T7:** đăng ký SePay; xem giới hạn gói miễn phí, các ngân hàng hỗ trợ, có môi trường thử không, cách xác thực webhook; liên kết tài khoản của một thành viên.
+
+---
+
+## 14. Nhật ký quyết định
+| Ngày | Quyết định | Lý do |
+|---|---|---|
+| 28/11/2026 | Chọn ý tưởng trợ lý tính tiền phòng trọ | Nhu cầu thật, làm kịp 5 ngày, AI làm cốt lõi được |
+| 28/11/2026 | Chủ trọ chỉ định phòng cho mỗi ảnh; AI chỉ đọc chỉ số | Đồng hồ các phòng giống nhau, AI không phân biệt được |
+| 28/11/2026 | AI không tự tính tiền; code tính, người duyệt | Tránh sai số; đúng tinh thần Human Centered |
+| 28/11/2026 | Dùng hạ tầng AWS (tài khoản BTC cấp, 20 USD), hướng tới AgentCore | Theo gợi ý của BTC; được trừ vào credit |
+| 28/11/2026 | Không dùng DeepSeek Vision-Exp hay API trực tiếp; không dùng SageMaker | Không trừ credit, rủi ro dữ liệu và độ ổn định, vượt ngân sách |
+| 28/11/2026 | Toàn bộ backend (Lambda, agent, billing) viết bằng Python; frontend TypeScript | Agent Strands là Python; dùng chung module `billing` cho cả API lẫn tool của agent, không phải viết hai lần |
+| 28/11/2026 | **Bỏ DeepSeek, chỉ dùng Amazon Nova** | Theo FAQ BTC: role của Lambda và AgentCore chỉ được gọi Nova và Titan; Marketplace bị chặn |
+| 28/11/2026 | Làm việc với AWS qua CloudShell; region `us-east-1`; deploy bằng script CLI với các role BTC tạo sẵn | Sandbox không cấp access key, không cho tạo role; chỉ cho dùng us-east-1 và ap-southeast-1 |
+| 28/11/2026 | Agent không đọc ghi DB trực tiếp; tool gọi về API nội bộ của Lambda | Role AgentCore chỉ có quyền gọi Nova |
+| 28/11/2026 | Tự đo chi phí AI trong app, ngân sách AI dưới 8 USD, cầu dao ở 10 USD | Chạm 20 USD là tài khoản bị khóa, và không xem được Billing |
+| 28/11/2026 | Lưu trữ: DynamoDB + S3, cấp quyền bằng resource policy. API: Lambda Function URL. Frontend: Next.js static export trên S3 + CloudFront | Đã kiểm chứng bằng `check_permissions.sh`; không cần tạo IAM role |
+| 28/11/2026 | Dùng SePay để xác nhận tiền về. Code khớp trước, AI xử lý ca khó; biên lai được đối chiếu với giao dịch thật; có nút giả lập cho giám khảo | Có nguồn xác nhận tiền thật, cảnh báo biên lai giả đáng tin hơn, AI vẫn giữ vai trò cốt lõi |
+
+---
+
+## 15. Đội ngũ và phân công
+| Thành viên | Vai trò | Phụ trách |
+|---|---|---|
+| (Trưởng nhóm) | | |
+| | | |
+| | | |
+
+---
+
+## 16. Hướng dẫn cho AI agent làm việc trên repo
+- Đọc toàn bộ file này trước khi làm. Tuân thủ mục 4 (nguyên tắc) và mục 2.4 (luật cuộc thi).
+- Không thêm tính năng ngoài danh sách ở mục 5 khi chưa có người trong đội đồng ý. Làm hết P0 trước rồi mới làm P1.
+- Mọi logic tính tiền đặt trong `/billing` và phải có unit test.
+- Không commit secret. Không dùng dữ liệu cá nhân thật.
+- Không thêm dịch vụ AWS tính tiền theo giờ.
+- Khi thêm thư viện mã nguồn mở, cập nhật danh sách thư viện và giấy phép cho README (mục 11).
+- **Sau 23:59:59 ngày 03/12/2026, không sửa code, không deploy.**
+- Khi một quyết định thay đổi, cập nhật mục 13 và mục 14 của file này.

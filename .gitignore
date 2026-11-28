@@ -1,0 +1,33 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+credentials*
+.aws/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+
+# Infra build output
+cdk.out/
+.aws-sam/
+
+# Benchmark output (may contain model responses)
+backend/scripts/results/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
