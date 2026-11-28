@@ -34,6 +34,10 @@ def link_xem(key: str) -> str:
     return _s3().generate_presigned_url("get_object", Params={"Bucket": config.BUCKET_NAME, "Key": key}, ExpiresIn=3600)
 
 
+def ghi_bytes(key: str, data: bytes) -> None:
+    _s3().put_object(Bucket=config.BUCKET_NAME, Key=key, Body=data, ContentType="image/jpeg")
+
+
 def doc_bytes(key: str) -> tuple[bytes, str]:
     o = _s3().get_object(Bucket=config.BUCKET_NAME, Key=key)
     if o["ContentLength"] > MAX_BYTES:

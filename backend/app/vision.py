@@ -117,15 +117,19 @@ def _doc_o(ai: "AI", ct: str, model: str, crop: bytes, loai: str) -> dict:
     }
 
 
-def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict) -> dict:
-    """Bước 2–4. Trả về dict cùng định dạng với ai.doc_anh."""
+def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict, models: list[str] | None = None) -> dict:
+    """
+    Bước 2–4. Trả về dict cùng định dạng với ai.doc_anh.
+    "_anh_cat" (bytes) = ảnh dải số đã cắt, để tầng trên lưu S3 và hiện cho chủ trọ xem khi duyệt.
+    "goi_y" = các số mô hình đọc được (kể cả khi không chắc) để chủ trọ xác nhận nhanh.
+    """
     try:
         crop = cat_khung(data, dinh_vi.get("khung_so"), dinh_vi.get("goc_xoay"))
     except Exception:  # ảnh hỏng / thiếu Pillow → không đọc bừa
         return {**dinh_vi, "chi_so": None, "can_chup_lai": True, "do_tin_cay": 0.0,
                 "ly_do_chup_lai": "không xử lý được ảnh"}
 
-    models = [m for m in (config.MODEL_VISION, config.MODEL_VISION_2) if m]
+    models = models or [m for m in (config.MODEL_VISION, config.MODEL_VISION_2) if m]
 
     def _an_toan(m: str) -> dict:
         try:
@@ -141,7 +145,8 @@ def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict) -> dict:
     with ThreadPoolExecutor(max_workers=len(models)) as ex:
         ket_qua = list(ex.map(_an_toan, models))
 
-    d = {**dinh_vi, "chi_tiet_doc": ket_qua}
+    d = {**dinh_vi, "chi_tiet_doc": ket_qua, "_anh_cat": crop,
+         "goi_y": sorted({k["chi_so"] for k in ket_qua if k["chi_so"] is not None})}
     khong_chac = [k for k in ket_qua if not k["chac_chan"] or k["chi_so"] is None]
     so = {k["chi_so"] for k in ket_qua}
     if khong_chac:

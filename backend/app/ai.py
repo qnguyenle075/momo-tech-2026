@@ -85,11 +85,20 @@ class AI:
         if n > config.QUOTA_AI_CALLS_PER_DAY:
             raise HetLuot("Nhà trọ này đã dùng hết lượt AI hôm nay. Bạn vẫn có thể thao tác thủ công.")
 
+    def deepseek_dung_duoc(self) -> bool:
+        """DeepSeek là API ngoài, đội tự trả tiền (vài USD) → có key và còn ngân sách riêng mới dùng."""
+        if not config.DEEPSEEK_API_KEY:
+            return False
+        return self.s.counters("USAGE", "DEEPSEEK").get("micro_usd", 0) < config.DEEPSEEK_BUDGET_USD * 1e6
+
     def converse(self, ct: str, model_id: str, **kw) -> dict:
         self._kiem_tra(ct)
         from . import deepseek
 
-        if deepseek.la_deepseek(model_id):
+        ds = deepseek.la_deepseek(model_id)
+        if ds:
+            if not self.deepseek_dung_duoc():
+                raise RuntimeError("DeepSeek không dùng được (thiếu key hoặc hết ngân sách riêng)")
             r = deepseek.converse(model_id, **kw)
         else:
             r = self.client.converse(modelId=model_id, **kw)
@@ -97,9 +106,20 @@ class AI:
         tin, tout = int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0))
         cost = chi_phi_micro_usd(model_id, tin, tout)
         delta = {"calls": 1, "tin": tin, "tout": tout, "micro_usd": cost}
-        self.s.incr("USAGE", "TOTAL", delta)
+        # Ngân sách AWS (khóa ở 20 USD) và tiền DeepSeek của đội được đếm RIÊNG
+        self.s.incr("USAGE", "DEEPSEEK" if ds else "TOTAL", delta)
         self.s.incr("USAGE", f"DAY#{K.now_vn():%Y-%m-%d}", delta)
         return r
+
+    def bo_mo_hinh_anh(self) -> tuple[str, list[str]]:
+        """(mô hình định vị, [mô hình đọc 1, đọc 2]); DeepSeek không dùng được → bộ Nova dự phòng."""
+        from . import deepseek
+
+        dinh_vi = config.MODEL_DINH_VI
+        doc = [m for m in (config.MODEL_VISION, config.MODEL_VISION_2) if m]
+        if any(deepseek.la_deepseek(m) for m in [dinh_vi, *doc]) and not self.deepseek_dung_duoc():
+            return config.ANH_DU_PHONG
+        return dinh_vi, doc
 
     def hoi_json(self, ct: str, model_id: str, prompt: str, max_tokens: int = 400) -> dict | None:
         r = self.converse(
@@ -110,21 +130,31 @@ class AI:
         text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
         return tach_json(bo_the_suy_nghi(text))
 
-    def doc_anh(self, ct: str, image: bytes, fmt: str = "jpeg") -> dict:
+    def doc_anh(self, ct: str, image: bytes, fmt: str = "jpeg", bien_lai: bool = False) -> dict:
         """
         Đọc ảnh đồng hồ hoặc biên lai. Không đoán phòng — chủ trọ tự nói ảnh của phòng nào.
         Đồng hồ: định vị → cắt → hai mô hình đọc từng ô → đối chiếu (xem app/vision.py).
         """
         from . import vision
 
-        r = self.converse(
-            ct, config.MODEL_DINH_VI,
+        # Biên lai có tên, số tài khoản người thuê → chỉ đọc bằng Nova trên AWS, không gửi ra API ngoài
+        dinh_vi, doc = config.ANH_DU_PHONG if bien_lai else self.bo_mo_hinh_anh()
+        kw = dict(
             messages=[{"role": "user", "content": [
                 {"image": {"format": fmt, "source": {"bytes": image}}},
                 {"text": vision.PROMPT_DINH_VI},
             ]}],
             inferenceConfig={"maxTokens": 400, "temperature": 0},
         )
+        try:
+            r = self.converse(ct, dinh_vi, **kw)
+        except (HetNganSach, HetLuot):
+            raise
+        except Exception:
+            if dinh_vi == config.ANH_DU_PHONG[0]:
+                raise
+            dinh_vi, doc = config.ANH_DU_PHONG  # API ngoài lỗi → chuyển hẳn sang bộ Nova
+            r = self.converse(ct, dinh_vi, **kw)
         text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
         d = tach_json(bo_the_suy_nghi(text)) or {"loai": "khac"}
         d["so_tien"] = _so_nguyen(d.get("so_tien"))
@@ -133,7 +163,7 @@ class AI:
         except (TypeError, ValueError):
             d["do_tin_cay"] = 0.0
         if str(d.get("loai", "")).startswith("dong_ho"):
-            d = vision.doc_dong_ho(self, ct, image, d)
+            d = vision.doc_dong_ho(self, ct, image, d, doc)
         else:
             d["chi_so"] = None
         return chuan_hoa_doc_anh(d)

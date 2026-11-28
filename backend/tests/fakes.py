@@ -80,5 +80,8 @@ class FakeFiles:
     def link_xem(self, key):
         return f"https://s3.example/{key}"
 
+    def ghi_bytes(self, key, data):
+        self.objects[key] = data
+
     def doc_bytes(self, key):
         return self.objects.get(key) or anh_jpeg(), "jpeg"

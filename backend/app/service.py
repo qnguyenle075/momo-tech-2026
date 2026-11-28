@@ -202,7 +202,7 @@ class Service:
 
     def de_xuat_chi_so(
         self, ct: str, ma, loai: str, gia_tri: int, ky: str | None = None,
-        anh_key: str | None = None, do_tin_cay: float | None = None,
+        anh_key: str | None = None, do_tin_cay: float | None = None, anh_cat_key: str | None = None,
     ) -> dict:
         ky = ky or self.ky_hien_tai()
         r = self.phong(ct, ma)
@@ -219,7 +219,8 @@ class Service:
                              "thong_diep": f"AI đọc ảnh chưa chắc chắn ({do_tin_cay:.0%}). Hãy xem lại ảnh."})
         ten = "Điện" if loai == "dien" else "Nước"
         mo_ta = f"{ten} {r['ma']} {K.ten_ky(ky)}: {cu} → {gia_tri} (dùng {gia_tri - cu})"
-        payload = {"ky": ky, "ma": r["ma"], "loai": loai, "gia_tri": gia_tri, "anh_key": anh_key, "do_tin_cay": do_tin_cay}
+        payload = {"ky": ky, "ma": r["ma"], "loai": loai, "gia_tri": gia_tri, "anh_key": anh_key, "do_tin_cay": do_tin_cay,
+                   "anh_cat_key": anh_cat_key}
         return self.tao_nhap(ct, "ghi_chi_so", payload, mo_ta, canh_bao)
 
     def de_xuat_cap_nhat_phong(self, ct: str, ma, thay_doi: dict) -> dict:
@@ -303,7 +304,7 @@ class Service:
     def _ap_ghi_chi_so(self, ct: str, p: dict) -> str:
         self.s.put(_pk(ct), f"CHISO#{p['ky']}#{p['ma']}#{p['loai']}", {
             "ky": p["ky"], "ma": p["ma"], "loai": p["loai"], "gia_tri": p["gia_tri"],
-            "anh_key": p.get("anh_key"), "do_tin_cay": p.get("do_tin_cay"),
+            "anh_key": p.get("anh_key"), "do_tin_cay": p.get("do_tin_cay"), "anh_cat_key": p.get("anh_cat_key"),
         })
         self.tinh_lai_neu_co(ct, p["ky"], p["ma"])
         return "Đã ghi chỉ số"

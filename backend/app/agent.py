@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
+
+import billing
 
 from . import config
 from . import ky as K
@@ -105,8 +108,9 @@ QUY TẮC BẮT BUỘC:
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
-5. Ảnh ghi "KHÔNG ĐỌC ĐƯỢC — cần chụp lại": KHÔNG ghi chỉ số, nói rõ ảnh của phòng nào bị mờ và nhờ chụp lại
-   (gợi ý: đủ sáng, chụp thẳng, rõ các chữ số trắng). Ảnh khác trong cùng tin nhắn vẫn xử lý bình thường.
+5. Ảnh ghi "KHÔNG ĐỌC CHẮC CHẮN": KHÔNG ghi chỉ số. Nói rõ ảnh phòng nào chưa đọc được; nếu có số gợi ý thì hỏi
+   "có phải X không?" để chủ trọ gõ lại số đúng; hoặc nhờ chụp lại (gần, thẳng, đủ sáng, rõ các chữ số trắng).
+   Ảnh khác trong cùng tin nhắn vẫn xử lý bình thường. Khi chủ trọ gõ số bằng tay thì ghi theo số đó (không cần ảnh).
    Chỉ số có vẻ bất thường thì vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
 6. Khi soạn tin nhắn gửi người thuê: gọi xem_hoa_don (bỏ trống ky để lấy hóa đơn còn nợ gần nhất), rồi viết tin nhắn
    VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
@@ -133,12 +137,27 @@ class Agent:
                 d = svc.de_xuat_tao_nha_tro(ct, a)
             elif name == "ghi_chi_so":
                 anh = anh_map.get(str(a.get("anh") or "").upper())
+                ma = _ma(a["phong"])
                 if anh and anh["doc"].get("can_chup_lai"):
-                    return {"loi": f"Ảnh này không đọc chắc chắn được ({anh['doc'].get('ly_do_chup_lai')}). "
-                                   f"KHÔNG ghi chỉ số; hãy nhờ chủ trọ chụp lại ảnh phòng {_ma(a['phong'])} rõ hơn."}
+                    goi_y = anh["doc"].get("goi_y") or []
+                    return {"loi": f"Ảnh phòng {ma} không đọc chắc chắn được ({anh['doc'].get('ly_do_chup_lai')}). "
+                                   f"KHÔNG ghi chỉ số. "
+                                   + (f"Số AI đọc được (chưa chắc): {', '.join(map(str, goi_y))}. " if goi_y else "")
+                                   + "Nhờ chủ trọ gõ lại số đúng (vd 'điện phòng 2 là 12268') hoặc chụp lại rõ hơn."}
+                if anh:
+                    # Kiểm tra với chỉ số kỳ trước: số đọc từ ẢNH mà vô lý thì không tạo nháp (chặn đọc sót chữ số)
+                    ky = a.get("ky") or svc.ky_hien_tai()
+                    cu = svc.chi_so_truoc(ct, ky, ma, a["loai"])
+                    cb = billing.kiem_tra_chi_so(cu, int(a["gia_tri"]), svc.lich_su_tieu_thu(ct, ky, ma, a["loai"]))
+                    vo_ly = [c for c in cb if c.ma in ("CHI_SO_GIAM", "TANG_DOT_BIEN")]
+                    if vo_ly:
+                        return {"loi": f"Số đọc từ ảnh ({a['gia_tri']}) không hợp lý so với kỳ trước ({cu}): "
+                                       f"{vo_ly[0].thong_diep} KHÔNG ghi chỉ số. Nhờ chủ trọ kiểm tra ảnh, "
+                                       f"gõ lại số đúng hoặc chụp lại rõ hơn."}
                 d = svc.de_xuat_chi_so(ct, a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
                                        anh_key=anh["key"] if anh else None,
-                                       do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None)
+                                       do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None,
+                                       anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
             elif name == "cap_nhat_phong":
                 d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
             elif name == "them_dieu_chinh":
@@ -189,14 +208,23 @@ class Agent:
     def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
         anh_map: dict[str, dict] = {}
         mo_ta_anh = []
-        for i, key in enumerate(anh_keys or [], start=1):
+        keys = anh_keys or []
+        # Đọc các ảnh SONG SONG (mỗi ảnh đồng hồ ~10 giây vì đọc 2 lần, một lần có suy nghĩ)
+        if keys and self.doc_anh:
+            with ThreadPoolExecutor(max_workers=min(4, len(keys))) as ex:
+                docs = list(ex.map(lambda k: self.doc_anh(ct, k), keys))
+        else:
+            docs = [{"loai": "khac"} for _ in keys]
+        for i, (key, doc) in enumerate(zip(keys, docs), start=1):
             ma = f"A{i}"
-            doc = self.doc_anh(ct, key) if self.doc_anh else {"loai": "khac"}
             anh_map[ma] = {"key": key, "doc": doc}
             if doc.get("can_chup_lai"):
+                goi_y = doc.get("goi_y") or []
                 mo_ta_anh.append(
-                    f"[Ảnh {ma}: loại={doc.get('loai')}, KHÔNG ĐỌC ĐƯỢC — cần chụp lại ({doc.get('ly_do_chup_lai')}). "
-                    f"Không ghi chỉ số cho ảnh này; nhờ chủ trọ chụp lại ảnh của phòng tương ứng.]"
+                    f"[Ảnh {ma}: loại={doc.get('loai')}, KHÔNG ĐỌC CHẮC CHẮN ({doc.get('ly_do_chup_lai')})"
+                    + (f"; số đọc được nhưng chưa chắc: {', '.join(map(str, goi_y))}" if goi_y else "")
+                    + ". Không ghi chỉ số cho ảnh này; nói rõ ảnh của phòng nào chưa đọc được, "
+                    "nêu số gợi ý (nếu có) và nhờ chủ trọ gõ lại số đúng hoặc chụp lại.]"
                 )
             else:
                 mo_ta_anh.append(
@@ -272,7 +300,15 @@ def doc_anh_co_cache(store, ai: AI, files_mod) -> Callable[[str, str], dict]:
         if cache:
             return cache
         data, fmt = files_mod.doc_bytes(key)
-        doc = ai.doc_anh(ct, data, fmt)
+        doc = ai.doc_anh(ct, data, fmt, bien_lai="/bien-lai/" in key)
+        anh_cat = doc.pop("_anh_cat", None)
+        if anh_cat:
+            # Lưu dải số đã cắt để chủ trọ xem nhanh khi duyệt (to rõ hơn nhiều so với ảnh gốc)
+            doc["anh_cat_key"] = key.rsplit(".", 1)[0] + "-cat.jpg"
+            try:
+                files_mod.ghi_bytes(doc["anh_cat_key"], anh_cat)
+            except Exception:
+                doc.pop("anh_cat_key", None)
         store.put(f"CT#{ct}", f"ANH#{key}", doc)
         return doc
 

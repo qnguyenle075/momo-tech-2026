@@ -387,6 +387,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 - [ ] Nguồn dữ liệu: dữ liệu demo tự tạo, không có dữ liệu cá nhân thật
 - [ ] Tài nguyên BTC cung cấp: tài khoản AWS
 - [ ] Dịch vụ bên thứ ba: SePay (webhook biến động số dư), kèm phạm vi dữ liệu đi qua dịch vụ này
+- [ ] **DeepSeek API (V4.1 Flash)**: ảnh chủ trọ gửi trong chat (đồng hồ điện nước) được gửi tới máy chủ DeepSeek để đọc chỉ số; biên lai của người thuê KHÔNG gửi ra ngoài (chỉ Amazon Nova)
 
 ---
 
@@ -439,6 +440,8 @@ Việc đang mở:
 | 28/11/2026 | Dùng hạ tầng AWS (tài khoản BTC cấp, 20 USD), hướng tới AgentCore | Theo gợi ý của BTC; được trừ vào credit |
 | 28/11/2026 | Không dùng DeepSeek Vision-Exp hay API trực tiếp; không dùng SageMaker | Không trừ credit, rủi ro dữ liệu và độ ổn định, vượt ngân sách |
 | 28/11/2026 | Toàn bộ backend (Lambda, agent, billing) viết bằng Python; frontend TypeScript | Agent Strands là Python; dùng chung module `billing` cho cả API lẫn tool của agent, không phải viết hai lần |
+| 28/11/2026 | **Đọc ảnh đồng hồ bằng DeepSeek V4.1 Flash** (API ngoài, đội tự trả từ 2 USD có sẵn): định vị `deepseek:flash`, đọc ô `deepseek:flash` + `deepseek:flash-think`. Có ngân sách riêng (1,8 USD), lỗi hoặc hết tiền thì tự chuyển sang bộ Nova (`pro+2lite`). **Biên lai và chat vẫn chỉ dùng Nova** | Benchmark 10 ảnh thật: `ds+ds-think` đúng 3, sai nguy hiểm 0, chụp lại thừa 0 (bộ Nova tốt nhất: đúng 1, sai nguy hiểm 1–2). Đánh đổi: khoảng 11 giây mỗi ảnh (đọc song song nhiều ảnh), và ảnh đồng hồ ra ngoài AWS (không chứa dữ liệu cá nhân, phải khai báo trong README) |
+| 28/11/2026 | Số đọc từ ảnh mà nhỏ hơn kỳ trước hoặc tăng vọt thì **không tạo nháp** (chặn đọc sót chữ số); ảnh chưa chắc thì nêu số gợi ý để chủ trọ gõ xác nhận hoặc chụp lại; bản nháp hiện **dải số đã cắt** | Ca 4124 bị cả 2 mô hình đọc thành 412; người xác nhận trong 1 giây thay vì chụp lại mãi |
 | 28/11/2026 | **Đọc đồng hồ nhiều bước** (`app/vision.py`): định vị khung số → code cắt/xoay/phóng to → 2 mô hình đọc TỪNG Ô (trắng/đỏ riêng) → khớp mới nhận, lệch/không chắc → yêu cầu chụp lại. Chỉ đọc số trắng, bỏ số đỏ | Benchmark 10 ảnh thật (đọc 1 lần trên cả ảnh): Nova 2 Lite đọc sai mà vẫn tự tin 5/10, Nova Lite 8/10 (đọc nhầm số trên tem kiểm định, thiếu chữ số, lẫn ô đỏ). Yêu cầu của đội: ảnh mờ thì xin chụp lại, không đoán |
 | 28/11/2026 | **Chốt Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) cho chat** | Benchmark T1, 12 câu lệnh tiếng Việt: Nova 2 Lite 12/12 (0,69s), Micro 12/12 (0,70s), Lite 9/12 (bỏ sót lệnh trừ tiền và nhắc nợ, hay trả lời tiếng Anh). Phần đọc ảnh chưa benchmark vì chưa có ảnh |
 | 28/11/2026 | **Bỏ DeepSeek, chỉ dùng Amazon Nova** | Theo FAQ BTC: role của Lambda và AgentCore chỉ được gọi Nova và Titan; Marketplace bị chặn |

@@ -6,7 +6,7 @@ import pytest
 from app import config, deepseek
 from app.ai import AI
 from app.store import MemoryStore
-from tests.fakes import FakeBedrock, anh_jpeg, json_tra_ve
+from tests.fakes import FakeBedrock, anh_jpeg, doc_dong_ho, json_tra_ve
 
 
 class _Resp(io.BytesIO):
@@ -65,7 +65,36 @@ def test_pipeline_nova_cung_deepseek(gia_api, monkeypatch):
     )
     d = AI(store, client=nova).doc_anh("ct", anh_jpeg())
     assert d["chi_so"] == 11718 and not d["can_chup_lai"]
-    assert store.counters("USAGE", "TOTAL")["calls"] == 3  # chi phí DeepSeek cũng được đếm
+    # Chi phí đếm RIÊNG: 2 lần Nova vào ngân sách AWS, 1 lần DeepSeek vào ngân sách của đội
+    assert store.counters("USAGE", "TOTAL")["calls"] == 2 and store.counters("USAGE", "DEEPSEEK")["calls"] == 1
+
+
+def test_bien_lai_khong_gui_ra_ngoai(gia_api, monkeypatch):
+    monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
+    nova = FakeBedrock(json_tra_ve({"loai": "bien_lai", "so_tien": 500000, "do_tin_cay": 0.9}))
+    d = AI(MemoryStore(), client=nova).doc_anh("ct", anh_jpeg(), bien_lai=True)
+    assert d["so_tien"] == 500000 and gia_api == [] and nova.calls[0]["modelId"].startswith("us.amazon.nova")
+
+
+def test_het_tien_deepseek_chuyen_sang_nova(gia_api, monkeypatch):
+    monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
+    store = MemoryStore()
+    store.incr("USAGE", "DEEPSEEK", {"micro_usd": int(config.DEEPSEEK_BUDGET_USD * 1e6)})
+    ai = AI(store, client=FakeBedrock())
+    assert ai.bo_mo_hinh_anh() == config.ANH_DU_PHONG
+
+
+def test_deepseek_loi_o_buoc_dinh_vi_thi_dung_nova(monkeypatch):
+    monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
+    monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "sk-test")
+
+    def hong(*a, **k):
+        raise OSError("mất mạng")
+
+    monkeypatch.setattr(deepseek.urllib.request, "urlopen", hong)
+    nova = FakeBedrock(*doc_dong_ho(11718))
+    d = AI(MemoryStore(), client=nova).doc_anh("ct", anh_jpeg())
+    assert d["chi_so"] == 11718 and all(c["modelId"].startswith("us.amazon.nova") for c in nova.calls)
 
 
 def test_deepseek_loi_thi_chup_lai(monkeypatch):

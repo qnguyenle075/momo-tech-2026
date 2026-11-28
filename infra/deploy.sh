@@ -31,7 +31,10 @@ AUTH_SECRET=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
 SEPAY_API_KEY=
 PUBLIC_WEB_URL=http://localhost:3000
 MODEL_CHAT=us.amazon.nova-2-lite-v1:0
-MODEL_VISION=us.amazon.nova-2-lite-v1:0
+MODEL_VISION=deepseek:flash
+MODEL_VISION_2=deepseek:flash-think
+MODEL_DINH_VI=deepseek:flash
+DEEPSEEK_API_KEY=
 BUDGET_USD=10
 EOF
   chmod 600 "$ENV_FILE"
@@ -116,8 +119,9 @@ print(json.dumps({"Variables": {
   "TABLE_NAME": "$TABLE", "BUCKET_NAME": "$BUCKET",
   "AUTH_SECRET": "$AUTH_SECRET", "SEPAY_API_KEY": "${SEPAY_API_KEY:-}",
   "PUBLIC_WEB_URL": "$PUBLIC_WEB_URL", "MODEL_CHAT": "$MODEL_CHAT", "MODEL_VISION": "$MODEL_VISION",
-  "MODEL_VISION_2": "${MODEL_VISION_2-us.amazon.nova-lite-v1:0}",
-  "MODEL_DINH_VI": "${MODEL_DINH_VI-us.amazon.nova-lite-v1:0}",
+  "MODEL_VISION_2": "${MODEL_VISION_2-deepseek:flash-think}",
+  "MODEL_DINH_VI": "${MODEL_DINH_VI-deepseek:flash}",
+  "DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY:-}",
   "AGENT_RUNTIME_ARN": "${AGENT_RUNTIME_ARN:-}",
   "BUDGET_USD": "$BUDGET_USD",
 }}))
@@ -131,14 +135,14 @@ if aws lambda get-function --function-name "$FN" --region $REGION >/dev/null 2>&
     --zip-file "fileb://$BUILD/lambda.zip" >/dev/null
   aws lambda wait function-updated-v2 --function-name "$FN" --region $REGION
   aws lambda update-function-configuration --function-name "$FN" --region $REGION \
-    --environment "$ENV_JSON" --timeout 60 --memory-size 512 >/dev/null
+    --environment "$ENV_JSON" --timeout 120 --memory-size 512 >/dev/null
   aws lambda wait function-updated-v2 --function-name "$FN" --region $REGION
   echo "đã cập nhật code + cấu hình"
 else
   aws logs create-log-group --log-group-name "/aws/lambda/$FN" --region $REGION 2>/dev/null || true
   aws logs put-retention-policy --log-group-name "/aws/lambda/$FN" --retention-in-days 7 --region $REGION || true
   aws lambda create-function --function-name "$FN" --region $REGION --runtime python3.12 \
-    --role "$ROLE_ARN" --handler app.handler.lambda_handler --timeout 60 --memory-size 512 \
+    --role "$ROLE_ARN" --handler app.handler.lambda_handler --timeout 120 --memory-size 512 \
     --zip-file "fileb://$BUILD/lambda.zip" --environment "$ENV_JSON" >/dev/null
   aws lambda wait function-active-v2 --function-name "$FN" --region $REGION
   echo "đã tạo Lambda"

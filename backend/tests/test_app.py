@@ -191,9 +191,30 @@ def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
     assert st == 200 and r["ban_nhap"] == []
     assert r["anh"]["A1"]["can_chup_lai"] is True and r["anh"]["A1"]["chi_so"] is None
     assert "khác nhau" in r["anh"]["A1"]["ly_do_chup_lai"]
-    assert "cần chụp lại" in bedrock.calls[3]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
+    mo_ta = bedrock.calls[3]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
+    assert "KHÔNG ĐỌC CHẮC CHẮN" in mo_ta and "412, 4123" in mo_ta  # kèm số gợi ý để chủ trọ xác nhận
+    assert r["anh"]["A1"]["anh_cat_key"].endswith("-cat.jpg")  # dải số đã cắt được lưu để xem
     res = bedrock.calls[4]["messages"][-1]["content"][0]["toolResult"]
     assert res["status"] == "error" and "chụp lại" in res["content"][0]["json"]["loi"]
+
+
+def test_so_doc_tu_anh_vo_ly_thi_khong_tao_nhap(ctx):
+    """Lỗi thật benchmark: cả 2 mô hình cùng đọc 412 thay vì 4124 → chặn bằng chỉ số kỳ trước."""
+    app, bedrock = ctx
+    tok = demo(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    truoc = s["phong"][2]["chi_so_truoc"]["dien"]  # P3: 11630
+    _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
+    bedrock.them(*doc_dong_ho(1171), goi_tool("ghi_chi_so", {"phong": "P3", "loai": "dien", "gia_tri": 1171, "anh": "A1"}),
+                 tra_loi("Số đọc từ ảnh không hợp lý, anh kiểm tra giúp em."))
+    _, r = call(app, "POST", "/api/chat", {"text": "phòng 3", "anh": [up["key"]]}, tok)
+    assert r["ban_nhap"] == []
+    loi = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]["loi"]
+    assert str(truoc) in loi and "không hợp lý" in loi
+    # gõ tay thì vẫn ghi được (chủ trọ tự chịu trách nhiệm với số mình gõ)
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P3", "loai": "dien", "gia_tri": 11718}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "điện phòng 3 là 11718"}, tok)
+    assert len(r["ban_nhap"]) == 1
 
 
 def test_chuan_hoa_doc_anh():

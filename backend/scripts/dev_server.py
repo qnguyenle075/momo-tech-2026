@@ -11,7 +11,6 @@ Frontend (trong web/):  đặt NEXT_PUBLIC_API_URL=http://localhost:8787 trong .
 from __future__ import annotations
 
 import json
-import random
 import re
 import sys
 import uuid
@@ -44,7 +43,12 @@ class AIGiaLocal:
     def converse(self, modelId, messages, **kw):
         last = messages[-1]["content"]
         if any("image" in c for c in last):
-            return _msg([{"text": json.dumps({"loai": "dong_ho_dien", "chi_so": random.randint(2000, 2600), "do_tin_cay": 0.9})}])
+            prompt = " ".join(c.get("text", "") for c in last)
+            if "TỪNG Ô" in prompt:  # bước đọc ô (app/vision.py): số cố định theo ảnh để 2 lần đọc khớp nhau
+                anh = next(c for c in last if "image" in c)["image"]["source"]["bytes"]
+                so = str(1000 + sum(anh[:4000]) % 9000)
+                return _msg([{"text": json.dumps({"o_trang": list(so), "o_do": ["5"], "chac_chan": True})}])
+            return _msg([{"text": json.dumps({"loai": "dong_ho_dien", "khung_so": None, "goc_xoay": 0, "do_tin_cay": 0.9})}])
         if any("toolResult" in c for c in last):
             r = last[0]["toolResult"]["content"][0]["json"]
             if "da_tao_ban_nhap" in r:
@@ -89,6 +93,9 @@ class FilesLocal:
 
     def link_xem(self, key):
         return f"http://localhost:{PORT}/_s3/{key}"
+
+    def ghi_bytes(self, key, data):
+        ANH[key] = data
 
     def doc_bytes(self, key):
         return ANH.get(key, b""), "jpeg"

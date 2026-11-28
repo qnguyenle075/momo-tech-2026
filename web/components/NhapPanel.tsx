@@ -3,6 +3,7 @@
 import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, Wallet, X } from "lucide-react";
 import { useState } from "react";
 import { api, vnd, type BanNhap } from "@/lib/api";
+import AnhS3 from "./AnhS3";
 import { Button, Card, cn } from "./ui";
 
 const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
@@ -62,6 +63,7 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
         {nhaps.map((n) => {
           const loai = LOAI[n.loai] || { ten: n.loai, icon: ClipboardCheck };
           const anhKey = (n.payload as { anh_key?: string }).anh_key;
+          const anhCatKey = (n.payload as { anh_cat_key?: string }).anh_cat_key;
           const xemTruoc = (n.payload as { xem_truoc?: { ma: string; tong: number }[] }).xem_truoc;
           const coLoi = n.canh_bao.some((c) => c.muc === "loi");
           return (
@@ -72,6 +74,12 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{loai.ten}</p>
                 <p className="mt-0.5 font-medium leading-snug">{n.mo_ta}</p>
+                {anhCatKey && (
+                  <div className="mt-2">
+                    <AnhS3 s3Key={anhCatKey} alt="Dải số đã phóng to" className="h-16 w-full max-w-sm ring-1 ring-stone-900/10" onClick={setAnhMo} />
+                    <p className="mt-0.5 text-xs text-stone-500">Dải số AI đã cắt và phóng to — đối chiếu nhanh trước khi duyệt</p>
+                  </div>
+                )}
                 {xemTruoc && (
                   <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-stone-50 p-2.5 text-sm sm:grid-cols-3">
                     {xemTruoc.map((x) => (
@@ -104,7 +112,7 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
                   </Button>
                   {anhKey && (
                     <Button size="sm" variant="ghost" onClick={() => xemAnh(anhKey)}>
-                      <ImageIcon className="h-4 w-4" /> Xem ảnh
+                      <ImageIcon className="h-4 w-4" /> Ảnh gốc
                     </Button>
                   )}
                 </div>

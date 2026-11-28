@@ -9,6 +9,13 @@ import { Card, cn } from "./ui";
 
 type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean };
 
+// Ảnh đồng hồ thật (dữ liệu demo đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4)
+const ANH_MAU = [
+  { ten: "Đồng hồ P3", src: "/mau/dien-p3.jpg", text: "phòng 3" },
+  { ten: "Đồng hồ P4", src: "/mau/dien-p4.jpg", text: "phòng 4" },
+  { ten: "Đồng hồ P2 (hơi mờ)", src: "/mau/dien-p2.jpg", text: "phòng 2" },
+];
+
 const GOI_Y = [
   "Ai còn nợ tiền vậy?",
   "Lập hóa đơn tháng này",
@@ -50,6 +57,15 @@ export default function ChatPanel({
   const [text, setText] = useState("");
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
+  const [dangDocAnh, setDangDocAnh] = useState(false);
+
+  async function dungAnhMau(m: (typeof ANH_MAU)[number]) {
+    const blob = await (await fetch(m.src)).blob();
+    const file = new File([blob], m.src.split("/").pop()!, { type: "image/jpeg" });
+    setAnh((a) => [...a, { file, xem: URL.createObjectURL(file) }].slice(0, 6));
+    setText((t) => (t.trim() ? `${t}, ${m.text}` : m.text));
+    oNhap.current?.focus();
+  }
   const cuoi = useRef<HTMLDivElement>(null);
   const chonAnh = useRef<HTMLInputElement>(null);
   const oNhap = useRef<HTMLTextAreaElement>(null);
@@ -65,13 +81,14 @@ export default function ChatPanel({
     setText("");
     setAnh([]);
     setDangGui(true);
+    setDangDocAnh(anhGui.length > 0);
     try {
       const keys = await Promise.all(anhGui.map(async (a) => taiAnh(await thuNhoAnh(a.file))));
       const r = await api<ChatKetQua>("/api/chat", { body: { text: noiDung, anh: keys } });
       const docAnh = Object.values(r.anh || {})
         .map((d, i) =>
           d.can_chup_lai
-            ? `Ảnh ${i + 1}: mờ, cần chụp lại`
+            ? `Ảnh ${i + 1}: chưa đọc chắc${d.goi_y?.length ? ` (AI thấy ${d.goi_y.map((x) => x.toLocaleString("vi-VN")).join(" / ")})` : ""}`
             : d.chi_so != null
             ? `Ảnh ${i + 1}: đọc được ${d.chi_so.toLocaleString("vi-VN")} (tin cậy ${Math.round((d.do_tin_cay || 0) * 100)}%)`
             : d.so_tien != null
@@ -85,6 +102,7 @@ export default function ChatPanel({
       setTins((t) => [...t, { role: "assistant", text: (e as Error).message, loi: true }]);
     } finally {
       setDangGui(false);
+      setDangDocAnh(false);
     }
   }
 
@@ -119,6 +137,20 @@ export default function ChatPanel({
                 </li>
               ))}
             </ol>
+            <p className="mt-4 text-sm font-medium text-stone-600">Không có đồng hồ ở đây? Thử ảnh thật:</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {ANH_MAU.map((m) => (
+                <button
+                  key={m.src}
+                  onClick={() => dungAnhMau(m)}
+                  className="flex items-center gap-2 rounded-xl bg-white p-1.5 pr-3 text-sm font-medium ring-1 ring-stone-900/10 hover:ring-teal-600"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.src} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                  {m.ten}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -173,10 +205,13 @@ export default function ChatPanel({
             <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-700 text-white">
               <Sparkles className="h-3.5 w-3.5" />
             </span>
-            <div className="flex items-center gap-1 rounded-2xl rounded-tl-md bg-white px-4 py-3 shadow-sm ring-1 ring-stone-900/5">
-              {[0, 1, 2].map((d) => (
-                <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" style={{ animationDelay: `${d * 0.15}s` }} />
-              ))}
+            <div className="flex items-center gap-2 rounded-2xl rounded-tl-md bg-white px-4 py-3 shadow-sm ring-1 ring-stone-900/5">
+              <span className="flex gap-1">
+                {[0, 1, 2].map((d) => (
+                  <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" style={{ animationDelay: `${d * 0.15}s` }} />
+                ))}
+              </span>
+              {dangDocAnh && <span className="text-sm text-stone-500">Đang đọc ảnh đồng hồ (2 lần để đối chiếu) · 10–20 giây</span>}
             </div>
           </div>
         )}
@@ -193,6 +228,17 @@ export default function ChatPanel({
           </button>
         )}
         <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
+          {tins.length > 0 &&
+            ANH_MAU.map((m) => (
+              <button
+                key={m.src}
+                disabled={dangGui}
+                onClick={() => dungAnhMau(m)}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+              >
+                <ImagePlus className="h-3.5 w-3.5" /> {m.ten}
+              </button>
+            ))}
           {GOI_Y.map((g) => (
             <button
               key={g}
