@@ -22,7 +22,9 @@ export default function ChatPanel({ state, onXong }: { state: State; onXong: () 
   const cuoi = useRef<HTMLDivElement>(null);
   const chonAnh = useRef<HTMLInputElement>(null);
 
-  useEffect(() => cuoi.current?.scrollIntoView({ behavior: "smooth" }), [tins]);
+  useEffect(() => {
+    cuoi.current?.scrollIntoView({ behavior: "smooth" });
+  }, [tins]);
 
   async function gui(noiDung = text) {
     if (dangGui || (!noiDung.trim() && anh.length === 0)) return;
