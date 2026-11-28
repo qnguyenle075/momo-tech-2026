@@ -1,3 +1,4 @@
 # Chỉ dùng cho AgentCore Runtime (direct_code_deploy). Lambda không cần file này.
 bedrock-agentcore
 boto3
+pillow

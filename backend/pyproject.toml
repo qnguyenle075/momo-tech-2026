@@ -5,6 +5,7 @@ description = "Backend: tính tiền, tool cho agent, Lambda handlers"
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.40",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

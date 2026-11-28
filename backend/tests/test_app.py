@@ -6,7 +6,7 @@ from app import auth, config
 from app.ai import AI
 from app.handler import App
 from app.store import MemoryStore
-from tests.fakes import FakeBedrock, FakeFiles, goi_tool, json_tra_ve, tra_loi
+from tests.fakes import FakeBedrock, FakeFiles, doc_dong_ho, goi_tool, json_tra_ve, tra_loi
 
 
 @pytest.fixture
@@ -100,7 +100,7 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
     truoc = s["phong"][0]["chi_so_truoc"]["dien"]
     bedrock.them(
-        json_tra_ve({"loai": "dong_ho_dien", "chi_so": truoc + 100, "do_tin_cay": 0.95}),
+        *doc_dong_ho(truoc + 100),
         goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": truoc + 100, "anh": "A1"}),
         tra_loi("Đã tạo bản nháp chỉ số điện P1."),
     )
@@ -182,16 +182,17 @@ def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
     tok = demo(app)
     _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
     bedrock.them(
-        # mô hình vẫn đưa ra một con số nhưng tin cậy thấp → code phải bỏ số đó
-        json_tra_ve({"loai": "dong_ho_dien", "chi_so": 4123, "do_tin_cay": 0.4}),
+        # hai mô hình đọc ra hai số khác nhau → code phải bỏ số, yêu cầu chụp lại
+        *doc_dong_ho(4123, 412),
         goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 4123, "anh": "A1"}),
         tra_loi("Ảnh phòng 1 bị mờ, anh chụp lại giúp em nhé."),
     )
     st, r = call(app, "POST", "/api/chat", {"text": "phòng 1", "anh": [up["key"]]}, tok)
     assert st == 200 and r["ban_nhap"] == []
     assert r["anh"]["A1"]["can_chup_lai"] is True and r["anh"]["A1"]["chi_so"] is None
-    assert "cần chụp lại" in bedrock.calls[1]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
-    res = bedrock.calls[2]["messages"][-1]["content"][0]["toolResult"]
+    assert "khác nhau" in r["anh"]["A1"]["ly_do_chup_lai"]
+    assert "cần chụp lại" in bedrock.calls[3]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
+    res = bedrock.calls[4]["messages"][-1]["content"][0]["toolResult"]
     assert res["status"] == "error" and "chụp lại" in res["content"][0]["json"]["loi"]
 
 

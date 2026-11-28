@@ -17,6 +17,10 @@ PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
 # Mô hình: inference profile theo FAQ BTC. Chốt Nova 2 Lite sau benchmark 28/11 (12/12, nhanh nhất).
 MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-2-lite-v1:0")
 MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-2-lite-v1:0")
+# Đọc đồng hồ nhiều bước (app/vision.py): mô hình định vị khung số + mô hình đọc thứ hai để đối chiếu.
+# Nova Lite giữ nhiều chi tiết ảnh hơn (≈2.700 token/ảnh so với ≈780 của Nova 2 Lite) nên dùng để định vị.
+MODEL_DINH_VI = _env("MODEL_DINH_VI", "us.amazon.nova-lite-v1:0")
+MODEL_VISION_2 = _env("MODEL_VISION_2", "us.amazon.nova-lite-v1:0")  # trống = chỉ đọc 1 lần
 
 # Có ARN → agent chạy trên AgentCore Runtime; trống hoặc lỗi → chạy ngay trong Lambda.
 AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")

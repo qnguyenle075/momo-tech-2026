@@ -32,7 +32,9 @@ from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))  # dùng đúng prompt + luật đọc ảnh của sản phẩm
-from app.ai import PROMPT_DOC_ANH, _so_nguyen, bo_the_suy_nghi, chuan_hoa_doc_anh, tach_json  # noqa: E402
+from app import config as app_config  # noqa: E402
+from app.ai import AI  # noqa: E402
+from app.store import MemoryStore  # noqa: E402
 CASES = ROOT / "benchmark_cases.json"
 IMG_DIR = ROOT.parent.parent / "demo-data" / "benchmark"
 OUT_DIR = ROOT / "results"
@@ -244,55 +246,44 @@ def run_text(rt, model_id: str, case: dict) -> dict:
     return res
 
 
-def run_vision(rt, model_id: str, case: dict) -> dict | None:
+PRESETS = {
+    # tên: (mô hình định vị, [mô hình đọc 1, mô hình đọc 2])
+    "lite+2lite": ("us.amazon.nova-lite-v1:0", ["us.amazon.nova-2-lite-v1:0", "us.amazon.nova-lite-v1:0"]),
+    "pro+lite": ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazon.nova-lite-v1:0"]),
+    "pro+2lite": ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazon.nova-2-lite-v1:0"]),
+}
+
+
+def run_vision(ai: AI, preset: str, case: dict) -> dict | None:
+    """Chạy ĐÚNG pipeline sản phẩm (ai.doc_anh → app/vision.py) với bộ mô hình của preset."""
     path = IMG_DIR / case["file"]
     if not path.exists():
         return None
-    fmt = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}[path.suffix.lower().lstrip(".")]
+    dinh_vi, doc = PRESETS[preset]
+    app_config.MODEL_DINH_VI, app_config.MODEL_VISION = dinh_vi, doc[0]
+    app_config.MODEL_VISION_2 = doc[1] if len(doc) > 1 else ""
+    truoc = ai.s.counters("USAGE", "TOTAL")
     t0 = time.perf_counter()
     try:
-        r = rt.converse(
-            modelId=model_id,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"image": {"format": fmt, "source": {"bytes": path.read_bytes()}}},
-                        {"text": PROMPT_DOC_ANH if case["loai"] == "dong_ho" else VISION_PROMPT[case["loai"]]},
-                    ],
-                }
-            ],
-            inferenceConfig={"maxTokens": 300, "temperature": 0},
-        )
+        d = ai.doc_anh("benchmark", path.read_bytes(), "jpeg")
     except ClientError as e:
-        return {"id": case["file"], "ok": False, "loi": e.response["Error"]["Message"][:200]}
+        return {"id": case["file"], "ok": False, "loi": e.response["Error"]["Message"][:200], "ket_qua": "loi"}
     ms = int((time.perf_counter() - t0) * 1000)
-    text = _text_of(r["output"]["message"]["content"])
-    usage = r.get("usage", {})
+    sau = ai.s.counters("USAGE", "TOTAL")
     base = {"id": case["file"], "ghi_chu": case.get("ghi_chu", ""), "ms": ms,
-            "in": usage.get("inputTokens", 0), "out": usage.get("outputTokens", 0)}
-    if case["loai"] != "dong_ho":
-        data = _parse_json(text) or {}
-        sai = check_args(case["expect"], data)
-        return {**base, "doc_duoc": data, "ok": not sai, "sai": sai, "ket_qua": "dung" if not sai else "sai"}
-
-    # Đồng hồ: xử lý giống hệt sản phẩm (cùng prompt, cùng luật chụp lại)
-    d = tach_json(bo_the_suy_nghi(text)) or {"loai": "khac"}
-    d["chi_so"] = _so_nguyen(d.get("chi_so"))
-    try:
-        d["do_tin_cay"] = max(0.0, min(1.0, float(d.get("do_tin_cay", 0))))
-    except (TypeError, ValueError):
-        d["do_tin_cay"] = 0.0
-    d = chuan_hoa_doc_anh(d)
+            "in": sau.get("tin", 0) - truoc.get("tin", 0), "out": sau.get("tout", 0) - truoc.get("tout", 0),
+            "micro_usd": sau.get("micro_usd", 0) - truoc.get("micro_usd", 0)}
     dung = case["expect"]["chi_so"]
-    if d["can_chup_lai"]:
-        # Xin chụp lại ảnh khó là hành vi đúng; ảnh rõ mà xin chụp lại thì tính là trượt (nhưng không nguy hiểm)
+    if d.get("can_chup_lai"):
         kq = "chup_lai_hop_ly" if case.get("kho") else "chup_lai_thua"
     else:
-        kq = "dung" if d["chi_so"] == dung else "SAI_NGUY_HIEM"
-    return {**base, "doc_duoc": {k: d.get(k) for k in ("loai", "chi_so", "do_tin_cay", "ly_do_chup_lai")},
+        kq = "dung" if d.get("chi_so") == dung else "SAI_NGUY_HIEM"
+    chi_tiet = [f"{c['model'].split('.')[2][:12]}={''.join(c['o_trang'])}|{''.join(map(str, c['o_do']))}"
+                f"{'' if c['chac_chan'] else '?'}" for c in d.get("chi_tiet_doc", [])]
+    return {**base, "doc_duoc": {"loai": d.get("loai"), "chi_so": d.get("chi_so"), "khung": d.get("khung_so"),
+                                 "xoay": d.get("goc_xoay"), "ly_do": d.get("ly_do_chup_lai"), "tung_mo_hinh": chi_tiet},
             "mong_doi": dung, "ket_qua": kq, "ok": kq in ("dung", "chup_lai_hop_ly"),
-            "sai": [] if kq != "SAI_NGUY_HIEM" else [f"đọc {d['chi_so']}, đúng là {dung}"]}
+            "sai": [] if kq != "SAI_NGUY_HIEM" else [f"đọc {d.get('chi_so')}, đúng là {dung}"]}
 
 
 def summarize(name: str, rows: list[dict], gia: dict | None) -> str:
@@ -320,6 +311,7 @@ def main() -> int:
     ap.add_argument("--models", nargs="*", help="modelId hoặc inference profile (mặc định: DEFAULT_MODELS)")
     ap.add_argument("--gia", type=Path, help="file JSON giá USD/1M token theo modelId")
     ap.add_argument("--chi-anh", action="store_true", help="chỉ chạy phần đọc ảnh (bỏ 12 câu văn bản)")
+    ap.add_argument("--presets", nargs="*", help="bộ mô hình đọc ảnh cần thử (mặc định: tất cả trong PRESETS)")
     a = ap.parse_args()
 
     session = boto3.Session(region_name=a.region)
@@ -343,39 +335,45 @@ def main() -> int:
     OUT_DIR.mkdir(exist_ok=True)
     report, lines = {}, []
 
-    for mid in chosen:
+    # ---- Phần văn bản: từng mô hình chat ----
+    for mid in ([] if a.chi_anh else chosen):
         # Cho phép truyền thẳng inference profile (us./global./apac.) như BTC hướng dẫn
         base = re.sub(r"^(us|global|apac|eu)\.", "", mid)
-        m = by_id.get(base, {"modelId": base, "inferenceTypesSupported": ["ON_DEMAND"], "inputModalities": ["IMAGE"]})
+        m = by_id.get(base, {"modelId": base, "inferenceTypesSupported": ["ON_DEMAND"]})
         invoke_id = mid if base != mid else (resolve_invoke_id(bedrock, m, a.region) or mid)
         print(f"\n=== {mid} (gọi bằng {invoke_id}) ===")
         text_rows = []
-        for c in ([] if a.chi_anh else cases["text"]):
+        for c in cases["text"]:
             r = run_text(rt, invoke_id, c)
             text_rows.append(r)
             print(f"  [{'OK ' if r['ok'] else 'SAI'}] {r['id']}: {r.get('loi') or '; '.join(r.get('sai', []))}")
-        vision_rows = []
-        if "IMAGE" in m.get("inputModalities", []):
+        lines.append(summarize(f"{mid} [văn bản]", text_rows, gia_all.get(mid)))
+        report[mid] = {"invoke_id": invoke_id, "text": text_rows}
+
+    # ---- Phần ảnh: pipeline nhiều bước của sản phẩm, theo từng bộ mô hình ----
+    if a.chi_anh or a.presets:
+        ai = AI(MemoryStore(), client=rt)
+        app_config.BUDGET_USD, app_config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
+        for preset in (a.presets or list(PRESETS)):
+            dinh_vi, doc = PRESETS[preset]
+            print(f"\n=== ẢNH · {preset}: định vị {dinh_vi.split('.')[2]} · đọc {[d.split('.')[2] for d in doc]} ===")
+            rows = []
             for c in cases["vision"]:
-                r = run_vision(rt, invoke_id, c)
+                r = run_vision(ai, preset, c)
                 if r is None:
                     print(f"  [BỎ QUA] {c['file']}: chưa có ảnh trong demo-data/benchmark/")
                     continue
-                vision_rows.append(r)
-                nhan = {"dung": "ĐÚNG ", "chup_lai_hop_ly": "CHỤP LẠI (ok)", "chup_lai_thua": "CHỤP LẠI (thừa)",
-                        "SAI_NGUY_HIEM": "❌ SAI NGUY HIỂM", "sai": "SAI"}.get(r.get("ket_qua"), "LỖI")
-                print(f"  [{nhan}] {r.get('ghi_chu') or r['id']}: mong {r.get('mong_doi')} → "
-                      f"{r.get('loi') or r.get('doc_duoc')}")
-        else:
-            print("  (model không nhận ảnh — bỏ qua phần ảnh)")
-        gia = gia_all.get(mid)
-        lines.append(summarize(f"{mid} [văn bản]", text_rows, gia))
-        if vision_rows:
-            dem = {k: sum(r.get("ket_qua") == k for r in vision_rows) for k in ("dung", "chup_lai_hop_ly", "chup_lai_thua", "SAI_NGUY_HIEM")}
-            lines.append(summarize(f"{mid} [ảnh]", vision_rows, gia)
-                         + f"\n    → đúng {dem['dung']} · xin chụp lại hợp lý {dem['chup_lai_hop_ly']} · "
-                           f"chụp lại thừa {dem['chup_lai_thua']} · ❌ SAI NGUY HIỂM {dem['SAI_NGUY_HIEM']}")
-        report[mid] = {"invoke_id": invoke_id, "text": text_rows, "vision": vision_rows}
+                rows.append(r)
+                nhan = {"dung": "ĐÚNG", "chup_lai_hop_ly": "CHỤP LẠI (ok)", "chup_lai_thua": "CHỤP LẠI (thừa)",
+                        "SAI_NGUY_HIEM": "❌ SAI NGUY HIỂM"}.get(r.get("ket_qua"), "LỖI")
+                print(f"  [{nhan}] {r.get('ghi_chu') or r['id']}: mong {r.get('mong_doi')} → {r.get('loi') or r.get('doc_duoc')}")
+            dem = {k: sum(r.get("ket_qua") == k for r in rows) for k in ("dung", "chup_lai_hop_ly", "chup_lai_thua", "SAI_NGUY_HIEM")}
+            usd = sum(r.get("micro_usd", 0) for r in rows) / 1e6
+            ms = sum(r.get("ms", 0) for r in rows) // max(1, len(rows))
+            lines.append(f"ẢNH {preset}: đúng {dem['dung']} · chụp lại hợp lý {dem['chup_lai_hop_ly']} · "
+                         f"chụp lại thừa {dem['chup_lai_thua']} · ❌ SAI NGUY HIỂM {dem['SAI_NGUY_HIEM']} · "
+                         f"trễ TB {ms} ms · ~${usd / max(1, len(rows)) * 1000:.2f}/1000 ảnh")
+            report[f"anh-{preset}"] = rows
 
     print("\n===== TỔNG KẾT =====")
     print("\n".join(lines))

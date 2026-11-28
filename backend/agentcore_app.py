@@ -23,8 +23,8 @@ def _ap_cau_hinh(cau_hinh: dict) -> None:
     """Cấu hình không bí mật được Lambda gửi kèm, để không phải đặt biến môi trường cho runtime."""
     from app import config
 
-    for k in ("TABLE_NAME", "BUCKET_NAME", "MODEL_CHAT", "MODEL_VISION", "PUBLIC_WEB_URL"):
-        if cau_hinh.get(k):
+    for k in ("TABLE_NAME", "BUCKET_NAME", "MODEL_CHAT", "MODEL_VISION", "MODEL_VISION_2", "MODEL_DINH_VI", "PUBLIC_WEB_URL"):
+        if k in cau_hinh and cau_hinh[k] is not None:
             setattr(config, k, str(cau_hinh[k]))
     for k, kieu in (("BUDGET_USD", float), ("QUOTA_AI_CALLS_PER_DAY", int)):
         if cau_hinh.get(k) is not None:

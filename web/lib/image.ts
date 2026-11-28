@@ -1,7 +1,8 @@
 // Thu nhỏ ảnh trước khi tải lên: ảnh điện thoại 4–12 MB → JPEG ~200–400 KB.
 // Giảm thời gian tải, giảm token khi mô hình đọc ảnh (tiết kiệm ngân sách 20 USD).
 
-export async function thuNhoAnh(file: File, canhDaiNhat = 1600, chatLuong = 0.85): Promise<Blob> {
+// 2048px: đủ nét để bước cắt khung số (app/vision.py) vẫn còn rõ từng chữ số sau khi phóng to.
+export async function thuNhoAnh(file: File, canhDaiNhat = 2048, chatLuong = 0.88): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const tiLe = Math.min(1, canhDaiNhat / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * tiLe);

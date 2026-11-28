@@ -323,6 +323,7 @@ def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:
         "cau_hinh": {
             "TABLE_NAME": config.TABLE_NAME, "BUCKET_NAME": config.BUCKET_NAME,
             "MODEL_CHAT": config.MODEL_CHAT, "MODEL_VISION": config.MODEL_VISION,
+            "MODEL_VISION_2": config.MODEL_VISION_2, "MODEL_DINH_VI": config.MODEL_DINH_VI,
             "PUBLIC_WEB_URL": config.PUBLIC_WEB_URL, "BUDGET_USD": config.BUDGET_USD,
             "QUOTA_AI_CALLS_PER_DAY": config.QUOTA_AI_CALLS_PER_DAY,
         },

@@ -41,6 +41,31 @@ class FakeBedrock:
         return r(kw) if callable(r) else r
 
 
+def anh_jpeg(w: int = 400, h: int = 300) -> bytes:
+    """Ảnh JPEG thật (để bước cắt/xoay bằng Pillow chạy được trong test)."""
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (w, h), (200, 200, 200)).save(out, "JPEG")
+    return out.getvalue()
+
+
+def doc_dong_ho(chi_so: int | None, chi_so_2: int | None = "giong", chac_chan: bool = True) -> list[dict]:
+    """3 phản hồi cho một ảnh đồng hồ: định vị + 2 mô hình đọc từng ô."""
+    chi_so_2 = chi_so if chi_so_2 == "giong" else chi_so_2
+
+    def o(n):
+        return {"o_trang": list(str(n)) if n is not None else [], "o_do": ["5"], "chac_chan": chac_chan and n is not None}
+
+    return [
+        json_tra_ve({"loai": "dong_ho_dien", "khung_so": [200, 300, 800, 450], "goc_xoay": 0, "do_tin_cay": 0.9}),
+        json_tra_ve(o(chi_so)),
+        json_tra_ve(o(chi_so_2)),
+    ]
+
+
 class FakeFiles:
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
@@ -49,11 +74,11 @@ class FakeFiles:
         return f"{ct}/{thu_muc}/{uuid.uuid4().hex}.jpg"
 
     def link_tai_len(self, key, content_type):
-        self.objects[key] = b"fake-image"
+        self.objects[key] = anh_jpeg()
         return f"https://s3.example/{key}?put"
 
     def link_xem(self, key):
         return f"https://s3.example/{key}"
 
     def doc_bytes(self, key):
-        return self.objects.get(key, b"fake-image"), "jpeg"
+        return self.objects.get(key) or anh_jpeg(), "jpeg"

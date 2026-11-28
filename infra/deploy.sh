@@ -84,6 +84,11 @@ if [ -n "${AGENT_RUNTIME_ARN:-}" ]; then
   VENDOR="boto3 botocore s3transfer jmespath dateutil urllib3 six.py"
   echo "đã kèm boto3 mới (để gọi AgentCore)"
 fi
+# Pillow (cắt/xoay ảnh đồng hồ) — bản build cho Lambda Linux x86_64, Python 3.12
+pip3 install --quiet --target "$BUILD" --platform manylinux2014_x86_64 --only-binary=:all: \
+  --python-version 3.12 --implementation cp pillow >/dev/null
+VENDOR="$VENDOR PIL pillow.libs"
+echo "đã kèm Pillow"
 (cd "$BUILD" && VENDOR="$VENDOR" python3 - <<'PY'
 import os, zipfile
 with zipfile.ZipFile("lambda.zip", "w", zipfile.ZIP_DEFLATED) as z:
@@ -111,6 +116,8 @@ print(json.dumps({"Variables": {
   "TABLE_NAME": "$TABLE", "BUCKET_NAME": "$BUCKET",
   "AUTH_SECRET": "$AUTH_SECRET", "SEPAY_API_KEY": "${SEPAY_API_KEY:-}",
   "PUBLIC_WEB_URL": "$PUBLIC_WEB_URL", "MODEL_CHAT": "$MODEL_CHAT", "MODEL_VISION": "$MODEL_VISION",
+  "MODEL_VISION_2": "${MODEL_VISION_2-us.amazon.nova-lite-v1:0}",
+  "MODEL_DINH_VI": "${MODEL_DINH_VI-us.amazon.nova-lite-v1:0}",
   "AGENT_RUNTIME_ARN": "${AGENT_RUNTIME_ARN:-}",
   "BUDGET_USD": "$BUDGET_USD",
 }}))
