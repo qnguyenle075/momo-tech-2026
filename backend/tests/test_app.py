@@ -230,6 +230,25 @@ def test_chan_mo_hinh_noi_da_lam_ma_khong_goi_tool(ctx):
     assert bedrock.calls[1]["messages"][-1]["content"][0]["text"].startswith("(Hệ thống")
 
 
+def test_dieu_chinh_ky_cu_da_thu_chuyen_sang_ky_hien_tai(ctx):
+    """Lỗi thật trên AWS 28/11: hoàn 50k tháng 10 (đã thu đủ) → khoản trừ không bao giờ hiện trên hóa đơn nào."""
+    app, bedrock = ctx
+    tok = demo(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    ky_nay = s["ky_hien_tai"]
+    ky_truoc = next(h["ky"] for h in s["hoa_don"] if h["phong"] == "P4" and h["ky"] < ky_nay and h["trang_thai"] == "da_thu")
+    bedrock.them(goi_tool("them_dieu_chinh", {"phong": "P4", "mo_ta": "Trả lại tiền rác tính dư", "so_tien": -50000,
+                                              "ky": ky_truoc}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "phòng 4 trừ 50k tiền rác tháng trước tính dư"}, tok)
+    n = r["ban_nhap"][0]
+    assert n["payload"]["ky"] == ky_nay and n["canh_bao"][0]["ma"] == "CHUYEN_KY"
+    assert "50.000đ" in n["mo_ta"]  # tiền viết kiểu Việt Nam
+    # hóa đơn kỳ trước còn nợ (P2) thì vẫn điều chỉnh đúng kỳ đó
+    ky_p2 = next(h["ky"] for h in s["hoa_don"] if h["phong"] == "P2" and h["trang_thai"] != "da_thu")
+    d = app.svc.de_xuat_dieu_chinh(auth.doc_token(tok), "P2", "Giảm giá", -100000, ky_p2)
+    assert d["payload"]["ky"] == ky_p2 and d["canh_bao"] == []
+
+
 def test_khong_lo_ten_tool_cho_chu_tro(ctx):
     """Lỗi thật trên AWS 28/11: sau khi bị nhắc, Nova liệt kê tên tool và 'chưa gọi tool' cho chủ trọ."""
     app, bedrock = ctx

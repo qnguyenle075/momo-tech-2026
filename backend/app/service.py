@@ -38,6 +38,11 @@ class LoiNghiepVu(Exception):
 LOAI_CHI_SO = ("dien", "nuoc")
 
 
+def vnd(n: int) -> str:
+    """2873000 → "2.873.000đ" (cách viết tiền của Việt Nam)."""
+    return f"{int(n):,}".replace(",", ".") + "đ"
+
+
 def _id() -> str:
     return uuid.uuid4().hex[:12]
 
@@ -186,12 +191,12 @@ class Service:
         }
         bang_gia_tu_dict(bg)  # kiểm tra hợp lệ
         phi = ", ".join(
-            f"{f['ten']} {f['so_tien']:,}đ{'/người' if f['theo_nguoi'] else ''}" for f in bg["phi_co_dinh"]
+            f"{f['ten']} {vnd(f['so_tien'])}{'/người' if f['theo_nguoi'] else ''}" for f in bg["phi_co_dinh"]
         )
         nuoc = "khối" if bg["cach_tinh_nuoc"] == "theo_khoi" else "người"
         mo_ta = (
-            f"Tạo {so_phong} phòng, giá {bg['gia_phong']:,}đ/tháng, điện {bg['don_gia_dien']:,}đ/số, "
-            f"nước {bg['don_gia_nuoc']:,}đ/{nuoc}" + (f", {phi}" if phi else "")
+            f"Tạo {so_phong} phòng, giá {vnd(bg['gia_phong'])}/tháng, điện {vnd(bg['don_gia_dien'])}/số, "
+            f"nước {vnd(bg['don_gia_nuoc'])}/{nuoc}" + (f", {phi}" if phi else "")
         )
         return self.tao_nhap(ct, "tao_nha_tro", {"so_phong": so_phong, "bang_gia": bg}, mo_ta)
 
@@ -235,7 +240,7 @@ class Service:
             phan.append(f"SĐT: {p['sdt']}")
         if thay_doi.get("gia_phong") is not None:
             p["gia_phong"] = int(thay_doi["gia_phong"])
-            phan.append(f"giá phòng riêng {p['gia_phong']:,}đ")
+            phan.append(f"giá phòng riêng {vnd(p['gia_phong'])}")
         if not phan:
             raise LoiNghiepVu("Không có thông tin nào để cập nhật")
         return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan))
@@ -246,11 +251,24 @@ class Service:
         so_tien = int(so_tien)
         if so_tien == 0 or abs(so_tien) > 50_000_000:
             raise LoiNghiepVu("Số tiền điều chỉnh không hợp lệ")
+        canh_bao = []
+        ky_hien_tai = self.ky_hien_tai()
+        if ky < ky_hien_tai:
+            # Hóa đơn kỳ cũ đã thu đủ thì không tính lại nữa → khoản điều chỉnh sẽ "mất tích".
+            # Chuyển sang kỳ hiện tại, ghi rõ là cho kỳ nào.
+            cu = self.hoa_don(ct, ky, r["ma"])
+            if cu is not None and cu["trang_thai"] == "da_thu":
+                if K.ten_ky(ky) not in mo_ta:
+                    mo_ta = f"{mo_ta} ({K.ten_ky(ky)})"
+                canh_bao.append({"ma": "CHUYEN_KY", "muc": "canh_bao", "thong_diep":
+                                 f"Hóa đơn {K.ten_ky(ky)} đã thu đủ nên khoản này được tính vào {K.ten_ky(ky_hien_tai)}."})
+                ky = ky_hien_tai
         dau = "+" if so_tien > 0 else "−"
         nhap = self.tao_nhap(
             ct, "dieu_chinh",
             {"ky": ky, "ma": r["ma"], "mo_ta": mo_ta[:120], "so_tien": so_tien, "cau_lenh": cau_lenh[:300]},
-            f"{r['ma']} {K.ten_ky(ky)}: {dau}{abs(so_tien):,}đ — {mo_ta}",
+            f"{r['ma']} {K.ten_ky(ky)}: {dau}{vnd(abs(so_tien))} — {mo_ta}",
+            canh_bao,
         )
         return nhap
 
@@ -264,7 +282,7 @@ class Service:
         if not duoc:
             raise LoiNghiepVu("Chưa lập được hóa đơn nào: " + "; ".join(f"{x['ma']}: {x['ly_do']}" for x in thieu))
         tong = sum(x["tong"] for x in duoc)
-        mo_ta = f"Lập {len(duoc)} hóa đơn {K.ten_ky(ky)}, tổng {tong:,}đ"
+        mo_ta = f"Lập {len(duoc)} hóa đơn {K.ten_ky(ky)}, tổng {vnd(tong)}"
         canh_bao = [{"ma": "THIEU_DU_LIEU", "muc": "canh_bao", "thong_diep": f"{x['ma']}: {x['ly_do']}"} for x in thieu]
         return self.tao_nhap(ct, "lap_hoa_don", {"ky": ky, "xem_truoc": duoc}, mo_ta, canh_bao)
 
@@ -484,9 +502,9 @@ class Service:
                 self.ghi_thu(ct, hd["ma_hd"], thu, gd_id=gd["id"])
                 gd["trang_thai"], gd["hoa_don"], gd["khop_boi"] = "da_khop", [hd["ma_hd"]], "ma_hoa_don"
                 if gd["so_tien"] < con_lai:
-                    gd["ghi_chu"] = f"Trả thiếu {con_lai - gd['so_tien']:,}đ"
+                    gd["ghi_chu"] = f"Trả thiếu {vnd(con_lai - gd['so_tien'])}"
                 elif gd["so_tien"] > con_lai:
-                    gd["ghi_chu"] = f"Trả thừa {gd['so_tien'] - con_lai:,}đ"
+                    gd["ghi_chu"] = f"Trả thừa {vnd(gd['so_tien'] - con_lai)}"
             else:
                 gd["ghi_chu"] = f"Hóa đơn {hd['ma_hd']} đã thu đủ trước đó"
         self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
@@ -504,12 +522,12 @@ class Service:
             tong += int(pb["so_tien"])
         if tong <= 0 or tong > gd["so_tien"]:
             raise LoiNghiepVu("Tổng phân bổ không khớp số tiền giao dịch")
-        chi_tiet = ", ".join(f"{pb['ma_hd']} {int(pb['so_tien']):,}đ" for pb in phan_bo)
+        chi_tiet = ", ".join(f"{pb['ma_hd']} {vnd(int(pb['so_tien']))}" for pb in phan_bo)
         cb = [] if do_tin_cay >= 0.7 else [{"ma": "AI_KHONG_CHAC", "muc": "canh_bao",
                                              "thong_diep": f"AI chưa chắc chắn ({do_tin_cay:.0%})"}]
         return self.tao_nhap(
             ct, "khop_giao_dich", {"gd_id": gd_id, "phan_bo": phan_bo},
-            f"Khớp {gd['so_tien']:,}đ (\"{gd['noi_dung']}\") → {chi_tiet}. Lý do: {ly_do}", cb,
+            f"Khớp {vnd(gd['so_tien'])} (\"{gd['noi_dung']}\") → {chi_tiet}. Lý do: {ly_do}", cb,
         )
 
     # ---------- biên lai ----------
