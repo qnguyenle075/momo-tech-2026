@@ -31,7 +31,7 @@ from typing import Any, Callable
 
 from . import auth, config, files, payments
 from . import ky as K
-from .agent import Agent
+from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
 from .seed import tao_demo
 from .service import LoiNghiepVu, Service
@@ -55,7 +55,9 @@ class App:
         self.svc = Service(store)
         self.ai = ai
         self.files = files_mod
+        self._doc_anh = doc_anh_co_cache(store, ai, files_mod)
         self.agent = Agent(self.svc, ai, doc_anh=self._doc_anh)
+        self.goi_agentcore = goi_agentcore  # thay được trong test
         self.routes: list[tuple[str, re.Pattern, Callable, bool]] = []
         r = self._route
         r("POST", r"/api/demo/start", self.demo_start, False)
@@ -175,16 +177,19 @@ class App:
         for k in keys:
             if not k.startswith(f"{req['ct']}/"):
                 raise HttpLoi(403, "Ảnh không thuộc nhà trọ này")
-        return self.agent.chay(req["ct"], str(b.get("text") or "")[:1000], keys)
-
-    def _doc_anh(self, ct: str, key: str) -> dict:
-        cache = self.store.get(f"CT#{ct}", f"ANH#{key}")
-        if cache:
-            return cache
-        data, fmt = self.files.doc_bytes(key)
-        doc = self.ai.doc_anh(ct, data, fmt)
-        self.store.put(f"CT#{ct}", f"ANH#{key}", doc)
-        return doc
+        text = str(b.get("text") or "")[:1000]
+        if config.AGENT_RUNTIME_ARN:
+            try:
+                kq = self.goi_agentcore(req["ct"], text, keys)
+            except Exception:
+                traceback.print_exc()  # AgentCore lỗi → vẫn phục vụ được bằng agent trong Lambda
+                kq = None
+            if kq is not None:
+                if not kq.get("ok"):
+                    raise HttpLoi(int(kq.get("status", 500)), kq.get("loi", "Lỗi agent"))
+                kq.pop("ok", None)
+                return kq
+        return {**self.agent.chay(req["ct"], text, keys), "chay_tren": "lambda"}
 
     def upload_url(self, req):
         ct_type = str(req["body"].get("content_type") or "image/jpeg")
@@ -306,6 +311,31 @@ class App:
             return {"success": True, "ghi_chu": "Tài khoản không thuộc nhà trọ nào"}
         payments.nhan_tien(self.svc, self.ai, ref["ct"], gd)
         return {"success": True}
+
+
+def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:
+    """Gọi agent trên AgentCore Runtime. Quyền gọi được cấp bằng resource policy trên runtime."""
+    import boto3
+
+    client = boto3.client("bedrock-agentcore", region_name=config.REGION)
+    payload = {
+        "ct": ct, "text": text, "anh": anh,
+        "cau_hinh": {
+            "TABLE_NAME": config.TABLE_NAME, "BUCKET_NAME": config.BUCKET_NAME,
+            "MODEL_CHAT": config.MODEL_CHAT, "MODEL_VISION": config.MODEL_VISION,
+            "PUBLIC_WEB_URL": config.PUBLIC_WEB_URL, "BUDGET_USD": config.BUDGET_USD,
+            "QUOTA_AI_CALLS_PER_DAY": config.QUOTA_AI_CALLS_PER_DAY,
+        },
+    }
+    r = client.invoke_agent_runtime(
+        agentRuntimeArn=config.AGENT_RUNTIME_ARN,
+        runtimeSessionId=f"phongtro-{ct}-{uuid.uuid4().hex}",  # tối thiểu 33 ký tự
+        payload=json.dumps(payload, ensure_ascii=False).encode(),
+        contentType="application/json",
+        accept="application/json",
+    )
+    body = r["response"].read() if hasattr(r["response"], "read") else r["response"]
+    return json.loads(body)
 
 
 def _resp(status: int, data: dict) -> dict:

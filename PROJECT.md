@@ -197,7 +197,12 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 
 Frontend là trang tĩnh (static export) nên link hóa đơn dùng query string `/hoa-don?t=<token>`, không dùng đường dẫn động.
 
-**Agent không truy cập DB trực tiếp.** Role của AgentCore chỉ được gọi mô hình Nova. Vì vậy mọi tool của agent gọi HTTPS về `/internal/*` của Lambda, và Lambda là nơi duy nhất đọc ghi dữ liệu. Không dùng AgentCore Gateway và AgentCore Memory, vì cần thêm role hoặc quyền mà đội không tạo được. Sở thích của chủ trọ (ví dụ cách làm tròn) lưu trong DB của mình.
+**Agent chạy trên AgentCore Runtime, Lambda là cổng vào** (cập nhật 28/11, thay cho phương án `/internal/*`):
+- Lambda nhận request, kiểm tra đăng nhập và quyền với ảnh, rồi gọi `InvokeAgentRuntime`. Quyền gọi được cấp bằng **resource-based policy trên runtime**, cho role `hackathon-bedrock-lambda`.
+- Agent trên AgentCore ([backend/agentcore_app.py](backend/agentcore_app.py)) dùng **chung code** `app/` và `billing/`, đọc ghi **cùng bảng DynamoDB và bucket S3**. Table policy và bucket policy cấp quyền cho cả 2 role.
+- Cấu hình không bí mật (tên bảng, mô hình...) được Lambda gửi kèm trong payload, nên không phải đặt biến môi trường cho runtime.
+- **Tự chuyển sang chạy trong Lambda:** AgentCore lỗi hoặc chưa có `AGENT_RUNTIME_ARN` thì Lambda tự chạy agent tại chỗ. Phản hồi có trường `chay_tren` (`agentcore` hoặc `lambda`) để biết đang chạy ở đâu.
+- Không dùng AgentCore Gateway và Memory, vì cần thêm role hoặc quyền. Lịch sử chat lưu trong DynamoDB.
 
 ### 7.1 Mô hình AI
 **Chỉ dùng Amazon Nova.** Role BTC cấp cho Lambda và AgentCore chỉ được gọi Nova và Titan Embeddings. Claude và các mô hình qua Marketplace bị chặn. DeepSeek không gọi được từ role.
@@ -292,7 +297,12 @@ README.md               README nộp bài (mục 11)                            
 2. `web/`: tạo `.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787`, rồi `npm install` và `npm run dev` → http://localhost:3000.
 3. Test: `cd backend && uv run pytest`.
 
-**Deploy (trong CloudShell):** `cd momo-tech-2026 && git pull && bash infra/deploy.sh`. Secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo.
+**Deploy (trong CloudShell), theo thứ tự:**
+1. `cd ~/momo-tech-2026 && git pull && bash infra/deploy.sh`: tạo DynamoDB, S3, Lambda và API URL.
+2. `bash infra/deploy_agentcore.sh`: đưa agent lên AgentCore, cấp quyền cho Lambda, rồi tự chạy lại `deploy.sh`.
+3. Các lần sau chỉ sửa code thì: `git pull && bash infra/deploy.sh`. Nếu có sửa `agent.py`, `service.py`... thì chạy thêm `deploy_agentcore.sh`.
+
+Secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo.
 
 ---
 
@@ -429,7 +439,7 @@ Việc đang mở:
 | 28/11/2026 | Agent không đọc ghi DB trực tiếp; tool gọi về API nội bộ của Lambda | Role AgentCore chỉ có quyền gọi Nova |
 | 28/11/2026 | Tự đo chi phí AI trong app, ngân sách AI dưới 8 USD, cầu dao ở 10 USD | Chạm 20 USD là tài khoản bị khóa, và không xem được Billing |
 | 28/11/2026 | Lưu trữ: DynamoDB + S3, cấp quyền bằng resource policy. API: Lambda Function URL. Frontend: Next.js static export (sau đó chốt host trên Vercel, xem dòng dưới) | Đã kiểm chứng bằng `check_permissions.sh`; không cần tạo IAM role |
-| 28/11/2026 | Agent chạy TRONG Lambda (vòng lặp Converse + tool tự viết); AgentCore là nâng cấp nếu kịp | Role Lambda có thể không gọi được AgentCore; cách này chắc chắn chạy. Hàm `Agent.chay` tách riêng để bọc lại cho AgentCore sau |
+| 28/11/2026 | ~~Agent chạy trong Lambda~~ → **Agent chạy trên AgentCore Runtime**, Lambda gọi qua resource-based policy, tự chạy trong Lambda nếu AgentCore lỗi | BTC gửi tài liệu AgentCore; AgentCore Runtime hỗ trợ resource-based policy (đã tra tài liệu AWS), cùng cách đã kiểm chứng với DynamoDB và S3 |
 | 28/11/2026 | Frontend: Next.js static export, deploy trên **Vercel** (kết nối repo GitHub) | Mỗi lần push là tự cập nhật, nhanh hơn build trong CloudShell. **Phải tắt tự deploy trước 23:59 ngày 03/12** |
 | 28/11/2026 | Nút "Dùng thử" tạo cho mỗi giám khảo một nhà trọ demo riêng (6 phòng, 2 kỳ dữ liệu giả); giới hạn 300 tài khoản demo, 80 lượt AI/ngày/nhà trọ | Các giám khảo không giẫm lên dữ liệu của nhau; vẫn giữ được ngân sách |
 | 28/11/2026 | Ảnh được đọc trước bằng mô hình thị giác (1 lần, có cache); agent chỉ nhận kết quả dạng chữ. Frontend thu nhỏ ảnh còn ≤1600px trước khi tải lên | Giảm token, giảm chi phí, agent đơn giản hơn |

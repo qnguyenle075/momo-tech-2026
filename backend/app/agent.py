@@ -201,6 +201,21 @@ class Agent:
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
 
 
+def doc_anh_co_cache(store, ai: AI, files_mod) -> Callable[[str, str], dict]:
+    """Đọc ảnh một lần rồi cache trong DynamoDB (CT#ct / ANH#key)."""
+
+    def _doc(ct: str, key: str) -> dict:
+        cache = store.get(f"CT#{ct}", f"ANH#{key}")
+        if cache:
+            return cache
+        data, fmt = files_mod.doc_bytes(key)
+        doc = ai.doc_anh(ct, data, fmt)
+        store.put(f"CT#{ct}", f"ANH#{key}", doc)
+        return doc
+
+    return _doc
+
+
 def _ma(v) -> str:
     from .service import chuan_hoa_ma_phong
 

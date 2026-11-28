@@ -14,6 +14,7 @@ export AWS_PAGER=""
 REGION=us-east-1
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/hackathon-bedrock-lambda"
+AC_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/hackathon-bedrock-agentcore"   # agent trên AgentCore dùng chung bảng + bucket
 TABLE=phongtro-data
 BUCKET="phongtro-anh-${ACCOUNT}"
 FN=phongtro-api
@@ -51,7 +52,7 @@ fi
 TABLE_ARN="arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/${TABLE}"
 aws dynamodb put-resource-policy --region $REGION --resource-arn "$TABLE_ARN" --policy "{
   \"Version\":\"2012-10-17\",
-  \"Statement\":[{\"Sid\":\"LambdaRole\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"$ROLE_ARN\"},
+  \"Statement\":[{\"Sid\":\"AppRoles\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"$ROLE_ARN\",\"$AC_ROLE_ARN\"]},
   \"Action\":[\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:UpdateItem\",\"dynamodb:DeleteItem\",\"dynamodb:Query\"],
   \"Resource\":\"$TABLE_ARN\"}]}" >/dev/null
 echo "table policy: OK"
@@ -64,7 +65,7 @@ if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
 fi
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "{
   \"Version\":\"2012-10-17\",
-  \"Statement\":[{\"Sid\":\"LambdaRole\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"$ROLE_ARN\"},
+  \"Statement\":[{\"Sid\":\"AppRoles\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"$ROLE_ARN\",\"$AC_ROLE_ARN\"]},
   \"Action\":[\"s3:GetObject\",\"s3:PutObject\"],\"Resource\":\"arn:aws:s3:::$BUCKET/*\"}]}"
 # Trình duyệt tải ảnh lên thẳng S3 qua presigned URL → cần CORS
 aws s3api put-bucket-cors --bucket "$BUCKET" --cors-configuration '{
@@ -76,13 +77,29 @@ say "Đóng gói code"
 BUILD=$(mktemp -d)
 cp -r "$ROOT/backend/app" "$ROOT/backend/billing" "$BUILD/"
 find "$BUILD" -name '__pycache__' -prune -exec rm -rf {} +
-(cd "$BUILD" && python3 - <<'PY'
+VENDOR=""
+if [ -n "${AGENT_RUNTIME_ARN:-}" ]; then
+  # boto3 sẵn trong Lambda có thể quá cũ, chưa có client "bedrock-agentcore" → đóng gói bản mới
+  pip3 install --quiet --target "$BUILD" boto3 >/dev/null
+  VENDOR="boto3 botocore s3transfer jmespath dateutil urllib3 six.py"
+  echo "đã kèm boto3 mới (để gọi AgentCore)"
+fi
+(cd "$BUILD" && VENDOR="$VENDOR" python3 - <<'PY'
 import os, zipfile
 with zipfile.ZipFile("lambda.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for d in ("app", "billing"):
+    vendor = os.environ.get("VENDOR", "").split()
+    for d in ["app", "billing"] + vendor:
+        if os.path.isfile(d):
+            z.write(d)
+            continue
+        if not os.path.isdir(d):
+            continue
         for root, _, fs in os.walk(d):
+            if "__pycache__" in root:
+                continue
             for f in fs:
-                if f.endswith(".py"):
+                # code của mình: chỉ .py; thư viện vendor (botocore cần cả data/*.json): lấy hết
+                if d in vendor or f.endswith(".py"):
                     z.write(os.path.join(root, f))
 PY
 )
@@ -94,6 +111,7 @@ print(json.dumps({"Variables": {
   "TABLE_NAME": "$TABLE", "BUCKET_NAME": "$BUCKET",
   "AUTH_SECRET": "$AUTH_SECRET", "SEPAY_API_KEY": "${SEPAY_API_KEY:-}",
   "PUBLIC_WEB_URL": "$PUBLIC_WEB_URL", "MODEL_CHAT": "$MODEL_CHAT", "MODEL_VISION": "$MODEL_VISION",
+  "AGENT_RUNTIME_ARN": "${AGENT_RUNTIME_ARN:-}",
   "BUDGET_USD": "$BUDGET_USD",
 }}))
 PY

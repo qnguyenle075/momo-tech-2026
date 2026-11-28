@@ -18,6 +18,9 @@ PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
 MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-lite-v1:0")
 MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-lite-v1:0")
 
+# Có ARN → agent chạy trên AgentCore Runtime; trống hoặc lỗi → chạy ngay trong Lambda.
+AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")
+
 AUTH_SECRET = _env("AUTH_SECRET", "dev-secret-chi-dung-o-may-local")
 SEPAY_API_KEY = _env("SEPAY_API_KEY")
 
