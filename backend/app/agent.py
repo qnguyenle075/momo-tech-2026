@@ -63,7 +63,9 @@ TOOLS = [
     _tool("tra_cuu_doanh_thu", "Xem doanh thu phải thu và đã thu trong khoảng kỳ.", {
         "tu_ky": {"type": "string"}, "den_ky": {"type": "string"}}, ["tu_ky", "den_ky"]),
     _tool("xem_hoa_don", "Xem chi tiết hóa đơn của một phòng (để giải thích hoặc soạn tin nhắn gửi người thuê).", {
-        "phong": PHONG, "ky": KY}, ["phong"]),
+        "phong": PHONG,
+        "ky": {"type": "string", "description": "Kỳ YYYY-MM; BỎ TRỐNG để lấy hóa đơn còn nợ gần nhất của phòng"}},
+        ["phong"]),
 ]
 
 
@@ -76,7 +78,8 @@ def _system(svc: Service, ct: str) -> str:
     ) or "chưa có phòng nào"
     bg = prof.get("bang_gia")
     gia = json.dumps(bg, ensure_ascii=False) if bg else "chưa thiết lập"
-    return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền. Trả lời tiếng Việt, ngắn gọn, thân thiện.
+    return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền.
+LUÔN trả lời HOÀN TOÀN bằng tiếng Việt (kể cả khi báo lỗi), không dùng tiếng Anh. Ngắn gọn, thân thiện, gọi người dùng là "anh/chị".
 Hôm nay: {svc.now():%d/%m/%Y}. Kỳ hiện tại: {ky}.
 Nhà trọ: {prof.get('ten', '')}. Các phòng: {ds}.
 Bảng giá: {gia}.
@@ -87,7 +90,9 @@ QUY TẮC BẮT BUỘC:
 3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
 5. Nếu ảnh có độ tin cậy thấp hoặc chỉ số có vẻ sai, vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
-6. Khi soạn tin nhắn gửi người thuê: lấy số liệu từ xem_hoa_don, kèm link thanh toán, lời lẽ lịch sự theo yêu cầu.
+6. Khi soạn tin nhắn gửi người thuê: gọi xem_hoa_don (bỏ trống ky để lấy hóa đơn còn nợ gần nhất), rồi viết tin nhắn
+   VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
+   ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong khung để chủ trọ sao chép.
 7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool."""
 
 
@@ -129,10 +134,16 @@ class Agent:
             elif name == "tra_cuu_doanh_thu":
                 return svc.doanh_thu(ct, a["tu_ky"], a["den_ky"])
             elif name == "xem_hoa_don":
-                ky = a.get("ky") or svc.ky_hien_tai()
-                hd = svc.hoa_don(ct, ky, _ma(a["phong"]))
+                ma = _ma(a["phong"])
+                ky = a.get("ky") or None
+                hd = svc.hoa_don(ct, ky, ma) if ky else None
                 if hd is None:
-                    return {"loi": f"Chưa có hóa đơn {_ma(a['phong'])} {K.ten_ky(ky)}"}
+                    # Không chỉ rõ kỳ, hoặc kỳ đó chưa có: lấy hóa đơn còn nợ gần nhất, không có thì hóa đơn mới nhất
+                    cua_phong = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma), key=lambda h: h["ky"], reverse=True)
+                    con_no = [h for h in cua_phong if h["tong"] > h["da_thu"]]
+                    hd = (con_no or cua_phong or [None])[0]
+                if hd is None:
+                    return {"loi": f"Phòng {ma} chưa có hóa đơn nào"}
                 return {
                     "phong": hd["phong"], "ky": hd["ky"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],

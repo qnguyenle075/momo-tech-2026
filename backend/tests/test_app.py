@@ -200,6 +200,22 @@ def test_cong_no_khi_mo_hinh_tu_dien_ky_hien_tai(ctx):
     assert r["tra_loi"] == "P2 và P5 còn nợ."  # đã bỏ thẻ <response>
 
 
+def test_xem_hoa_don_khong_ky_lay_hoa_don_con_no(ctx):
+    """Lỗi thật trên AWS 28/11: 'nhắc phòng 2 đóng tiền tháng trước' → tool lấy kỳ hiện tại (chưa có hóa đơn)."""
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P2"}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "nhắc phòng 2 đóng tiền"}, tok)
+    res = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert res["phong"] == "P2" and res["con_lai"] > 0 and "/hoa-don?t=" in res["link_thanh_toan"]
+    # chỉ rõ kỳ chưa có hóa đơn → vẫn trả về hóa đơn còn nợ thay vì báo lỗi
+    _, s = call(app, "GET", "/api/state", token=tok)
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P2", "ky": s["ky_hien_tai"]}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "nhắc phòng 2"}, tok)
+    res = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert res["con_lai"] > 0
+
+
 def test_tool_loi_tra_ve_cho_mo_hinh(ctx):
     app, bedrock = ctx
     tok = demo(app)
