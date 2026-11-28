@@ -297,6 +297,7 @@ README.md               README nộp bài (mục 11)                            
 2. `web/`: tạo `.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787`, rồi `npm install` và `npm run dev` → http://localhost:3000.
 3. Test: `cd backend && uv run pytest`.
 
+**Sản phẩm (link nộp cho giám khảo):** https://momo-tech-2026.vercel.app. Vercel tự deploy mỗi lần push lên `main`. **Phải tắt Git auto-deploy trước 23:59 ngày 03/12.**
 **API đang chạy (deploy 28/11):** `https://udfcd7x5bck7iqbewhk4dx3nx40bztzn.lambda-url.us-east-1.on.aws`. Webhook SePay: thêm `/webhooks/sepay` vào cuối URL này.
 **AgentCore Runtime:** `arn:aws:bedrock-agentcore:us-east-1:580538967498:runtime/phongtro_agent-xwTdw4F3V2`. Đã thử thật: chat qua AgentCore khoảng 5 giây mỗi câu, khoảng 0,015 cent mỗi lượt gọi Nova Lite.
 Bài học từ lần thử thật: Nova bọc câu trả lời trong `<response>` (đã lọc bỏ), và hay tự điền kỳ hiện tại vào tham số tra cứu (đã xử lý ở tool công nợ).
