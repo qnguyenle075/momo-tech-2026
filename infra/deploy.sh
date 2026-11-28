@@ -30,8 +30,8 @@ if [ ! -f "$ENV_FILE" ]; then
 AUTH_SECRET=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
 SEPAY_API_KEY=
 PUBLIC_WEB_URL=http://localhost:3000
-MODEL_CHAT=us.amazon.nova-lite-v1:0
-MODEL_VISION=us.amazon.nova-lite-v1:0
+MODEL_CHAT=us.amazon.nova-2-lite-v1:0
+MODEL_VISION=us.amazon.nova-2-lite-v1:0
 BUDGET_USD=10
 EOF
   chmod 600 "$ENV_FILE"

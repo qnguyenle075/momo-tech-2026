@@ -14,9 +14,9 @@ BUCKET_NAME = _env("BUCKET_NAME")
 REGION = _env("AWS_REGION", "us-east-1")
 PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
 
-# Mô hình: inference profile theo FAQ BTC. Chốt lại sau benchmark (T1).
-MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-lite-v1:0")
-MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-lite-v1:0")
+# Mô hình: inference profile theo FAQ BTC. Chốt Nova 2 Lite sau benchmark 28/11 (12/12, nhanh nhất).
+MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-2-lite-v1:0")
+MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-2-lite-v1:0")
 
 # Có ARN → agent chạy trên AgentCore Runtime; trống hoặc lỗi → chạy ngay trong Lambda.
 AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")

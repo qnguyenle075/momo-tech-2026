@@ -418,7 +418,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 | 03/12 | Kiểm tra lần cuối, **nộp trước 12:00**, khóa bản deploy |
 
 Việc đang mở:
-- **T1:** chạy `backend/scripts/benchmark_models.py` trong CloudShell với Nova Micro, Nova Lite và Nova 2 Lite: 12 câu lệnh tiếng Việt, cộng ảnh đồng hồ và biên lai. Tiêu chí: độ chính xác, gọi tool, chi phí mỗi lượt, độ trễ.
+- **T1:** ✅ Phần văn bản xong 28/11 (xem nhật ký quyết định). Còn phần ảnh: cần ảnh đồng hồ và biên lai thật trong `demo-data/benchmark/`. Lệnh: chạy `backend/scripts/benchmark_models.py` trong CloudShell với Nova Micro, Nova Lite và Nova 2 Lite: 12 câu lệnh tiếng Việt, cộng ảnh đồng hồ và biên lai. Tiêu chí: độ chính xác, gọi tool, chi phí mỗi lượt, độ trễ.
 - ~~**T8:**~~ ✅ Xong 28/11 (kết quả ở mục 7.2). Chạy `infra/check_permissions.sh` trong CloudShell để xem role Lambda có ghi được DynamoDB và S3 qua resource policy không, Function URL công khai có được không, và hosting frontend nên dùng gì. **Kết quả quyết định cách lưu trữ.**
 - **T9:** trước 15/12/2026, sao lưu code và dữ liệu demo ra ngoài tài khoản Sandbox.
 - **T2:** xác nhận credit AWS có trả được tiền mô hình bên thứ ba không; chốt region.
@@ -439,6 +439,7 @@ Việc đang mở:
 | 28/11/2026 | Dùng hạ tầng AWS (tài khoản BTC cấp, 20 USD), hướng tới AgentCore | Theo gợi ý của BTC; được trừ vào credit |
 | 28/11/2026 | Không dùng DeepSeek Vision-Exp hay API trực tiếp; không dùng SageMaker | Không trừ credit, rủi ro dữ liệu và độ ổn định, vượt ngân sách |
 | 28/11/2026 | Toàn bộ backend (Lambda, agent, billing) viết bằng Python; frontend TypeScript | Agent Strands là Python; dùng chung module `billing` cho cả API lẫn tool của agent, không phải viết hai lần |
+| 28/11/2026 | **Chốt Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) cho cả chat và đọc ảnh** | Benchmark T1, 12 câu lệnh tiếng Việt: Nova 2 Lite 12/12 (0,69s), Micro 12/12 (0,70s), Lite 9/12 (bỏ sót lệnh trừ tiền và nhắc nợ, hay trả lời tiếng Anh). Phần đọc ảnh chưa benchmark vì chưa có ảnh |
 | 28/11/2026 | **Bỏ DeepSeek, chỉ dùng Amazon Nova** | Theo FAQ BTC: role của Lambda và AgentCore chỉ được gọi Nova và Titan; Marketplace bị chặn |
 | 28/11/2026 | Làm việc với AWS qua CloudShell; region `us-east-1`; deploy bằng script CLI với các role BTC tạo sẵn | Sandbox không cấp access key, không cho tạo role; chỉ cho dùng us-east-1 và ap-southeast-1 |
 | 28/11/2026 | Agent không đọc ghi DB trực tiếp; tool gọi về API nội bộ của Lambda | Role AgentCore chỉ có quyền gọi Nova |
