@@ -28,7 +28,7 @@ export PATH="$HOME/.local/bin:$PATH"
 # Python của CloudShell chạy trong virtualenv → không dùng --user
 command -v uv >/dev/null || pip3 install --quiet uv || pip3 install --user --quiet uv
 command -v agentcore >/dev/null || uv tool install --quiet bedrock-agentcore-starter-toolkit
-agentcore --version 2>/dev/null || agentcore --help | head -3
+agentcore --help >/dev/null 2>&1 && echo "agentcore: OK" || { echo "Không chạy được lệnh agentcore"; exit 1; }
 
 say "Chuẩn bị code"
 rm -rf "$BUILD" && mkdir -p "$BUILD"
