@@ -9,7 +9,7 @@ Benchmark mô hình trên Amazon Bedrock cho dự án (việc T1 trong PROJECT.m
 Cách dùng (trong thư mục backend/, đã `aws configure` với tài khoản BTC):
   uv run python scripts/benchmark_models.py --region us-east-1 --list
   uv run python scripts/benchmark_models.py --region us-east-1                 # chạy DEFAULT_MODELS
-  (Trên CloudShell: pip3 install --user boto3 rồi python3 scripts/benchmark_models.py ...)
+  (Trên CloudShell: pip3 install --upgrade boto3 rồi python3 scripts/benchmark_models.py ...)
   uv run python scripts/benchmark_models.py --region us-east-1 --models amazon.nova-lite-v1:0 deepseek.v3-v1:0
   uv run python scripts/benchmark_models.py ... --gia scripts/gia.json         # tính chi phí
 

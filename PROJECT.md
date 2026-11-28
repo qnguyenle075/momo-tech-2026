@@ -297,6 +297,8 @@ README.md               README nộp bài (mục 11)                            
 2. `web/`: tạo `.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787`, rồi `npm install` và `npm run dev` → http://localhost:3000.
 3. Test: `cd backend && uv run pytest`.
 
+**API đang chạy (deploy 28/11):** `https://udfcd7x5bck7iqbewhk4dx3nx40bztzn.lambda-url.us-east-1.on.aws`. Webhook SePay: thêm `/webhooks/sepay` vào cuối URL này.
+
 **Deploy (trong CloudShell), theo thứ tự:**
 1. `cd ~/momo-tech-2026 && git pull && bash infra/deploy.sh`: tạo DynamoDB, S3, Lambda và API URL.
 2. `bash infra/deploy_agentcore.sh`: đưa agent lên AgentCore, cấp quyền cho Lambda, rồi tự chạy lại `deploy.sh`.

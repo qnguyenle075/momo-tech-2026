@@ -25,7 +25,8 @@ say() { printf '\n=== %s ===\n' "$*"; }
 
 say "Công cụ"
 export PATH="$HOME/.local/bin:$PATH"
-command -v uv >/dev/null || pip3 install --user --quiet uv
+# Python của CloudShell chạy trong virtualenv → không dùng --user
+command -v uv >/dev/null || pip3 install --quiet uv || pip3 install --user --quiet uv
 command -v agentcore >/dev/null || uv tool install --quiet bedrock-agentcore-starter-toolkit
 agentcore --version 2>/dev/null || agentcore --help | head -3
 
@@ -59,7 +60,7 @@ for EP in $(aws bedrock-agentcore-control list-agent-runtime-endpoints --region 
 done
 
 say "Thử gọi agent từ CloudShell"
-pip3 install --user --quiet --upgrade boto3 >/dev/null 2>&1 || true  # cần boto3 đủ mới để có client bedrock-agentcore
+pip3 install --quiet --upgrade boto3 >/dev/null 2>&1 || pip3 install --user --quiet --upgrade boto3 >/dev/null 2>&1 || true  # cần boto3 đủ mới để có client bedrock-agentcore
 python3 - "$ARN" <<'PY' || echo "⚠️ Gọi thử thất bại — gửi toàn bộ kết quả cho Claude"
 import json, sys, uuid, boto3
 arn = sys.argv[1]
