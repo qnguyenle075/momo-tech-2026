@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Backend đã chạy trên AWS: Lambda + AgentCore Runtime + Nova đã kiểm thử thật, 33 test qua. Frontend P0 xong nhưng CHƯA deploy Vercel. Chưa benchmark Nova (T1), chưa có ảnh mẫu thật.**
+> Cập nhật lần cuối: 28/11/2026 (tối) · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 58 test qua, nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
 
 ---
 
@@ -477,3 +477,85 @@ Việc đang mở:
 - Khi thêm thư viện mã nguồn mở, cập nhật danh sách thư viện và giấy phép cho README (mục 11).
 - **Sau 23:59:59 ngày 03/12/2026, không sửa code, không deploy.**
 - Khi một quyết định thay đổi, cập nhật mục 13 và mục 14 của file này.
+
+---
+
+## 17. BÀN GIAO (đọc trước tiên) — 28/11/2026
+
+### 17.1 Hiện trạng
+| Phần | Trạng thái | Ở đâu |
+|---|---|---|
+| Giao diện | Chạy trên Vercel, tự deploy khi push `main` | https://momo-tech-2026.vercel.app · code `web/` |
+| API (Lambda) | Chạy | `https://udfcd7x5bck7iqbewhk4dx3nx40bztzn.lambda-url.us-east-1.on.aws` · code `backend/app/handler.py` |
+| Agent | Chạy trên AgentCore Runtime `phongtro_agent` (Lambda gọi sang, lỗi thì tự chạy trong Lambda) | `backend/agentcore_app.py`, `backend/app/agent.py` |
+| Đọc ảnh đồng hồ | DeepSeek V4.1 Flash (2 lần đọc + đối chiếu), dự phòng Nova | `backend/app/vision.py`, `backend/app/deepseek.py` |
+| Dữ liệu | DynamoDB `phongtro-data`, S3 `phongtro-anh-580538967498` | |
+| Commit cuối | `bb20fad` — **chưa chắc đã deploy lên AWS**: chạy lại `bash infra/deploy_agentcore.sh` cho chắc | |
+
+**Lỗi đã biết:** đội đã thấy "còn rất nhiều lỗi" nhưng CHƯA liệt kê. Người bàn giao hãy ghi vào bảng dưới trước khi giao:
+
+| # | Lỗi | Cách tái hiện | Mức độ |
+|---|---|---|---|
+| 1 | | | |
+
+**Những phần CHƯA từng được kiểm thử trên AWS thật** (chỉ có test bằng mô hình/S3 giả):
+- Đăng ký / đăng nhập tài khoản thật (`/api/dang-ky`, `/api/dang-nhap`).
+- Người thuê tải biên lai lên qua trang `/hoa-don?t=` (upload S3 từ trình duyệt + đọc biên lai bằng Nova).
+- Webhook SePay thật (chưa đăng ký SePay — việc T7). Mới chỉ thử nút "Giả lập tiền về".
+- Quét mã VietQR bằng app ngân hàng thật (mã tự tạo theo chuẩn EMVCo, CRC đã kiểm đúng giá trị chuẩn, nhưng chưa quét thử).
+- Chạy agent trong Lambda khi AgentCore lỗi (đường dự phòng), kể cả Pillow đóng gói cho Lambda.
+- Giao diện điện thoại: mới xem qua ảnh chụp Playwright ở máy local, chưa thử trên điện thoại thật.
+
+### 17.2 Quyền truy cập cần bàn giao (KHÔNG gửi qua chat/repo)
+- **AWS:** đăng nhập console bằng IAM user `Hackathon-011` (BTC cấp). Không có access key → **mọi thao tác AWS làm trong CloudShell** (us-east-1).
+- **GitHub:** repo private `qnguyenle075/momo-tech-2026`. Người mới cần được mời làm collaborator; CloudShell đang dùng token chỉ-đọc của chủ repo (lưu bởi `git config credential.helper store`). Người mới nên tạo token riêng nếu dùng CloudShell khác.
+- **Vercel:** project nối với repo, biến môi trường `NEXT_PUBLIC_API_URL` = URL API ở trên. Cần mời người mới vào project Vercel.
+- **Secret** chỉ nằm ở `~/.phongtro.env` trong CloudShell của tài khoản `Hackathon-011`: `AUTH_SECRET`, `DEEPSEEK_API_KEY`, `SEPAY_API_KEY` (trống), `PUBLIC_WEB_URL`, các `MODEL_*`. Đổi `AUTH_SECRET` = mọi phiên đăng nhập hết hạn.
+- **DeepSeek:** API key của đội (còn ~2 USD; hệ thống tự dừng DeepSeek ở 1,8 USD và chuyển sang Nova). Nhập lại bằng `bash infra/cau_hinh_deepseek.sh`.
+
+### 17.3 Quy trình làm việc
+1. Sửa code ở máy → `cd backend && uv run pytest` (phải xanh) → `cd web && npx tsc --noEmit && npx eslint .`
+2. Push lên `main` → Vercel tự cập nhật giao diện.
+3. CloudShell: `cd ~/momo-tech-2026 && git pull && bash infra/deploy_agentcore.sh` (deploy agent + tự chạy `deploy.sh` cho Lambda). Chỉ sửa giao diện thì không cần bước này.
+4. Thử trên link Vercel, bấm "Dùng thử ngay" (mỗi lần tạo một nhà trọ demo riêng).
+- Làm giao diện không cần AWS: `cd backend && uv run python scripts/dev_server.py` + `web/.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787` + `npm run dev`. AI ở chế độ này là **AI GIẢ** (regex), chỉ để làm UI.
+- Đo mô hình: `python3 scripts/benchmark_models.py --chi-anh --presets ds+ds-think` (trong CloudShell, cần `export DEEPSEEK_API_KEY`). 10 ảnh đồng hồ thật + đáp án ở `demo-data/benchmark/` và `backend/scripts/benchmark_cases.json`.
+
+### 17.4 Bẫy đã gặp — đừng giẫm lại
+**Sandbox AWS (FAQ của BTC):**
+- Chạm **20 USD là tài khoản bị KHÓA**, và **không xem được Billing**. Chi phí tự đếm trong DynamoDB (`USAGE/TOTAL` cho AWS, `USAGE/DEEPSEEK` riêng). Xem nhanh: `GET /api/chi-phi`. Đến 28/11 mới dùng khoảng 0,04 USD.
+- **15/12/2026 toàn bộ tài nguyên bị xóa** → sao lưu trước (T9).
+- Không tạo được IAM role / access key; chỉ dùng role `hackathon-bedrock-lambda` và `hackathon-bedrock-agentcore`, và 2 role này chỉ gọi được Nova. Quyền DynamoDB/S3/gọi AgentCore được cấp bằng **resource-based policy** (đã có trong script). Tạo bảng/bucket mới thì phải gắn policy tương tự.
+- Chỉ dùng được `us-east-1` và `ap-southeast-1`. Gọi Nova bằng inference profile `us.amazon.nova-...`.
+
+**CloudShell và script:**
+- Python của CloudShell nằm trong virtualenv → `pip3 install --user` báo lỗi; dùng `pip3 install` thường.
+- Script dùng `set -euo pipefail`: lệnh dạng `x | head` có thể làm thoát cả script.
+- `agentcore deploy` phải có `--auto-update-on-conflict` (thư mục build bị làm mới mỗi lần).
+- Cảnh báo Observability/X-Ray/`application-signals` và xung đột phiên bản `aws-sam-cli` khi deploy: **bỏ qua được**.
+- Lambda đóng gói kèm boto3 mới (để có client `bedrock-agentcore`) và Pillow bản Linux x86_64 → zip khoảng 17 MB là bình thường.
+
+**Máy Windows:**
+- Console mặc định cp1252 → script in tiếng Việt phải `sys.stdout.reconfigure(encoding="utf-8")`.
+- Đừng dán đoạn Python chứa tiếng Việt qua heredoc của Git Bash (bị hỏng ký tự) → sửa file trực tiếp.
+- Extension trình duyệt (Bitdefender…) chèn thuộc tính `bis_skin_checked` → Next.js báo hydration error ở chế độ dev; không phải lỗi code.
+
+**Mô hình AI (đều gặp thật trên AWS):**
+- Nova bọc câu trả lời trong `<response>` và chèn `<thinking>` → đã lọc ở `bo_the_suy_nghi`.
+- Nova Lite hay trả lời tiếng Anh, bỏ sót lệnh → đã chuyển chat sang **Nova 2 Lite**.
+- Nova hay **tự điền kỳ hiện tại** vào tham số tra cứu → tool công nợ và xem hóa đơn đã tự xử lý.
+- Nova từng **nói "đã trừ tiền" mà không gọi tool** → có chốt chặn `_NOI_DA_LAM` (bắt làm lại) và `_LO_NOI_BO` (không lộ tên tool cho chủ trọ).
+- Đọc đồng hồ: mọi mô hình hay **bỏ sót chữ số trắng cuối**, đọc nhầm số trên tem kiểm định, lẫn ô đỏ. Không được tin một lần đọc. Pipeline hiện tại: định vị → cắt → 2 lần đọc từng ô → đối chiếu → kiểm tra với kỳ trước. **Đừng gỡ các lớp kiểm tra này.**
+- Kết quả benchmark đầy đủ: mục 14 (nhật ký quyết định).
+
+**Test:**
+- Bedrock giả trả phản hồi theo thứ tự → test nhiều ảnh phải đặt `app.agent.so_luong_song_song = 1`.
+- Ảnh trong test phải là JPEG thật (`tests/fakes.anh_jpeg()`) vì bước cắt ảnh dùng Pillow.
+
+### 17.5 Việc còn lại trước hạn nộp 23:59:59 03/12/2026
+1. Sửa các lỗi ở bảng 17.1.
+2. SePay thật (T7) — cần cho cảnh quay video chuyển tiền thật.
+3. README nộp bài (checklist mục 11, nhớ khai báo DeepSeek và SePay).
+4. Slide ≤ 10 trang PDF, hướng dẫn 1 trang A4 PDF (có link + cách dùng thử), video ≤ 3 phút MP4.
+5. **Trước 23:59 ngày 03/12:** tắt Git auto-deploy trên Vercel; không chạy lại script deploy nào nữa (luật cuộc thi).
+6. Trước 15/12: sao lưu code và dữ liệu (T9).
