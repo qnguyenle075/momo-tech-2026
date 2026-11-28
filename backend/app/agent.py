@@ -108,7 +108,7 @@ QUY TẮC BẮT BUỘC:
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
-5. Ảnh ghi "KHÔNG ĐỌC CHẮC CHẮN": KHÔNG ghi chỉ số. Nói rõ ảnh phòng nào chưa đọc được; nếu có số gợi ý thì hỏi
+5. Ảnh ghi "chưa đọc chắc chắn": KHÔNG ghi chỉ số. Nói rõ ảnh phòng nào chưa đọc được; nếu có số gợi ý thì hỏi
    "có phải X không?" để chủ trọ gõ lại số đúng; hoặc nhờ chụp lại (gần, thẳng, đủ sáng, rõ các chữ số trắng).
    Ảnh khác trong cùng tin nhắn vẫn xử lý bình thường. Khi chủ trọ gõ số bằng tay thì ghi theo số đó (không cần ảnh).
    Chỉ số có vẻ bất thường thì vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
@@ -208,6 +208,17 @@ class Agent:
         return {"da_tao_ban_nhap": d["mo_ta"], "trang_thai": "CHƯA áp dụng — chờ chủ trọ bấm Duyệt",
                 "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
 
+    def _goi_y_hop_ly(self, ct: str, phong: str, loai_anh: str, goi_y: list[int]) -> list[int]:
+        loai = "nuoc" if "nuoc" in loai_anh else "dien"
+        try:
+            ky = self.svc.ky_hien_tai()
+            cu = self.svc.chi_so_truoc(ct, ky, phong, loai)
+            ls = self.svc.lich_su_tieu_thu(ct, ky, phong, loai)
+        except LoiNghiepVu:
+            return goi_y
+        return [g for g in goi_y
+                if not any(c.ma in ("CHI_SO_GIAM", "TANG_DOT_BIEN") for c in billing.kiem_tra_chi_so(cu, g, ls))]
+
     # ---------- vòng lặp ----------
 
     def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
@@ -228,8 +239,10 @@ class Agent:
             pg = f" — của phòng {phong_cua_anh[i - 1]}" if phong_cua_anh else ""
             if doc.get("can_chup_lai"):
                 goi_y = doc.get("goi_y") or []
+                if phong_cua_anh and goi_y:  # bỏ các số gợi ý vô lý so với kỳ trước (vd 111718 khi kỳ trước 11630)
+                    goi_y = self._goi_y_hop_ly(ct, phong_cua_anh[i - 1], doc.get("loai", ""), goi_y)
                 mo_ta_anh.append(
-                    f"[Ảnh {ma}{pg}: loại={doc.get('loai')}, KHÔNG ĐỌC CHẮC CHẮN ({doc.get('ly_do_chup_lai')})"
+                    f"[Ảnh {ma}{pg}: loại={doc.get('loai')}, chưa đọc chắc chắn ({doc.get('ly_do_chup_lai')})"
                     + (f"; số đọc được nhưng chưa chắc: {', '.join(map(str, goi_y))}" if goi_y else "")
                     + ". Không ghi chỉ số cho ảnh này; nói rõ phòng nào chưa đọc được, "
                     "nêu số gợi ý (nếu có) và nhờ chủ trọ gõ lại số đúng hoặc chụp lại.]"
@@ -319,7 +332,7 @@ def ghep_anh_voi_phong(text: str, so_anh: int) -> list[str] | None:
 
 def doi_ma_anh(text: str) -> str:
     """Không để lộ mã nội bộ A1, A2 cho chủ trọ: 'ảnh A2' / 'A2' → 'ảnh 2'."""
-    return re.sub(r"(?:ảnh\s+)?\bA(\d{1,2})\b", r"ảnh \1", text)
+    return re.sub(r"(?:(ảnh|Ảnh|ẢNH)\s+)?\bA(\d{1,2})\b", lambda m: f"{m.group(1) or 'ảnh'} {m.group(2)}", text)
 
 
 def doc_anh_co_cache(store, ai: AI, files_mod) -> Callable[[str, str], dict]:

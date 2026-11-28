@@ -192,7 +192,8 @@ def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
     assert r["anh"]["A1"]["can_chup_lai"] is True and r["anh"]["A1"]["chi_so"] is None
     assert "khác nhau" in r["anh"]["A1"]["ly_do_chup_lai"]
     mo_ta = bedrock.calls[3]["messages"][-1]["content"][0]["text"]  # mô tả ảnh gửi cho agent
-    assert "KHÔNG ĐỌC CHẮC CHẮN" in mo_ta and "412, 4123" in mo_ta  # kèm số gợi ý để chủ trọ xác nhận
+    assert "chưa đọc chắc chắn" in mo_ta
+    assert "4123" not in mo_ta  # P1 kỳ trước 1397 → cả 412 và 4123 đều vô lý, không đưa ra làm gợi ý  # kèm số gợi ý để chủ trọ xác nhận
     assert r["anh"]["A1"]["anh_cat_key"].endswith("-cat.jpg")  # dải số đã cắt được lưu để xem
     res = bedrock.calls[4]["messages"][-1]["content"][0]["toolResult"]
     assert res["status"] == "error" and "chụp lại" in res["content"][0]["json"]["loi"]
@@ -421,3 +422,17 @@ def test_ba_anh_lan_luot_ghep_dung_phong(ctx):
     assert "của phòng P4" in loi
     assert [n["payload"]["ma"] for n in r["ban_nhap"]] == ["P4"]
     assert "A2" not in r["tra_loi"] and "ảnh 2" in r["tra_loi"]
+
+
+def test_doi_ma_anh_viet_hoa_va_loc_goi_y(ctx):
+    from app.agent import doi_ma_anh
+
+    assert doi_ma_anh("Ảnh A1 của phòng P3") == "Ảnh 1 của phòng P3"  # lỗi thật: ra "Ảnh ảnh 1"
+    app, bedrock = ctx
+    app.agent.so_luong_song_song = 1
+    tok = demo(app)
+    _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
+    bedrock.them(*doc_dong_ho(11718, 111718), tra_loi("Có phải 11718 không ạ?"))
+    call(app, "POST", "/api/chat", {"text": "phòng 3", "anh": [up["key"]]}, tok)
+    mo_ta = bedrock.calls[3]["messages"][-1]["content"][0]["text"]
+    assert "11718" in mo_ta and "111718" not in mo_ta  # kỳ trước P3 = 11630 → 111718 vô lý, bị loại

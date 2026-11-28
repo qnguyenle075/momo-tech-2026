@@ -153,8 +153,8 @@ def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict, models: list[str]
         ly_do = next((k["ly_do"] for k in khong_chac if k["ly_do"]), None)
         d.update(chi_so=None, can_chup_lai=True, do_tin_cay=0.0, ly_do_chup_lai=ly_do or "các chữ số không rõ")
     elif len(so) > 1:
-        d.update(chi_so=None, can_chup_lai=True, do_tin_cay=0.0,
-                 ly_do_chup_lai=f"hai lần đọc cho kết quả khác nhau ({' và '.join(str(s) for s in sorted(so))})")
+        # Không ghi số vào lý do: các số nằm trong "goi_y" để tầng trên lọc bớt số vô lý trước khi hỏi chủ trọ
+        d.update(chi_so=None, can_chup_lai=True, do_tin_cay=0.0, ly_do_chup_lai="hai lần đọc cho kết quả khác nhau")
     else:
         d.update(chi_so=so.pop(), can_chup_lai=False, do_tin_cay=0.95 if len(ket_qua) > 1 else 0.8,
                  ly_do_chup_lai=None)
