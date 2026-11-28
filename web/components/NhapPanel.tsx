@@ -1,15 +1,17 @@
 "use client";
 
+import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, Wallet, X } from "lucide-react";
 import { useState } from "react";
 import { api, vnd, type BanNhap } from "@/lib/api";
+import { Button, Card, cn } from "./ui";
 
-const NHAN: Record<string, string> = {
-  tao_nha_tro: "Thiết lập nhà trọ",
-  ghi_chi_so: "Chỉ số đồng hồ",
-  cap_nhat_phong: "Cập nhật phòng",
-  dieu_chinh: "Cộng / trừ tiền",
-  lap_hoa_don: "Lập hóa đơn",
-  khop_giao_dich: "Khớp tiền về (AI đề xuất)",
+const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
+  tao_nha_tro: { ten: "Thiết lập nhà trọ", icon: Building2 },
+  ghi_chi_so: { ten: "Chỉ số đồng hồ", icon: Gauge },
+  cap_nhat_phong: { ten: "Cập nhật phòng", icon: Users },
+  dieu_chinh: { ten: "Cộng / trừ tiền", icon: Banknote },
+  lap_hoa_don: { ten: "Lập hóa đơn", icon: Receipt },
+  khop_giao_dich: { ten: "Khớp tiền về · AI đề xuất", icon: Wallet },
 };
 
 export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong: () => Promise<void> }) {
@@ -17,12 +19,12 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
   const [loi, setLoi] = useState("");
   const [anhMo, setAnhMo] = useState<string | null>(null);
 
-  async function lam(id: string, viec: "duyet" | "huy") {
+  async function lam(id: string, viec: "duyet" | "huy", taiLai = true) {
     setDangXuLy(id);
     setLoi("");
     try {
       await api(`/api/nhap/${id}/${viec}`, { body: {} });
-      await onXong();
+      if (taiLai) await onXong();
     } catch (e) {
       setLoi((e as Error).message);
     } finally {
@@ -32,9 +34,10 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
 
   async function duyetHet() {
     for (const n of nhaps) {
-      if (n.canh_bao.some((c) => c.muc === "loi")) continue; // để chủ trọ tự xem các nháp có lỗi
-      await lam(n.id, "duyet");
+      if (n.canh_bao.some((c) => c.muc === "loi")) continue; // mục có lỗi để chủ trọ tự xem
+      await lam(n.id, "duyet", false);
     }
+    await onXong();
   }
 
   async function xemAnh(key: string) {
@@ -45,69 +48,78 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
   if (nhaps.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="font-semibold text-amber-900">Chờ bạn duyệt ({nhaps.length})</p>
+    <Card className="overflow-hidden ring-amber-300/70">
+      <div className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2.5">
+        <ClipboardCheck className="h-4.5 w-4.5 text-amber-700" />
+        <p className="flex-1 font-semibold text-amber-900">Chờ bạn duyệt · {nhaps.length}</p>
         {nhaps.length > 1 && (
-          <button onClick={duyetHet} disabled={!!dangXuLy} className="text-sm font-medium text-teal-800 underline">
-            Duyệt tất cả (trừ mục có lỗi)
-          </button>
+          <Button size="sm" variant="secondary" onClick={duyetHet} disabled={!!dangXuLy}>
+            <Check className="h-4 w-4" /> Duyệt tất cả
+          </Button>
         )}
       </div>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-stone-100">
         {nhaps.map((n) => {
+          const loai = LOAI[n.loai] || { ten: n.loai, icon: ClipboardCheck };
           const anhKey = (n.payload as { anh_key?: string }).anh_key;
           const xemTruoc = (n.payload as { xem_truoc?: { ma: string; tong: number }[] }).xem_truoc;
+          const coLoi = n.canh_bao.some((c) => c.muc === "loi");
           return (
-            <li key={n.id} className="rounded-xl bg-white p-3 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{NHAN[n.loai] || n.loai}</p>
-              <p className="mt-0.5">{n.mo_ta}</p>
-              {xemTruoc && (
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-stone-600">
-                  {xemTruoc.map((x) => (
-                    <span key={x.ma}>
-                      {x.ma}: <b>{vnd(x.tong)}</b>
-                    </span>
-                  ))}
-                </div>
-              )}
-              {n.canh_bao.map((c) => (
-                <p key={c.ma + c.thong_diep} className={`mt-1 text-sm ${c.muc === "loi" ? "text-red-700" : "text-amber-700"}`}>
-                  {c.muc === "loi" ? "⛔" : "⚠️"} {c.thong_diep}
-                </p>
-              ))}
-              <div className="mt-2 flex gap-2">
-                <button
-                  onClick={() => lam(n.id, "duyet")}
-                  disabled={!!dangXuLy}
-                  className="rounded-lg bg-teal-700 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-                >
-                  {dangXuLy === n.id ? "…" : "Duyệt"}
-                </button>
-                <button
-                  onClick={() => lam(n.id, "huy")}
-                  disabled={!!dangXuLy}
-                  className="rounded-lg border border-stone-300 px-4 py-1.5 text-sm disabled:opacity-50"
-                >
-                  Bỏ
-                </button>
-                {anhKey && (
-                  <button onClick={() => xemAnh(anhKey)} className="ml-auto text-sm text-teal-700 underline">
-                    Xem ảnh
-                  </button>
+            <li key={n.id} className="flex gap-3 px-4 py-3">
+              <span className={cn("mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl", coLoi ? "bg-red-50 text-red-600" : "bg-stone-100 text-stone-600")}>
+                <loai.icon className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{loai.ten}</p>
+                <p className="mt-0.5 font-medium leading-snug">{n.mo_ta}</p>
+                {xemTruoc && (
+                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-stone-50 p-2.5 text-sm sm:grid-cols-3">
+                    {xemTruoc.map((x) => (
+                      <span key={x.ma} className="flex justify-between gap-2">
+                        <span className="text-stone-500">{x.ma}</span>
+                        <b className="tabular-nums">{vnd(x.tong)}</b>
+                      </span>
+                    ))}
+                  </div>
                 )}
+                {n.canh_bao.map((c) => (
+                  <p
+                    key={c.ma + c.thong_diep}
+                    className={cn(
+                      "mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-sm",
+                      c.muc === "loi" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800",
+                    )}
+                  >
+                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    {c.thong_diep}
+                  </p>
+                ))}
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => lam(n.id, "duyet")} disabled={!!dangXuLy}>
+                    {dangXuLy === n.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                    Duyệt
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => lam(n.id, "huy")} disabled={!!dangXuLy}>
+                    <X className="h-4 w-4" /> Bỏ
+                  </Button>
+                  {anhKey && (
+                    <Button size="sm" variant="ghost" onClick={() => xemAnh(anhKey)}>
+                      <ImageIcon className="h-4 w-4" /> Xem ảnh
+                    </Button>
+                  )}
+                </div>
               </div>
             </li>
           );
         })}
       </ul>
-      {loi && <p className="mt-2 text-sm text-red-600">{loi}</p>}
+      {loi && <p className="border-t border-stone-100 px-4 py-2 text-sm text-red-600">{loi}</p>}
       {anhMo && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={() => setAnhMo(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4" onClick={() => setAnhMo(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={anhMo} alt="Ảnh đồng hồ" className="max-h-[90vh] max-w-full rounded-xl" />
+          <img src={anhMo} alt="Ảnh đồng hồ" className="max-h-[90vh] max-w-full rounded-2xl" />
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,154 +1,196 @@
 "use client";
 
+import { Banknote, Check, ChevronDown, Copy, ExternalLink, Inbox, LoaderCircle, Receipt, ShieldCheck, TriangleAlert, Users, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, tenKy, vnd, type State } from "@/lib/api";
+import { Badge, Button, Empty, PhongTag, cn } from "./ui";
 
 const TRANG_THAI = {
-  da_thu: { ten: "Đã thu", cls: "bg-emerald-100 text-emerald-800" },
-  thu_mot_phan: { ten: "Thu một phần", cls: "bg-amber-100 text-amber-800" },
-  chua_thu: { ten: "Chưa thu", cls: "bg-stone-200 text-stone-700" },
+  da_thu: { ten: "Đã thu", tone: "green" },
+  thu_mot_phan: { ten: "Thu một phần", tone: "amber" },
+  chua_thu: { ten: "Chưa thu", tone: "gray" },
 } as const;
 
-function Badge({ cls, children }: { cls: string; children: React.ReactNode }) {
-  return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>{children}</span>;
-}
+// ---------------- Hóa đơn ----------------
 
 export function HoaDonTab({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const kys = useMemo(() => [...new Set(state.hoa_don.map((h) => h.ky))].sort().reverse(), [state.hoa_don]);
-  const [ky, setKy] = useState(kys[0] || "");
+  const [chon, setChon] = useState<string | null>(null);
+  const ky = chon && kys.includes(chon) ? chon : kys[0];
   const [mo, setMo] = useState<string | null>(null);
   const [daChep, setDaChep] = useState("");
-  const ds = state.hoa_don.filter((h) => h.ky === (ky || kys[0]));
 
-  if (kys.length === 0) return <p className="p-4 text-stone-500">Chưa có hóa đơn. Nhắn “lập hóa đơn tháng này”.</p>;
+  if (kys.length === 0)
+    return (
+      <Empty icon={<Receipt className="h-6 w-6" />} title="Chưa có hóa đơn">
+        Chốt chỉ số điện các phòng, rồi nhắn trợ lý <b>“lập hóa đơn tháng này”</b>.
+      </Empty>
+    );
 
+  const ds = state.hoa_don.filter((h) => h.ky === ky).sort((a, b) => Number(a.phong.slice(1)) - Number(b.phong.slice(1)));
   const tong = ds.reduce((s, h) => s + h.tong, 0);
   const daThu = ds.reduce((s, h) => s + h.da_thu, 0);
+  const tiLe = tong ? Math.round((daThu / tong) * 100) : 0;
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {kys.map((k) => (
           <button
             key={k}
-            onClick={() => setKy(k)}
-            className={`rounded-lg px-3 py-1 text-sm ${(ky || kys[0]) === k ? "bg-stone-900 text-white" : "bg-stone-100"}`}
+            onClick={() => setChon(k)}
+            className={cn("rounded-lg px-3 py-1 text-sm font-medium", ky === k ? "bg-teal-700 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200")}
           >
             {tenKy(k)}
           </button>
         ))}
-        <span className="ml-auto text-sm text-stone-600">
-          Đã thu <b>{vnd(daThu)}</b> / {vnd(tong)}
-        </span>
       </div>
-      <ul className="divide-y divide-stone-100">
-        {ds.map((h) => (
-          <li key={h.ma_hd} className="py-2">
-            <button className="flex w-full items-center gap-3 text-left" onClick={() => setMo(mo === h.ma_hd ? null : h.ma_hd)}>
-              <span className="w-10 font-semibold">{h.phong}</span>
-              <span className="flex-1 truncate text-stone-600">{h.ten_nguoi_thue}</span>
-              <span className="font-medium">{vnd(h.tong)}</span>
-              <Badge cls={TRANG_THAI[h.trang_thai].cls}>{TRANG_THAI[h.trang_thai].ten}</Badge>
-            </button>
-            {mo === h.ma_hd && (
-              <div className="mt-2 rounded-xl bg-stone-50 p-3 text-sm">
-                <table className="w-full">
-                  <tbody>
-                    {h.dong.map((d) => (
-                      <tr key={d.ma}>
-                        <td className="py-0.5 text-stone-600">{d.mo_ta}</td>
-                        <td className="py-0.5 text-right">{vnd(d.thanh_tien)}</td>
+
+      <div className="mt-3 rounded-xl bg-stone-50 p-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          <span className="text-stone-500">Đã thu</span>
+          <span className="whitespace-nowrap">
+            <b className="tabular-nums">{vnd(daThu)}</b> <span className="text-stone-400">/ {vnd(tong)}</span>
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-200">
+          <div className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-all" style={{ width: `${tiLe}%` }} />
+        </div>
+      </div>
+
+      <ul className="mt-2 divide-y divide-stone-100">
+        {ds.map((h) => {
+          const tt = TRANG_THAI[h.trang_thai];
+          const conLai = h.tong - h.da_thu;
+          const link = state.link_hoa_don_goc + h.token;
+          return (
+            <li key={h.ma_hd}>
+              <button className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setMo(mo === h.ma_hd ? null : h.ma_hd)}>
+                <PhongTag ma={h.phong} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{h.ten_nguoi_thue}</span>
+                  {h.trang_thai === "thu_mot_phan" && <span className="text-xs text-amber-700">còn thiếu {vnd(conLai)}</span>}
+                </span>
+                <span className="text-right">
+                  <span className="block font-semibold tabular-nums">{vnd(h.tong)}</span>
+                  <Badge tone={tt.tone}>{tt.ten}</Badge>
+                </span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0 text-stone-400 transition", mo === h.ma_hd && "rotate-180")} />
+              </button>
+              {mo === h.ma_hd && (
+                <div className="mb-3 rounded-xl bg-stone-50 p-3 text-sm">
+                  <table className="w-full">
+                    <tbody>
+                      {h.dong.map((d) => (
+                        <tr key={d.ma}>
+                          <td className="py-0.5 text-stone-600">{d.mo_ta}</td>
+                          <td className="py-0.5 text-right tabular-nums">{vnd(d.thanh_tien)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t border-stone-200 font-semibold">
+                        <td className="pt-1.5">Tổng</td>
+                        <td className="pt-1.5 text-right tabular-nums">{vnd(h.tong)}</td>
                       </tr>
-                    ))}
-                    <tr className="border-t border-stone-200 font-semibold">
-                      <td className="pt-1">Tổng</td>
-                      <td className="pt-1 text-right">{vnd(h.tong)}</td>
-                    </tr>
-                    {h.da_thu > 0 && (
-                      <tr>
-                        <td className="text-stone-600">Đã thu</td>
-                        <td className="text-right">{vnd(h.da_thu)}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-                <p className="mt-2 text-xs text-stone-500">Mã chuyển khoản: {h.ma_hd}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-white"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(state.link_hoa_don_goc + h.token);
-                      setDaChep(h.ma_hd);
-                    }}
-                  >
-                    {daChep === h.ma_hd ? "Đã chép link ✓" : "Chép link gửi người thuê"}
-                  </button>
-                  <a className="rounded-lg border border-stone-300 px-3 py-1.5" href={`/hoa-don?t=${h.token}`} target="_blank">
-                    Xem trang người thuê
-                  </a>
-                  {h.trang_thai !== "da_thu" && (
-                    <button
-                      className="rounded-lg border border-stone-300 px-3 py-1.5"
+                      {h.da_thu > 0 && (
+                        <tr className="text-emerald-700">
+                          <td>Đã thu</td>
+                          <td className="text-right tabular-nums">−{vnd(h.da_thu)}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                  <p className="mt-2 text-xs text-stone-500">
+                    Mã chuyển khoản <span className="font-mono font-semibold text-stone-700">{h.ma_hd}</span>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
                       onClick={async () => {
-                        if (!confirm(`Xác nhận đã nhận tiền mặt ${vnd(h.tong - h.da_thu)} của ${h.phong}?`)) return;
-                        await api(`/api/hoa-don/${h.ma_hd}/thu`, { body: { so_tien: h.tong - h.da_thu } });
-                        await onXong();
+                        await navigator.clipboard.writeText(link);
+                        setDaChep(h.ma_hd);
                       }}
                     >
-                      Đã thu tiền mặt
-                    </button>
-                  )}
+                      {daChep === h.ma_hd ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      {daChep === h.ma_hd ? "Đã chép link" : "Chép link gửi người thuê"}
+                    </Button>
+                    <a href={`/hoa-don?t=${h.token}`} target="_blank">
+                      <Button size="sm" variant="secondary">
+                        <ExternalLink className="h-4 w-4" /> Trang người thuê
+                      </Button>
+                    </a>
+                    {h.trang_thai !== "da_thu" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          if (!confirm(`Xác nhận đã nhận tiền mặt ${vnd(conLai)} của ${h.phong}?`)) return;
+                          await api(`/api/hoa-don/${h.ma_hd}/thu`, { body: { so_tien: conLai } });
+                          await onXong();
+                        }}
+                      >
+                        <Banknote className="h-4 w-4" /> Đã thu tiền mặt
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </li>
-        ))}
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
+// ---------------- Phòng ----------------
+
 export function PhongTab({ state }: { state: State }) {
   if (state.phong.length === 0)
     return (
-      <p className="p-4 text-stone-500">
-        Chưa có phòng. Nhắn ví dụ: “Nhà tôi có 8 phòng, 2tr5 một tháng, điện 3k5, nước 100k một người, wifi 50k”.
-      </p>
+      <Empty icon={<Users className="h-6 w-6" />} title="Chưa có phòng">
+        Nhắn trợ lý, ví dụ: <i>“Nhà tôi có 8 phòng, 2tr5 một tháng, điện 3k5, nước 100k một người, wifi 50k”</i>.
+      </Empty>
     );
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-stone-500">
-          <tr>
-            <th className="py-1">Phòng</th>
-            <th>Người thuê</th>
-            <th className="text-center">Số người</th>
-            <th className="text-right">Điện kỳ trước → kỳ này</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-stone-100">
-          {state.phong.map((p) => (
-            <tr key={p.ma}>
-              <td className="py-2 font-semibold">{p.ma}</td>
-              <td>{p.ten_nguoi_thue || <span className="text-stone-400">trống</span>}</td>
-              <td className="text-center">{p.so_nguoi}</td>
-              <td className="text-right">
-                {p.chi_so_truoc.dien} →{" "}
-                {p.chi_so.dien != null ? (
-                  <b>
-                    {p.chi_so.dien} <span className="font-normal text-stone-500">(+{p.chi_so.dien - p.chi_so_truoc.dien})</span>
-                  </b>
-                ) : (
-                  <span className="text-amber-700">chưa chốt</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {state.phong.map((p) => {
+        const dung = p.chi_so.dien != null ? p.chi_so.dien - p.chi_so_truoc.dien : null;
+        return (
+          <div key={p.ma} className="flex items-center gap-3 rounded-xl p-2.5 ring-1 ring-stone-900/5">
+            <PhongTag ma={p.ma} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{p.ten_nguoi_thue || <span className="text-stone-400">Phòng trống</span>}</p>
+              <p className="flex items-center gap-1 text-xs text-stone-500">
+                <Users className="h-3.5 w-3.5" /> {p.so_nguoi} người
+                {p.gia_phong ? <> · giá riêng {vnd(p.gia_phong)}</> : null}
+              </p>
+            </div>
+            <div className="text-right text-sm">
+              <p className="flex items-center justify-end gap-1 text-xs text-stone-500">
+                <Zap className="h-3.5 w-3.5" /> Điện
+              </p>
+              {dung != null ? (
+                <p className="font-semibold tabular-nums">
+                  {p.chi_so.dien!.toLocaleString("vi-VN")} <span className="font-normal text-stone-500">(+{dung})</span>
+                </p>
+              ) : (
+                <Badge tone="amber">chưa chốt</Badge>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
+// ---------------- Tiền về + biên lai ----------------
+
+const KQ_BL = {
+  khop: { ten: "Khớp tiền về thật", tone: "green", icon: ShieldCheck },
+  chua_thay_tien_ve: { ten: "Chưa thấy tiền về — nghi biên lai giả", tone: "red", icon: TriangleAlert },
+  khong_doc_duoc: { ten: "Không đọc được", tone: "gray", icon: Inbox },
+} as const;
 
 export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const [dang, setDang] = useState("");
@@ -168,84 +210,84 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       {state.nha_tro.demo && (
-        <div className="mb-3 rounded-xl bg-sky-50 p-3 text-sm">
-          <p className="font-medium text-sky-900">Giả lập tiền về (thay cho chuyển khoản thật qua SePay)</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
+          <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>
+          <p className="text-xs text-sky-800/80">Bản thật nhận tiền tự động qua SePay khi người thuê chuyển khoản.</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {[
               ["dung_ma", "Chuyển đúng mã hóa đơn"],
-              ["lon_xon", "Nội dung lộn xộn (AI khớp)"],
+              ["lon_xon", "Nội dung lộn xộn · AI khớp"],
               ["thieu", "Chuyển thiếu tiền"],
             ].map(([k, ten]) => (
-              <button
-                key={k}
-                onClick={() => giaLap(k)}
-                disabled={!!dang}
-                className="rounded-lg bg-sky-700 px-3 py-1.5 text-white disabled:opacity-50"
-              >
-                {dang === k ? "…" : ten}
-              </button>
+              <Button key={k} size="sm" variant="secondary" onClick={() => giaLap(k)} disabled={!!dang}>
+                {dang === k && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                {ten}
+              </Button>
             ))}
           </div>
-          {loi && <p className="mt-2 text-red-600">{loi}</p>}
+          {loi && <p className="mt-2 text-sm text-red-600">{loi}</p>}
         </div>
       )}
-      {state.giao_dich.length === 0 ? (
-        <p className="p-4 text-stone-500">Chưa có giao dịch nào.</p>
-      ) : (
-        <ul className="divide-y divide-stone-100 text-sm">
-          {state.giao_dich.map((g) => (
-            <li key={g.id} className="flex items-start gap-3 py-2">
-              <div className="flex-1 min-w-0">
-                <p className="font-medium">{vnd(g.so_tien)}</p>
-                <p className="truncate text-stone-600">“{g.noi_dung}”</p>
-                <p className="text-xs text-stone-400">
-                  {g.thoi_gian} · {g.nguon === "sepay" ? "SePay" : g.nguon === "gia_lap" ? "giả lập" : g.nguon}
-                  {g.ghi_chu && <span className="text-amber-700"> · {g.ghi_chu}</span>}
-                </p>
-              </div>
-              {g.trang_thai === "da_khop" ? (
-                <Badge cls="bg-emerald-100 text-emerald-800">Đã khớp {g.hoa_don.join(", ")}</Badge>
-              ) : (
-                <Badge cls="bg-amber-100 text-amber-800">Chưa khớp</Badge>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+
+      <section>
+        <h3 className="mb-1 text-sm font-semibold text-stone-500">Giao dịch</h3>
+        {state.giao_dich.length === 0 ? (
+          <Empty icon={<Banknote className="h-6 w-6" />} title="Chưa có tiền về" />
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {state.giao_dich.map((g) => (
+              <li key={g.id} className="flex items-start gap-3 py-2.5">
+                <span className={cn("mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl", g.trang_thai === "da_khop" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>
+                  <Banknote className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold tabular-nums text-emerald-700">+{vnd(g.so_tien)}</p>
+                  <p className="truncate text-sm text-stone-600">“{g.noi_dung}”</p>
+                  <p className="text-xs text-stone-400">
+                    {g.thoi_gian} · {g.nguon === "sepay" ? "SePay" : g.nguon === "gia_lap" ? "giả lập" : "dữ liệu mẫu"}
+                    {g.ghi_chu && <span className="text-amber-700"> · {g.ghi_chu}</span>}
+                  </p>
+                </div>
+                {g.trang_thai === "da_khop" ? <Badge tone="green">Đã khớp</Badge> : <Badge tone="amber">Chưa khớp</Badge>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h3 className="mb-1 text-sm font-semibold text-stone-500">Biên lai người thuê gửi</h3>
+        {state.bien_lai.length === 0 ? (
+          <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-500">
+            Người thuê gửi biên lai qua link hóa đơn. Hệ thống đối chiếu với tiền về thật để phát hiện biên lai giả.
+          </p>
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {state.bien_lai.map((b) => {
+              const kq = KQ_BL[b.ket_qua];
+              return (
+                <li key={b.id} className="flex items-start gap-3 py-2.5">
+                  <PhongTag ma={b.phong} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">
+                      Biên lai ghi <b>{typeof b.doc_duoc.so_tien === "number" ? vnd(b.doc_duoc.so_tien) : "?"}</b>
+                      {b.doc_duoc.ngan_hang ? <span className="text-stone-500"> · {String(b.doc_duoc.ngan_hang)}</span> : null}
+                    </p>
+                    <Badge tone={kq.tone} className="mt-1">
+                      <kq.icon className="h-3.5 w-3.5" /> {kq.ten}
+                    </Badge>
+                    {b.doc_duoc.dau_hieu_bat_thuong ? (
+                      <p className="mt-1 text-xs text-red-700">AI nhận xét: {String(b.doc_duoc.dau_hieu_bat_thuong)}</p>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
-  );
-}
-
-const KQ_BL = {
-  khop: { ten: "Khớp tiền về thật", cls: "bg-emerald-100 text-emerald-800" },
-  chua_thay_tien_ve: { ten: "⚠️ Chưa thấy tiền về — nghi biên lai giả", cls: "bg-red-100 text-red-800" },
-  khong_doc_duoc: { ten: "Không đọc được", cls: "bg-stone-200 text-stone-700" },
-} as const;
-
-export function BienLaiTab({ state }: { state: State }) {
-  if (state.bien_lai.length === 0)
-    return <p className="p-4 text-stone-500">Người thuê gửi biên lai qua link hóa đơn sẽ hiện ở đây.</p>;
-  return (
-    <ul className="divide-y divide-stone-100 text-sm">
-      {state.bien_lai.map((b) => (
-        <li key={b.id} className="flex items-start gap-3 py-2">
-          <div className="flex-1">
-            <p className="font-medium">
-              {b.phong} · {tenKy(b.ky)}
-            </p>
-            <p className="text-stone-600">
-              Biên lai ghi: {typeof b.doc_duoc.so_tien === "number" ? vnd(b.doc_duoc.so_tien) : "?"}
-              {b.doc_duoc.ngan_hang ? ` · ${String(b.doc_duoc.ngan_hang)}` : ""}
-            </p>
-            {b.doc_duoc.dau_hieu_bat_thuong ? (
-              <p className="text-xs text-red-700">AI nhận xét: {String(b.doc_duoc.dau_hieu_bat_thuong)}</p>
-            ) : null}
-          </div>
-          <Badge cls={KQ_BL[b.ket_qua].cls}>{KQ_BL[b.ket_qua].ten}</Badge>
-        </li>
-      ))}
-    </ul>
   );
 }
