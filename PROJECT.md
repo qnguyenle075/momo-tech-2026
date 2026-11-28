@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Đã có module tính tiền (`backend/billing`, 15 test) và script benchmark mô hình. Chưa có frontend, agent, hạ tầng.**
+> Cập nhật lần cuối: 28/11/2026 · Trạng thái: **Backend P0 xong (agent trong Lambda, 28 test qua), frontend P0 xong (build OK), có server local. CHƯA deploy lên AWS (chờ Nova hết "verifying"), CHƯA deploy Vercel.**
 
 ---
 
@@ -169,7 +169,7 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 ```
 ┌────────────────────────────────────────────────┐
 │ Frontend: Next.js static export (TypeScript)   │
-│  Hosting: S3 (private) + CloudFront (OAC)      │
+│  Hosting: Vercel (dự phòng: S3 + CloudFront)   │
 │  • /app  : giao diện chủ trọ (chat + ảnh)      │
 │  • /hoa-don?t=<token> : trang người thuê       │
 └───────────────┬────────────────────────────────┘
@@ -267,14 +267,19 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
 
 ### 7.4 Cấu trúc thư mục (dự kiến)
 ```
-/web                    Next.js frontend (TypeScript)                 — chưa tạo
+/web                    Next.js 16 static export (TypeScript, Tailwind)     ✅
+  /app/page.tsx         trang giới thiệu + nút "Dùng thử"
+  /app/app              giao diện chủ trọ (chat + ảnh, bản nháp, tab)
+  /app/hoa-don          trang người thuê (?t=token): hóa đơn, VietQR, gửi biên lai
+  /components, /lib     UI + gọi API, thu nhỏ ảnh trước khi tải lên
 /backend                Toàn bộ backend bằng Python (uv)
   /billing              Hàm tính tiền thuần + kiểm tra chỉ số + mã hóa đơn   ✅
-  /tests                pytest                                              ✅
-  /scripts              benchmark mô hình (T1), seed dữ liệu demo           ✅ benchmark
-  /api                  Lambda handlers (CRUD, webhook SePay)               — chưa tạo
-  /agent                Strands agent + tool cho AgentCore                  — chưa tạo
-/infra                  Script deploy chạy trong CloudShell (AWS CLI)       ✅ check_permissions.sh
+  /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
+                        ai (gọi Bedrock + chặn ngân sách), payments (SePay + AI khớp),
+                        seed (nhà trọ demo), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
+  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 28 test
+  /scripts              benchmark_models.py (T1), dev_server.py (chạy local) ✅
+/infra                  Script chạy trong CloudShell                        ✅ check_permissions.sh, deploy.sh
 /demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark
 /docs                   slide, hướng dẫn 1 trang, kịch bản video
 PROJECT.md              file này
@@ -282,7 +287,12 @@ CLAUDE.md               trỏ agent về file này
 README.md               README nộp bài (mục 11)                             — chưa tạo
 ```
 
-Lệnh (trong `backend/`): `uv sync` · `uv run pytest` · `uv run python scripts/benchmark_models.py --help`
+**Chạy ở máy local (không cần AWS):**
+1. `backend/`: `uv sync` rồi `uv run python scripts/dev_server.py` → API ở http://localhost:8787. Dữ liệu trong bộ nhớ, **AI GIẢ** theo regex, chỉ để làm giao diện.
+2. `web/`: tạo `.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787`, rồi `npm install` và `npm run dev` → http://localhost:3000.
+3. Test: `cd backend && uv run pytest`.
+
+**Deploy (trong CloudShell):** `cd momo-tech-2026 && git pull && bash infra/deploy.sh`. Secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo.
 
 ---
 
@@ -418,7 +428,13 @@ Việc đang mở:
 | 28/11/2026 | Làm việc với AWS qua CloudShell; region `us-east-1`; deploy bằng script CLI với các role BTC tạo sẵn | Sandbox không cấp access key, không cho tạo role; chỉ cho dùng us-east-1 và ap-southeast-1 |
 | 28/11/2026 | Agent không đọc ghi DB trực tiếp; tool gọi về API nội bộ của Lambda | Role AgentCore chỉ có quyền gọi Nova |
 | 28/11/2026 | Tự đo chi phí AI trong app, ngân sách AI dưới 8 USD, cầu dao ở 10 USD | Chạm 20 USD là tài khoản bị khóa, và không xem được Billing |
-| 28/11/2026 | Lưu trữ: DynamoDB + S3, cấp quyền bằng resource policy. API: Lambda Function URL. Frontend: Next.js static export trên S3 + CloudFront | Đã kiểm chứng bằng `check_permissions.sh`; không cần tạo IAM role |
+| 28/11/2026 | Lưu trữ: DynamoDB + S3, cấp quyền bằng resource policy. API: Lambda Function URL. Frontend: Next.js static export (sau đó chốt host trên Vercel, xem dòng dưới) | Đã kiểm chứng bằng `check_permissions.sh`; không cần tạo IAM role |
+| 28/11/2026 | Agent chạy TRONG Lambda (vòng lặp Converse + tool tự viết); AgentCore là nâng cấp nếu kịp | Role Lambda có thể không gọi được AgentCore; cách này chắc chắn chạy. Hàm `Agent.chay` tách riêng để bọc lại cho AgentCore sau |
+| 28/11/2026 | Frontend: Next.js static export, deploy trên **Vercel** (kết nối repo GitHub) | Mỗi lần push là tự cập nhật, nhanh hơn build trong CloudShell. **Phải tắt tự deploy trước 23:59 ngày 03/12** |
+| 28/11/2026 | Nút "Dùng thử" tạo cho mỗi giám khảo một nhà trọ demo riêng (6 phòng, 2 kỳ dữ liệu giả); giới hạn 300 tài khoản demo, 80 lượt AI/ngày/nhà trọ | Các giám khảo không giẫm lên dữ liệu của nhau; vẫn giữ được ngân sách |
+| 28/11/2026 | Ảnh được đọc trước bằng mô hình thị giác (1 lần, có cache); agent chỉ nhận kết quả dạng chữ. Frontend thu nhỏ ảnh còn ≤1600px trước khi tải lên | Giảm token, giảm chi phí, agent đơn giản hơn |
+| 28/11/2026 | VietQR: dùng ảnh QR từ `img.vietqr.io` (T4) | Nhanh nhất; cần kiểm tra điều khoản sử dụng trước khi nộp |
+| 28/11/2026 | Tên tạm trên giao diện: **"Trọ Nhàn"** (T5 vẫn mở) | Cần một tên để hiển thị; đổi được ở `web/app/layout.tsx` và `web/app/page.tsx` |
 | 28/11/2026 | Dùng SePay để xác nhận tiền về. Code khớp trước, AI xử lý ca khó; biên lai được đối chiếu với giao dịch thật; có nút giả lập cho giám khảo | Có nguồn xác nhận tiền thật, cảnh báo biên lai giả đáng tin hơn, AI vẫn giữ vai trò cốt lõi |
 
 ---

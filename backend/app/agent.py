@@ -1,0 +1,207 @@
+"""
+Agent trợ lý chủ trọ: vòng lặp Amazon Nova + tool (Converse API).
+
+- Tool GHI chỉ tạo BẢN NHÁP; chủ trọ duyệt trên giao diện.
+- Tool ĐỌC trả số liệu thật từ DB; agent không được tự bịa hay tự tính tiền.
+- Ảnh được đọc TRƯỚC bằng mô hình thị giác; agent chỉ nhận kết quả dạng chữ (rẻ hơn, gọn hơn).
+
+Chạy được trong Lambda (hiện tại) và đóng gói lại cho AgentCore Runtime sau (cùng hàm `chay`).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Callable
+
+from . import config
+from . import ky as K
+from .ai import AI, bo_the_suy_nghi
+from .service import LoiNghiepVu, Service
+
+MAX_VONG = 6
+MAX_LICH_SU = 6  # số cặp hỏi-đáp giữ lại
+
+
+def _tool(name: str, desc: str, props: dict, required: list[str]) -> dict:
+    return {"toolSpec": {"name": name, "description": desc,
+                         "inputSchema": {"json": {"type": "object", "properties": props, "required": required}}}}
+
+
+PHONG = {"type": "string", "description": "Mã phòng, ví dụ P3"}
+KY = {"type": "string", "description": "Kỳ YYYY-MM; bỏ trống = kỳ hiện tại"}
+
+TOOLS = [
+    _tool("tao_nha_tro", "Thiết lập nhà trọ: số phòng và bảng giá. Tạo bản nháp chờ duyệt.", {
+        "so_phong": {"type": "integer"},
+        "gia_phong": {"type": "integer", "description": "VND/tháng"},
+        "don_gia_dien": {"type": "integer", "description": "VND/số (kWh)"},
+        "cach_tinh_nuoc": {"type": "string", "enum": ["theo_khoi", "theo_nguoi"]},
+        "don_gia_nuoc": {"type": "integer", "description": "VND/khối hoặc VND/người"},
+        "phi_co_dinh": {"type": "array", "items": {"type": "object", "properties": {
+            "ten": {"type": "string"}, "so_tien": {"type": "integer"},
+            "theo_nguoi": {"type": "boolean", "description": "true nếu tính theo đầu người"}},
+            "required": ["ten", "so_tien"]}},
+        "lam_tron_boi_so": {"type": "integer", "description": "vd 1000 = làm tròn đến nghìn; bỏ trống = không làm tròn"},
+    }, ["so_phong", "gia_phong", "don_gia_dien", "cach_tinh_nuoc", "don_gia_nuoc"]),
+    _tool("ghi_chi_so", "Ghi chỉ số đồng hồ điện hoặc nước của một phòng. Tạo bản nháp chờ duyệt.", {
+        "phong": PHONG, "loai": {"type": "string", "enum": ["dien", "nuoc"]},
+        "gia_tri": {"type": "integer"}, "ky": KY,
+        "anh": {"type": "string", "description": "Mã ảnh (A1, A2...) nếu chỉ số lấy từ ảnh"},
+    }, ["phong", "loai", "gia_tri"]),
+    _tool("cap_nhat_phong", "Cập nhật thông tin phòng: số người ở, tên/SĐT người thuê, giá phòng riêng. Tạo bản nháp.", {
+        "phong": PHONG, "so_nguoi": {"type": "integer"}, "ten_nguoi_thue": {"type": "string"},
+        "sdt": {"type": "string"}, "gia_phong": {"type": "integer"},
+    }, ["phong"]),
+    _tool("them_dieu_chinh", "Thêm khoản cộng/trừ vào hóa đơn của một phòng (vd trừ tiền sửa chữa, cộng tiền xe). Tạo bản nháp.", {
+        "phong": PHONG, "mo_ta": {"type": "string"},
+        "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
+    }, ["phong", "mo_ta", "so_tien"]),
+    _tool("lap_hoa_don", "Lập hóa đơn cho tất cả phòng trong một kỳ (hệ thống tự tính tiền). Tạo bản nháp.", {"ky": KY}, []),
+    _tool("tra_cuu_cong_no", "Xem các phòng còn nợ tiền và số tiền nợ.", {"ky": KY}, []),
+    _tool("tra_cuu_doanh_thu", "Xem doanh thu phải thu và đã thu trong khoảng kỳ.", {
+        "tu_ky": {"type": "string"}, "den_ky": {"type": "string"}}, ["tu_ky", "den_ky"]),
+    _tool("xem_hoa_don", "Xem chi tiết hóa đơn của một phòng (để giải thích hoặc soạn tin nhắn gửi người thuê).", {
+        "phong": PHONG, "ky": KY}, ["phong"]),
+]
+
+
+def _system(svc: Service, ct: str) -> str:
+    prof = svc.profile(ct)
+    ky = svc.ky_hien_tai()
+    phongs = svc.phongs(ct)
+    ds = "; ".join(
+        f"{r['ma']}: {r.get('ten_nguoi_thue') or 'trống'}, {r.get('so_nguoi', 1)} người" for r in phongs
+    ) or "chưa có phòng nào"
+    bg = prof.get("bang_gia")
+    gia = json.dumps(bg, ensure_ascii=False) if bg else "chưa thiết lập"
+    return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền. Trả lời tiếng Việt, ngắn gọn, thân thiện.
+Hôm nay: {svc.now():%d/%m/%Y}. Kỳ hiện tại: {ky}.
+Nhà trọ: {prof.get('ten', '')}. Các phòng: {ds}.
+Bảng giá: {gia}.
+
+QUY TẮC BẮT BUỘC:
+1. Khi chủ trọ yêu cầu thay đổi dữ liệu, gọi tool tương ứng. Tool chỉ tạo BẢN NHÁP; nói rõ "đã tạo bản nháp, anh/chị bấm Duyệt".
+2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
+3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
+4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
+5. Nếu ảnh có độ tin cậy thấp hoặc chỉ số có vẻ sai, vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
+6. Khi soạn tin nhắn gửi người thuê: lấy số liệu từ xem_hoa_don, kèm link thanh toán, lời lẽ lịch sự theo yêu cầu.
+7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool."""
+
+
+class Agent:
+    def __init__(self, svc: Service, ai: AI, doc_anh: Callable[[str, str], dict] | None = None) -> None:
+        """doc_anh(ct, s3_key) -> kết quả đọc ảnh (có cache ở tầng gọi)."""
+        self.svc = svc
+        self.ai = ai
+        self.doc_anh = doc_anh
+
+    # ---------- tool ----------
+
+    def _chay_tool(self, ct: str, name: str, a: dict, anh_map: dict[str, dict], nhap_moi: list[dict]) -> dict:
+        svc = self.svc
+        try:
+            if name == "tao_nha_tro":
+                d = svc.de_xuat_tao_nha_tro(ct, a)
+            elif name == "ghi_chi_so":
+                anh = anh_map.get(str(a.get("anh") or "").upper())
+                d = svc.de_xuat_chi_so(ct, a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
+                                       anh_key=anh["key"] if anh else None,
+                                       do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None)
+            elif name == "cap_nhat_phong":
+                d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+            elif name == "them_dieu_chinh":
+                d = svc.de_xuat_dieu_chinh(ct, a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
+            elif name == "lap_hoa_don":
+                d = svc.de_xuat_lap_hoa_don(ct, a.get("ky") or None)
+            elif name == "tra_cuu_cong_no":
+                return svc.cong_no(ct, a.get("ky") or None)
+            elif name == "tra_cuu_doanh_thu":
+                return svc.doanh_thu(ct, a["tu_ky"], a["den_ky"])
+            elif name == "xem_hoa_don":
+                ky = a.get("ky") or svc.ky_hien_tai()
+                hd = svc.hoa_don(ct, ky, _ma(a["phong"]))
+                if hd is None:
+                    return {"loi": f"Chưa có hóa đơn {_ma(a['phong'])} {K.ten_ky(ky)}"}
+                return {
+                    "phong": hd["phong"], "ky": hd["ky"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
+                    "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
+                    "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],
+                    "link_thanh_toan": f"{config.PUBLIC_WEB_URL}/hoa-don?t={hd['token']}",
+                }
+            else:
+                return {"loi": f"Không có tool {name}"}
+        except LoiNghiepVu as e:
+            return {"loi": str(e)}
+        except (KeyError, ValueError, TypeError) as e:
+            return {"loi": f"Tham số không hợp lệ: {e}"}
+        nhap_moi.append(d)
+        return {"da_tao_ban_nhap": d["mo_ta"], "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
+
+    # ---------- vòng lặp ----------
+
+    def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
+        anh_map: dict[str, dict] = {}
+        mo_ta_anh = []
+        for i, key in enumerate(anh_keys or [], start=1):
+            ma = f"A{i}"
+            doc = self.doc_anh(ct, key) if self.doc_anh else {"loai": "khac"}
+            anh_map[ma] = {"key": key, "doc": doc}
+            mo_ta_anh.append(
+                f"[Ảnh {ma}: loại={doc.get('loai')}, chỉ số đọc được={doc.get('chi_so')}, "
+                f"số tiền={doc.get('so_tien')}, độ tin cậy={doc.get('do_tin_cay')}]"
+            )
+        noi_dung = (text or "").strip()
+        if mo_ta_anh:
+            noi_dung = (noi_dung + "\n\n" + "\n".join(mo_ta_anh)).strip()
+        if not noi_dung:
+            raise LoiNghiepVu("Tin nhắn trống")
+
+        lich_su = (self.svc.s.get(f"CT#{ct}", "CHAT") or {}).get("tin", [])
+        messages = []
+        for t in lich_su[-2 * MAX_LICH_SU:]:
+            messages.append({"role": t["role"], "content": [{"text": t["text"]}]})
+        messages.append({"role": "user", "content": [{"text": noi_dung}]})
+
+        nhap_moi: list[dict] = []
+        tool_da_goi: list[str] = []
+        tra_loi = ""
+        system = [{"text": _system(self.svc, ct)}]
+        for _ in range(MAX_VONG):
+            r = self.ai.converse(
+                ct, config.MODEL_CHAT, system=system, messages=messages,
+                toolConfig={"tools": TOOLS}, inferenceConfig={"maxTokens": 800, "temperature": 0},
+            )
+            msg = r["output"]["message"]
+            messages.append(msg)
+            uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
+            text_out = bo_the_suy_nghi("".join(c.get("text", "") for c in msg["content"]))
+            if not uses:
+                tra_loi = text_out
+                break
+            results = []
+            for u in uses:
+                tool_da_goi.append(u["name"])
+                out = self._chay_tool(ct, u["name"], u.get("input") or {}, anh_map, nhap_moi)
+                results.append({"toolResult": {
+                    "toolUseId": u["toolUseId"], "content": [{"json": out}],
+                    "status": "error" if "loi" in out else "success",
+                }})
+            messages.append({"role": "user", "content": results})
+        else:
+            tra_loi = "Xin lỗi, yêu cầu này hơi phức tạp. Anh/chị nói rõ hơn từng việc giúp em nhé."
+
+        if not tra_loi:
+            tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
+
+        # Lưu lịch sử dạng chữ (không lưu ảnh, không lưu tool) để giữ ngữ cảnh mà vẫn rẻ.
+        lich_su = (lich_su + [{"role": "user", "text": noi_dung}, {"role": "assistant", "text": tra_loi}])[-2 * MAX_LICH_SU:]
+        self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su})
+        return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
+                "anh": {k: v["doc"] for k, v in anh_map.items()}}
+
+
+def _ma(v) -> str:
+    from .service import chuan_hoa_ma_phong
+
+    return chuan_hoa_ma_phong(v)

@@ -1,0 +1,542 @@
+"""
+Nghiệp vụ: nhà trọ, phòng, chỉ số, bản nháp, hóa đơn, thanh toán.
+
+Quy tắc (PROJECT.md mục 4):
+- Mọi phép tính tiền đi qua `billing`. Service chỉ lấy dữ liệu và lưu kết quả.
+- Mọi thay đổi do AI đề xuất được lưu thành BẢN NHÁP; chỉ áp dụng khi chủ trọ duyệt (`duyet_nhap`).
+
+Sơ đồ khóa (pk / sk):
+  CT#{ct} / PROFILE                      thông tin chủ trọ, bảng giá, tài khoản ngân hàng
+  CT#{ct} / PHONG#{ma}                   phòng
+  CT#{ct} / CHISO#{ky}#{ma}#{loai}       chỉ số đã duyệt
+  CT#{ct} / DC#{ky}#{ma}#{id}            khoản điều chỉnh đã duyệt
+  CT#{ct} / HD#{ky}#{ma}                 hóa đơn
+  CT#{ct} / NHAP#{id}                    bản nháp chờ duyệt
+  CT#{ct} / GD#{id}                      giao dịch tiền về (SePay / giả lập / tay)
+  CT#{ct} / BL#{id}                      biên lai người thuê gửi
+  CT#{ct} / CHAT                         lịch sử hội thoại gần nhất
+  MAHD#{ma_hd} / -     TOKEN#{token} / -     ACCT#{so_tk} / -     LOGIN#{username} / -
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Callable
+
+import billing
+from billing import BangGia, BillingError, CachTinhNuoc, ChiSo, DauVaoHoaDon, DieuChinh, KieuLamTron, PhiCoDinh
+
+from . import ky as K
+from .store import Store
+
+
+class LoiNghiepVu(Exception):
+    """Lỗi hiển thị được cho người dùng."""
+
+
+LOAI_CHI_SO = ("dien", "nuoc")
+
+
+def _id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def _pk(ct: str) -> str:
+    return f"CT#{ct}"
+
+
+def bang_gia_tu_dict(d: dict) -> BangGia:
+    return BangGia(
+        gia_phong=int(d["gia_phong"]),
+        don_gia_dien=int(d["don_gia_dien"]),
+        cach_tinh_nuoc=CachTinhNuoc(d["cach_tinh_nuoc"]),
+        don_gia_nuoc=int(d["don_gia_nuoc"]),
+        phi_co_dinh=tuple(
+            PhiCoDinh(p["ten"], int(p["so_tien"]), bool(p.get("theo_nguoi", False)))
+            for p in d.get("phi_co_dinh", [])
+        ),
+        lam_tron_boi_so=int(d.get("lam_tron_boi_so", 1)),
+        kieu_lam_tron=KieuLamTron(d.get("kieu_lam_tron", "gan_nhat")),
+    )
+
+
+def chuan_hoa_ma_phong(v) -> str:
+    so = "".join(ch for ch in str(v) if ch.isdigit())
+    if not so:
+        raise LoiNghiepVu(f"Không hiểu mã phòng '{v}'")
+    return f"P{int(so)}"
+
+
+class Service:
+    def __init__(self, store: Store, now: Callable[[], datetime] = K.now_vn) -> None:
+        self.s = store
+        self.now = now
+
+    # ---------- cơ bản ----------
+
+    def ky_hien_tai(self) -> str:
+        return K.ky_cua(self.now())
+
+    def profile(self, ct: str) -> dict:
+        p = self.s.get(_pk(ct), "PROFILE")
+        if p is None:
+            raise LoiNghiepVu("Không tìm thấy nhà trọ")
+        return p
+
+    def luu_profile(self, ct: str, p: dict) -> None:
+        self.s.put(_pk(ct), "PROFILE", p)
+
+    def bang_gia(self, ct: str) -> BangGia | None:
+        d = self.profile(ct).get("bang_gia")
+        return bang_gia_tu_dict(d) if d else None
+
+    def phongs(self, ct: str) -> list[dict]:
+        return sorted(self.s.query(_pk(ct), "PHONG#"), key=lambda r: int(r["ma"][1:]))
+
+    def phong(self, ct: str, ma) -> dict:
+        ma = chuan_hoa_ma_phong(ma)
+        r = self.s.get(_pk(ct), f"PHONG#{ma}")
+        if r is None:
+            raise LoiNghiepVu(f"Không có phòng {ma}")
+        return r
+
+    def luu_phong(self, ct: str, r: dict) -> None:
+        self.s.put(_pk(ct), f"PHONG#{r['ma']}", r)
+
+    # ---------- chỉ số ----------
+
+    def chi_so(self, ct: str, ky: str, ma: str, loai: str) -> int | None:
+        r = self.s.get(_pk(ct), f"CHISO#{ky}#{ma}#{loai}")
+        return None if r is None else int(r["gia_tri"])
+
+    def chi_so_truoc(self, ct: str, ky: str, ma: str, loai: str) -> int:
+        """Chỉ số đã duyệt gần nhất trước kỳ `ky` (tối đa 24 kỳ), nếu không có thì lấy chỉ số đầu của phòng."""
+        k = ky
+        for _ in range(24):
+            k = K.ky_truoc(k)
+            v = self.chi_so(ct, k, ma, loai)
+            if v is not None:
+                return v
+        return int(self.phong(ct, ma).get("chi_so_dau", {}).get(loai, 0))
+
+    def lich_su_tieu_thu(self, ct: str, ky: str, ma: str, loai: str, n: int = 3) -> list[int]:
+        out, k = [], ky
+        for _ in range(n):
+            k = K.ky_truoc(k)
+            moi = self.chi_so(ct, k, ma, loai)
+            if moi is None:
+                break
+            out.append(moi - self.chi_so_truoc(ct, k, ma, loai))
+        return out
+
+    # ---------- bản nháp ----------
+
+    def tao_nhap(self, ct: str, loai: str, payload: dict, mo_ta: str, canh_bao: list[dict] | None = None) -> dict:
+        d = {
+            "id": _id(),
+            "loai": loai,
+            "payload": payload,
+            "mo_ta": mo_ta,
+            "canh_bao": canh_bao or [],
+            "tao_luc": self.now().isoformat(),
+        }
+        self.s.put(_pk(ct), f"NHAP#{d['id']}", d)
+        return d
+
+    def nhaps(self, ct: str) -> list[dict]:
+        return sorted(self.s.query(_pk(ct), "NHAP#"), key=lambda d: d["tao_luc"])
+
+    def huy_nhap(self, ct: str, nhap_id: str) -> None:
+        self.s.delete(_pk(ct), f"NHAP#{nhap_id}")
+
+    def duyet_nhap(self, ct: str, nhap_id: str) -> dict:
+        d = self.s.get(_pk(ct), f"NHAP#{nhap_id}")
+        if d is None:
+            raise LoiNghiepVu("Bản nháp không còn tồn tại")
+        fn = {
+            "tao_nha_tro": self._ap_tao_nha_tro,
+            "ghi_chi_so": self._ap_ghi_chi_so,
+            "cap_nhat_phong": self._ap_cap_nhat_phong,
+            "dieu_chinh": self._ap_dieu_chinh,
+            "lap_hoa_don": self._ap_lap_hoa_don,
+            "khop_giao_dich": self._ap_khop_giao_dich,
+        }[d["loai"]]
+        ket_qua = fn(ct, d["payload"])
+        self.huy_nhap(ct, nhap_id)
+        return {"ok": True, "ket_qua": ket_qua}
+
+    # ---------- đề xuất (tạo nháp, có kiểm tra) ----------
+
+    def de_xuat_tao_nha_tro(self, ct: str, p: dict) -> dict:
+        so_phong = int(p["so_phong"])
+        if not 1 <= so_phong <= 50:
+            raise LoiNghiepVu("Số phòng phải từ 1 đến 50")
+        bg = {
+            "gia_phong": int(p["gia_phong"]),
+            "don_gia_dien": int(p["don_gia_dien"]),
+            "cach_tinh_nuoc": p["cach_tinh_nuoc"],
+            "don_gia_nuoc": int(p["don_gia_nuoc"]),
+            "phi_co_dinh": [
+                {"ten": f["ten"], "so_tien": int(f["so_tien"]), "theo_nguoi": bool(f.get("theo_nguoi", False))}
+                for f in p.get("phi_co_dinh") or []
+            ],
+            "lam_tron_boi_so": int(p.get("lam_tron_boi_so") or 1),
+            "kieu_lam_tron": p.get("kieu_lam_tron") or "gan_nhat",
+        }
+        bang_gia_tu_dict(bg)  # kiểm tra hợp lệ
+        phi = ", ".join(
+            f"{f['ten']} {f['so_tien']:,}đ{'/người' if f['theo_nguoi'] else ''}" for f in bg["phi_co_dinh"]
+        )
+        nuoc = "khối" if bg["cach_tinh_nuoc"] == "theo_khoi" else "người"
+        mo_ta = (
+            f"Tạo {so_phong} phòng, giá {bg['gia_phong']:,}đ/tháng, điện {bg['don_gia_dien']:,}đ/số, "
+            f"nước {bg['don_gia_nuoc']:,}đ/{nuoc}" + (f", {phi}" if phi else "")
+        )
+        return self.tao_nhap(ct, "tao_nha_tro", {"so_phong": so_phong, "bang_gia": bg}, mo_ta)
+
+    def de_xuat_chi_so(
+        self, ct: str, ma, loai: str, gia_tri: int, ky: str | None = None,
+        anh_key: str | None = None, do_tin_cay: float | None = None,
+    ) -> dict:
+        ky = ky or self.ky_hien_tai()
+        r = self.phong(ct, ma)
+        if loai not in LOAI_CHI_SO:
+            raise LoiNghiepVu("Loại chỉ số phải là 'dien' hoặc 'nuoc'")
+        gia_tri = int(gia_tri)
+        if gia_tri < 0:
+            raise LoiNghiepVu("Chỉ số không được âm")
+        cu = self.chi_so_truoc(ct, ky, r["ma"], loai)
+        cb = billing.kiem_tra_chi_so(cu, gia_tri, self.lich_su_tieu_thu(ct, ky, r["ma"], loai))
+        canh_bao = [{"ma": c.ma, "muc": c.muc, "thong_diep": c.thong_diep} for c in cb]
+        if do_tin_cay is not None and do_tin_cay < 0.7:
+            canh_bao.append({"ma": "DOC_ANH_KHONG_CHAC", "muc": "canh_bao",
+                             "thong_diep": f"AI đọc ảnh chưa chắc chắn ({do_tin_cay:.0%}). Hãy xem lại ảnh."})
+        ten = "Điện" if loai == "dien" else "Nước"
+        mo_ta = f"{ten} {r['ma']} {K.ten_ky(ky)}: {cu} → {gia_tri} (dùng {gia_tri - cu})"
+        payload = {"ky": ky, "ma": r["ma"], "loai": loai, "gia_tri": gia_tri, "anh_key": anh_key, "do_tin_cay": do_tin_cay}
+        return self.tao_nhap(ct, "ghi_chi_so", payload, mo_ta, canh_bao)
+
+    def de_xuat_cap_nhat_phong(self, ct: str, ma, thay_doi: dict) -> dict:
+        r = self.phong(ct, ma)
+        p: dict = {"ma": r["ma"]}
+        phan = []
+        if thay_doi.get("so_nguoi") is not None:
+            n = int(thay_doi["so_nguoi"])
+            if not 1 <= n <= 10:
+                raise LoiNghiepVu("Số người phải từ 1 đến 10")
+            p["so_nguoi"] = n
+            phan.append(f"số người {r.get('so_nguoi')} → {n}")
+        if thay_doi.get("ten_nguoi_thue"):
+            p["ten_nguoi_thue"] = str(thay_doi["ten_nguoi_thue"])[:80]
+            phan.append(f"người thuê: {p['ten_nguoi_thue']}")
+        if thay_doi.get("sdt"):
+            p["sdt"] = str(thay_doi["sdt"])[:20]
+            phan.append(f"SĐT: {p['sdt']}")
+        if thay_doi.get("gia_phong") is not None:
+            p["gia_phong"] = int(thay_doi["gia_phong"])
+            phan.append(f"giá phòng riêng {p['gia_phong']:,}đ")
+        if not phan:
+            raise LoiNghiepVu("Không có thông tin nào để cập nhật")
+        return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan))
+
+    def de_xuat_dieu_chinh(self, ct: str, ma, mo_ta: str, so_tien: int, ky: str | None = None, cau_lenh: str = "") -> dict:
+        ky = ky or self.ky_hien_tai()
+        r = self.phong(ct, ma)
+        so_tien = int(so_tien)
+        if so_tien == 0 or abs(so_tien) > 50_000_000:
+            raise LoiNghiepVu("Số tiền điều chỉnh không hợp lệ")
+        dau = "+" if so_tien > 0 else "−"
+        nhap = self.tao_nhap(
+            ct, "dieu_chinh",
+            {"ky": ky, "ma": r["ma"], "mo_ta": mo_ta[:120], "so_tien": so_tien, "cau_lenh": cau_lenh[:300]},
+            f"{r['ma']} {K.ten_ky(ky)}: {dau}{abs(so_tien):,}đ — {mo_ta}",
+        )
+        return nhap
+
+    def de_xuat_lap_hoa_don(self, ct: str, ky: str | None = None) -> dict:
+        ky = ky or self.ky_hien_tai()
+        if not K.hop_le(ky):
+            raise LoiNghiepVu("Kỳ phải có dạng YYYY-MM")
+        xem = self.xem_truoc_hoa_don(ct, ky)
+        duoc = [x for x in xem if x["tong"] is not None]
+        thieu = [x for x in xem if x["tong"] is None]
+        if not duoc:
+            raise LoiNghiepVu("Chưa lập được hóa đơn nào: " + "; ".join(f"{x['ma']}: {x['ly_do']}" for x in thieu))
+        tong = sum(x["tong"] for x in duoc)
+        mo_ta = f"Lập {len(duoc)} hóa đơn {K.ten_ky(ky)}, tổng {tong:,}đ"
+        canh_bao = [{"ma": "THIEU_DU_LIEU", "muc": "canh_bao", "thong_diep": f"{x['ma']}: {x['ly_do']}"} for x in thieu]
+        return self.tao_nhap(ct, "lap_hoa_don", {"ky": ky, "xem_truoc": duoc}, mo_ta, canh_bao)
+
+    # ---------- áp dụng bản nháp ----------
+
+    def _ap_tao_nha_tro(self, ct: str, p: dict) -> str:
+        prof = self.profile(ct)
+        prof["bang_gia"] = p["bang_gia"]
+        self.luu_profile(ct, prof)
+        moi = 0
+        for i in range(1, p["so_phong"] + 1):
+            if self.s.get(_pk(ct), f"PHONG#P{i}") is None:
+                self.luu_phong(ct, {"ma": f"P{i}", "so_nguoi": 1, "ten_nguoi_thue": None, "sdt": None,
+                                    "gia_phong": None, "chi_so_dau": {"dien": 0, "nuoc": 0}})
+                moi += 1
+        return f"Đã lưu bảng giá, tạo thêm {moi} phòng"
+
+    def _ap_ghi_chi_so(self, ct: str, p: dict) -> str:
+        self.s.put(_pk(ct), f"CHISO#{p['ky']}#{p['ma']}#{p['loai']}", {
+            "ky": p["ky"], "ma": p["ma"], "loai": p["loai"], "gia_tri": p["gia_tri"],
+            "anh_key": p.get("anh_key"), "do_tin_cay": p.get("do_tin_cay"),
+        })
+        self.tinh_lai_neu_co(ct, p["ky"], p["ma"])
+        return "Đã ghi chỉ số"
+
+    def _ap_cap_nhat_phong(self, ct: str, p: dict) -> str:
+        r = self.phong(ct, p["ma"])
+        for k in ("so_nguoi", "ten_nguoi_thue", "sdt", "gia_phong"):
+            if k in p:
+                r[k] = p[k]
+        self.luu_phong(ct, r)
+        self.tinh_lai_neu_co(ct, self.ky_hien_tai(), r["ma"])
+        return f"Đã cập nhật {r['ma']}"
+
+    def _ap_dieu_chinh(self, ct: str, p: dict) -> str:
+        self.s.put(_pk(ct), f"DC#{p['ky']}#{p['ma']}#{_id()}", {
+            "ky": p["ky"], "ma": p["ma"], "mo_ta": p["mo_ta"], "so_tien": p["so_tien"], "cau_lenh": p.get("cau_lenh", ""),
+        })
+        self.tinh_lai_neu_co(ct, p["ky"], p["ma"])
+        return "Đã thêm khoản điều chỉnh"
+
+    def _ap_lap_hoa_don(self, ct: str, p: dict) -> str:
+        n = 0
+        for x in self.xem_truoc_hoa_don(ct, p["ky"]):  # tính lại với dữ liệu mới nhất
+            if x["tong"] is not None and self._luu_hoa_don(ct, p["ky"], x["ma"]):
+                n += 1
+        return f"Đã lập {n} hóa đơn"
+
+    def _ap_khop_giao_dich(self, ct: str, p: dict) -> str:
+        gd = self.s.get(_pk(ct), f"GD#{p['gd_id']}")
+        if gd is None:
+            raise LoiNghiepVu("Không tìm thấy giao dịch")
+        if gd["trang_thai"] == "da_khop":
+            raise LoiNghiepVu("Giao dịch này đã được khớp")
+        for pb in p["phan_bo"]:
+            self.ghi_thu(ct, pb["ma_hd"], int(pb["so_tien"]), gd_id=gd["id"])
+        gd["trang_thai"] = "da_khop"
+        gd["khop_boi"] = "ai_duoc_duyet"
+        gd["hoa_don"] = [pb["ma_hd"] for pb in p["phan_bo"]]
+        self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
+        return "Đã khớp giao dịch"
+
+    # ---------- hóa đơn ----------
+
+    def dieu_chinhs(self, ct: str, ky: str, ma: str) -> list[dict]:
+        return self.s.query(_pk(ct), f"DC#{ky}#{ma}#")
+
+    def tinh_cho_phong(self, ct: str, ky: str, ma: str) -> tuple[billing.HoaDonTinh | None, str]:
+        bg = self.bang_gia(ct)
+        if bg is None:
+            return None, "chưa có bảng giá"
+        r = self.phong(ct, ma)
+        if not r.get("ten_nguoi_thue"):
+            return None, "phòng trống"
+        dien = self.chi_so(ct, ky, ma, "dien")
+        if dien is None:
+            return None, "chưa có chỉ số điện"
+        nuoc = None
+        if bg.cach_tinh_nuoc is CachTinhNuoc.THEO_KHOI:
+            moi = self.chi_so(ct, ky, ma, "nuoc")
+            if moi is None:
+                return None, "chưa có chỉ số nước"
+            nuoc = ChiSo(self.chi_so_truoc(ct, ky, ma, "nuoc"), moi)
+        dv = DauVaoHoaDon(
+            so_nguoi=int(r.get("so_nguoi") or 1),
+            dien=ChiSo(self.chi_so_truoc(ct, ky, ma, "dien"), dien),
+            nuoc=nuoc,
+            gia_phong=r.get("gia_phong"),
+            dieu_chinh=tuple(DieuChinh(d["mo_ta"], int(d["so_tien"])) for d in self.dieu_chinhs(ct, ky, ma)),
+        )
+        try:
+            return billing.tinh_hoa_don(bg, dv), ""
+        except BillingError as e:
+            return None, str(e)
+
+    def xem_truoc_hoa_don(self, ct: str, ky: str) -> list[dict]:
+        out = []
+        for r in self.phongs(ct):
+            hd, ly_do = self.tinh_cho_phong(ct, ky, r["ma"])
+            out.append({"ma": r["ma"], "tong": hd.tong if hd else None, "ly_do": ly_do})
+        return out
+
+    def hoa_don(self, ct: str, ky: str, ma: str) -> dict | None:
+        return self.s.get(_pk(ct), f"HD#{ky}#{ma}")
+
+    def hoa_dons(self, ct: str, ky: str | None = None) -> list[dict]:
+        return self.s.query(_pk(ct), f"HD#{ky}#" if ky else "HD#")
+
+    def _luu_hoa_don(self, ct: str, ky: str, ma: str) -> bool:
+        hd_tinh, _ = self.tinh_cho_phong(ct, ky, ma)
+        if hd_tinh is None:
+            return False
+        cu = self.hoa_don(ct, ky, ma)
+        if cu is None:
+            cu = {"ma_hd": billing.tao_ma_hoa_don(), "token": billing.tao_token_link(), "da_thu": 0,
+                  "tao_luc": self.now().isoformat()}
+            self.s.put(f"MAHD#{cu['ma_hd']}", "-", {"ct": ct, "ky": ky, "ma": ma})
+            self.s.put(f"TOKEN#{cu['token']}", "-", {"ct": ct, "ky": ky, "ma": ma})
+        r = self.phong(ct, ma)
+        hd = {
+            **cu,
+            "ky": ky,
+            "phong": ma,
+            "ten_nguoi_thue": r.get("ten_nguoi_thue"),
+            "dong": [d.__dict__ for d in hd_tinh.dong],
+            "tong": hd_tinh.tong,
+            "cap_nhat_luc": self.now().isoformat(),
+        }
+        hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
+        self.s.put(_pk(ct), f"HD#{ky}#{ma}", hd)
+        return True
+
+    def tinh_lai_neu_co(self, ct: str, ky: str, ma: str) -> None:
+        """Hóa đơn đã lập mà dữ liệu đổi (điều chỉnh, số người...) thì tính lại, trừ khi đã thu đủ."""
+        hd = self.hoa_don(ct, ky, ma)
+        if hd is not None and hd["trang_thai"] != "da_thu":
+            self._luu_hoa_don(ct, ky, ma)
+
+    def tra_hoa_don_theo_ma(self, ma_hd: str) -> tuple[str, dict] | None:
+        ref = self.s.get(f"MAHD#{ma_hd}", "-")
+        if ref is None:
+            return None
+        hd = self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
+        return (ref["ct"], hd) if hd else None
+
+    def tra_hoa_don_theo_token(self, token: str) -> tuple[str, dict] | None:
+        ref = self.s.get(f"TOKEN#{token}", "-")
+        if ref is None:
+            return None
+        hd = self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
+        return (ref["ct"], hd) if hd else None
+
+    def ghi_thu(self, ct: str, ma_hd: str, so_tien: int, gd_id: str | None = None) -> dict:
+        found = self.tra_hoa_don_theo_ma(ma_hd)
+        if found is None or found[0] != ct:
+            raise LoiNghiepVu(f"Không tìm thấy hóa đơn {ma_hd}")
+        _, hd = found
+        if so_tien <= 0:
+            raise LoiNghiepVu("Số tiền thu phải dương")
+        hd["da_thu"] = int(hd["da_thu"]) + so_tien
+        hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
+        hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})
+        self.s.put(_pk(ct), f"HD#{hd['ky']}#{hd['phong']}", hd)
+        return hd
+
+    # ---------- tra cứu (đọc, không cần duyệt) ----------
+
+    def cong_no(self, ct: str, ky: str | None = None) -> dict:
+        ds = [
+            {"phong": h["phong"], "ky": h["ky"], "ten": h.get("ten_nguoi_thue"), "tong": h["tong"],
+             "da_thu": h["da_thu"], "con_no": h["tong"] - h["da_thu"], "ma_hd": h["ma_hd"]}
+            for h in self.hoa_dons(ct, ky)
+            if h["tong"] - h["da_thu"] > 0
+        ]
+        return {"so_phong_no": len(ds), "tong_no": sum(x["con_no"] for x in ds), "chi_tiet": ds}
+
+    def doanh_thu(self, ct: str, tu_ky: str, den_ky: str) -> dict:
+        if not (K.hop_le(tu_ky) and K.hop_le(den_ky)):
+            raise LoiNghiepVu("Kỳ phải có dạng YYYY-MM")
+        hds = [h for h in self.hoa_dons(ct) if tu_ky <= h["ky"] <= den_ky]
+        theo_ky: dict[str, dict] = {}
+        for h in hds:
+            t = theo_ky.setdefault(h["ky"], {"ky": h["ky"], "phai_thu": 0, "da_thu": 0})
+            t["phai_thu"] += h["tong"]
+            t["da_thu"] += h["da_thu"]
+        return {
+            "tu_ky": tu_ky, "den_ky": den_ky,
+            "tong_phai_thu": sum(t["phai_thu"] for t in theo_ky.values()),
+            "tong_da_thu": sum(t["da_thu"] for t in theo_ky.values()),
+            "theo_ky": sorted(theo_ky.values(), key=lambda t: t["ky"]),
+        }
+
+    # ---------- giao dịch tiền về ----------
+
+    def giao_dichs(self, ct: str) -> list[dict]:
+        return sorted(self.s.query(_pk(ct), "GD#"), key=lambda g: g["thoi_gian"], reverse=True)
+
+    def xu_ly_giao_dich(self, ct: str, gd: dict) -> dict:
+        """
+        Ghi nhận tiền về. Khớp bằng CODE trước: tìm mã hóa đơn trong nội dung chuyển khoản.
+        Trả về giao dịch đã lưu; trang_thai = 'da_khop' | 'chua_khop' (cần AI đề xuất).
+        """
+        gd = {**gd, "trang_thai": "chua_khop", "hoa_don": [], "ghi_chu": ""}
+        if not self.s.put_if_absent(_pk(ct), f"GD#{gd['id']}", gd):
+            return {**self.s.get(_pk(ct), f"GD#{gd['id']}"), "trung": True}
+
+        hds = []
+        for ma in billing.tim_ma_trong_noi_dung(gd["noi_dung"]):
+            f = self.tra_hoa_don_theo_ma(ma)
+            if f and f[0] == ct:
+                hds.append(f[1])
+        if len(hds) == 1:
+            hd = hds[0]
+            con_lai = hd["tong"] - hd["da_thu"]
+            if con_lai > 0:
+                thu = min(con_lai, gd["so_tien"])
+                self.ghi_thu(ct, hd["ma_hd"], thu, gd_id=gd["id"])
+                gd["trang_thai"], gd["hoa_don"], gd["khop_boi"] = "da_khop", [hd["ma_hd"]], "ma_hoa_don"
+                if gd["so_tien"] < con_lai:
+                    gd["ghi_chu"] = f"Trả thiếu {con_lai - gd['so_tien']:,}đ"
+                elif gd["so_tien"] > con_lai:
+                    gd["ghi_chu"] = f"Trả thừa {gd['so_tien'] - con_lai:,}đ"
+            else:
+                gd["ghi_chu"] = f"Hóa đơn {hd['ma_hd']} đã thu đủ trước đó"
+        self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
+        return gd
+
+    def de_xuat_khop(self, ct: str, gd_id: str, phan_bo: list[dict], ly_do: str, do_tin_cay: float) -> dict:
+        gd = self.s.get(_pk(ct), f"GD#{gd_id}")
+        if gd is None:
+            raise LoiNghiepVu("Không tìm thấy giao dịch")
+        tong = 0
+        for pb in phan_bo:
+            f = self.tra_hoa_don_theo_ma(pb["ma_hd"])
+            if f is None or f[0] != ct:
+                raise LoiNghiepVu(f"Hóa đơn {pb['ma_hd']} không tồn tại")
+            tong += int(pb["so_tien"])
+        if tong <= 0 or tong > gd["so_tien"]:
+            raise LoiNghiepVu("Tổng phân bổ không khớp số tiền giao dịch")
+        chi_tiet = ", ".join(f"{pb['ma_hd']} {int(pb['so_tien']):,}đ" for pb in phan_bo)
+        cb = [] if do_tin_cay >= 0.7 else [{"ma": "AI_KHONG_CHAC", "muc": "canh_bao",
+                                             "thong_diep": f"AI chưa chắc chắn ({do_tin_cay:.0%})"}]
+        return self.tao_nhap(
+            ct, "khop_giao_dich", {"gd_id": gd_id, "phan_bo": phan_bo},
+            f"Khớp {gd['so_tien']:,}đ (\"{gd['noi_dung']}\") → {chi_tiet}. Lý do: {ly_do}", cb,
+        )
+
+    # ---------- biên lai ----------
+
+    def ghi_bien_lai(self, ct: str, hd: dict, anh_key: str, doc: dict) -> dict:
+        """Đối chiếu biên lai với giao dịch tiền về thật. Chỉ CẢNH BÁO, không kết luận giả."""
+        so_tien = doc.get("so_tien")
+        ket_qua, gd_khop = "khong_doc_duoc", None
+        if isinstance(so_tien, int) and so_tien > 0:
+            ket_qua = "chua_thay_tien_ve"
+            for g in self.giao_dichs(ct):
+                if g["so_tien"] == so_tien and (hd["ma_hd"] in g.get("hoa_don", []) or
+                                                hd["ma_hd"] in billing.tim_ma_trong_noi_dung(g["noi_dung"])):
+                    ket_qua, gd_khop = "khop", g["id"]
+                    break
+        bl = {
+            "id": _id(), "ma_hd": hd["ma_hd"], "phong": hd["phong"], "ky": hd["ky"], "anh_key": anh_key,
+            "doc_duoc": doc, "ket_qua": ket_qua, "gd_id": gd_khop, "luc": self.now().isoformat(),
+        }
+        self.s.put(_pk(ct), f"BL#{bl['id']}", bl)
+        return bl
+
+    def bien_lais(self, ct: str) -> list[dict]:
+        return sorted(self.s.query(_pk(ct), "BL#"), key=lambda b: b["luc"], reverse=True)
+
+
+def _trang_thai(tong: int, da_thu: int) -> str:
+    if da_thu <= 0:
+        return "chua_thu"
+    return "da_thu" if da_thu >= tong else "thu_mot_phan"

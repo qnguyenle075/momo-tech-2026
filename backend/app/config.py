@@ -1,0 +1,36 @@
+"""Cấu hình đọc từ biến môi trường của Lambda. Không bao giờ hard-code secret ở đây."""
+
+from __future__ import annotations
+
+import os
+
+
+def _env(k: str, d: str = "") -> str:
+    return os.environ.get(k, d)
+
+
+TABLE_NAME = _env("TABLE_NAME")
+BUCKET_NAME = _env("BUCKET_NAME")
+REGION = _env("AWS_REGION", "us-east-1")
+PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
+
+# Mô hình: inference profile theo FAQ BTC. Chốt lại sau benchmark (T1).
+MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-lite-v1:0")
+MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-lite-v1:0")
+
+AUTH_SECRET = _env("AUTH_SECRET", "dev-secret-chi-dung-o-may-local")
+SEPAY_API_KEY = _env("SEPAY_API_KEY")
+
+# Bảo vệ ngân sách: tài khoản Sandbox bị khóa ở 20 USD và không xem được Billing.
+BUDGET_USD = float(_env("BUDGET_USD", "10"))
+QUOTA_AI_CALLS_PER_DAY = int(_env("QUOTA_AI_CALLS_PER_DAY", "80"))  # mỗi nhà trọ / ngày
+MAX_DEMO_ACCOUNTS = int(_env("MAX_DEMO_ACCOUNTS", "300"))
+
+# Giá ước tính USD / 1 triệu token (input, output). Kiểm tra lại trên trang giá Bedrock.
+# Thứ tự quan trọng: khớp chuỗi dài trước.
+GIA_MO_HINH: list[tuple[str, float, float]] = [
+    ("nova-2-lite", 0.33, 2.75),
+    ("nova-micro", 0.035, 0.14),
+    ("nova-lite", 0.06, 0.24),
+    ("nova-pro", 0.80, 3.20),
+]

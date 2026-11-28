@@ -293,6 +293,7 @@ def summarize(name: str, rows: list[dict], gia: dict | None) -> str:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--region", default="us-east-1")
     ap.add_argument("--list", action="store_true", help="chỉ liệt kê model Nova/DeepSeek có trong region")

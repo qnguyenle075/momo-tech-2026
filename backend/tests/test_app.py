@@ -1,0 +1,255 @@
+import json
+
+import pytest
+
+from app import auth, config
+from app.ai import AI
+from app.handler import App
+from app.store import MemoryStore
+from tests.fakes import FakeBedrock, FakeFiles, goi_tool, json_tra_ve, tra_loi
+
+
+@pytest.fixture
+def ctx():
+    store = MemoryStore()
+    bedrock = FakeBedrock()
+    app = App(store, AI(store, client=bedrock), files_mod=FakeFiles())
+    return app, bedrock
+
+
+def call(app, method, path, body=None, token=None, q=None, headers=None):
+    h = dict(headers or {})
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    r = app.handle({
+        "requestContext": {"http": {"method": method}}, "rawPath": path, "headers": h,
+        "queryStringParameters": q, "body": json.dumps(body) if body is not None else None,
+    })
+    return r["statusCode"], json.loads(r["body"])
+
+
+def demo(app):
+    st, d = call(app, "POST", "/api/demo/start")
+    assert st == 200
+    return d["token"]
+
+
+def duyet_het(app, tok):
+    _, s = call(app, "GET", "/api/state", token=tok)
+    for n in s["ban_nhap"]:
+        st, d = call(app, "POST", f"/api/nhap/{n['id']}/duyet", token=tok)
+        assert st == 200, d
+
+
+def test_demo_co_du_lieu(ctx):
+    app, _ = ctx
+    tok = demo(app)
+    st, s = call(app, "GET", "/api/state", token=tok)
+    assert st == 200
+    assert len(s["phong"]) == 6
+    assert len(s["hoa_don"]) == 12  # 6 phòng × 2 kỳ trước
+    no = {h["phong"] for h in s["hoa_don"] if h["trang_thai"] != "da_thu"}
+    assert no == {"P2", "P5"}
+    assert all(p["chi_so"]["dien"] is None for p in s["phong"])  # kỳ hiện tại chưa có chỉ số
+
+
+def test_can_dang_nhap(ctx):
+    app, _ = ctx
+    assert call(app, "GET", "/api/state")[0] == 401
+    assert call(app, "GET", "/api/state", token="x.y.z")[0] == 401
+
+
+def test_dang_ky_dang_nhap(ctx):
+    app, _ = ctx
+    st, _ = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro1", "mat_khau": "matkhau123"})
+    assert st == 200
+    assert call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro1", "mat_khau": "matkhau123"})[0] == 400
+    assert call(app, "POST", "/api/dang-nhap", {"ten_dang_nhap": "chutro1", "mat_khau": "sai-roi-nhe"})[0] == 401
+    st, d = call(app, "POST", "/api/dang-nhap", {"ten_dang_nhap": "CHUTRO1", "mat_khau": "matkhau123"})
+    assert st == 200 and d["token"]
+
+
+def test_tao_nha_tro_bang_chat(ctx):
+    app, bedrock = ctx
+    _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro2", "mat_khau": "matkhau123"})
+    tok = d["token"]
+    bedrock.them(
+        goi_tool("tao_nha_tro", {"so_phong": 4, "gia_phong": 2500000, "don_gia_dien": 3500,
+                                 "cach_tinh_nuoc": "theo_nguoi", "don_gia_nuoc": 100000,
+                                 "phi_co_dinh": [{"ten": "Wifi", "so_tien": 50000}]}),
+        tra_loi("Em đã tạo bản nháp, anh bấm Duyệt nhé."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "4 phòng 2tr5, điện 3k5, nước 100k/người, wifi 50k"}, tok)
+    assert st == 200, r
+    assert r["tool"] == ["tao_nha_tro"] and len(r["ban_nhap"]) == 1
+    assert "<thinking>" not in r["tra_loi"]
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert s["phong"] == []  # chưa duyệt thì chưa tạo
+    duyet_het(app, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert [p["ma"] for p in s["phong"]] == ["P1", "P2", "P3", "P4"]
+    assert s["nha_tro"]["bang_gia"]["gia_phong"] == 2_500_000
+
+
+def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+
+    # 1. Gửi ảnh đồng hồ phòng 1: mô hình thị giác đọc → agent ghi chỉ số (nháp)
+    _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
+    truoc = s["phong"][0]["chi_so_truoc"]["dien"]
+    bedrock.them(
+        json_tra_ve({"loai": "dong_ho_dien", "chi_so": truoc + 100, "do_tin_cay": 0.95}),
+        goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": truoc + 100, "anh": "A1"}),
+        tra_loi("Đã tạo bản nháp chỉ số điện P1."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "phòng 1", "anh": [up["key"]]}, tok)
+    assert st == 200, r
+    assert r["anh"]["A1"]["chi_so"] == truoc + 100
+    assert r["ban_nhap"][0]["payload"]["anh_key"] == up["key"]
+    # mô hình thị giác được gọi với ảnh
+    assert "image" in bedrock.calls[0]["messages"][0]["content"][0]
+
+    # 2. Các phòng còn lại gõ tay (qua service) rồi duyệt hết
+    svc = app.svc
+    ct = auth.doc_token(tok)
+    for p in s["phong"][1:]:
+        svc.de_xuat_chi_so(ct, p["ma"], "dien", p["chi_so_truoc"]["dien"] + 80)
+    duyet_het(app, tok)
+
+    # 3. Lập hóa đơn qua chat → nháp → duyệt
+    bedrock.them(goi_tool("lap_hoa_don", {}), tra_loi("Đã tạo bản nháp hóa đơn."))
+    call(app, "POST", "/api/chat", {"text": "lập hóa đơn tháng này"}, tok)
+    duyet_het(app, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    ky = s["ky_hien_tai"]
+    hd_p1 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P1")
+    # P1: 2 người, điện 100 số
+    assert hd_p1["tong"] == 2_500_000 + 100 * 3_500 + 2 * 100_000 + 50_000 + 2 * 20_000
+
+    # 4. Trừ tiền sau khi đã lập → hóa đơn tự tính lại
+    bedrock.them(goi_tool("them_dieu_chinh", {"phong": "P1", "mo_ta": "Sửa vòi", "so_tien": -200000}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "phòng 1 trừ 200k sửa vòi"}, tok)
+    duyet_het(app, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    hd_p1b = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P1")
+    assert hd_p1b["tong"] == hd_p1["tong"] - 200_000
+    assert hd_p1b["ma_hd"] == hd_p1["ma_hd"]  # giữ nguyên mã để QR cũ vẫn đúng
+
+    # 5. Tiền về đúng mã → tự khớp, không gọi AI
+    n_calls = len(bedrock.calls)
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma", "phong": "P1"}, tok)
+    assert st == 200, r
+    assert r["giao_dich"]["trang_thai"] == "da_khop" and len(bedrock.calls) == n_calls
+
+    # 6. Tiền về nội dung lộn xộn → AI đề xuất (nháp) → duyệt → đã thu
+    _, s = call(app, "GET", "/api/state", token=tok)
+    hd_p4 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P4")
+    bedrock.them(json_tra_ve({"phan_bo": [{"ma_hd": hd_p4["ma_hd"], "so_tien": hd_p4["tong"]}],
+                              "ly_do": "Tên Phạm Minh Duy, phòng 4", "do_tin_cay": 0.9}))
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "lon_xon", "phong": "P4"}, tok)
+    assert r["giao_dich"]["trang_thai"] == "chua_khop" and r["ban_nhap"]["loai"] == "khop_giao_dich"
+    duyet_het(app, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert next(h for h in s["hoa_don"] if h["ma_hd"] == hd_p4["ma_hd"])["trang_thai"] == "da_thu"
+
+    # 7. Trả thiếu → thu một phần
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "thieu", "phong": "P6"}, tok)
+    assert "thiếu" in r["giao_dich"]["ghi_chu"]
+
+    # 8. Người thuê mở link, gửi biên lai
+    _, s = call(app, "GET", "/api/state", token=tok)
+    hd_p1c = next(h for h in s["hoa_don"] if h["ma_hd"] == hd_p1["ma_hd"])
+    st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd_p1c["token"]})
+    assert st == 200 and pub["hoa_don"]["trang_thai"] == "da_thu"
+    _, up = call(app, "POST", "/api/public/upload-url", {"t": hd_p1c["token"], "content_type": "image/jpeg"})
+    bedrock.them(json_tra_ve({"loai": "bien_lai", "so_tien": hd_p1b["tong"], "do_tin_cay": 0.9}))
+    st, r = call(app, "POST", "/api/public/bien-lai", {"t": hd_p1c["token"], "key": up["key"]})
+    assert r["ket_qua"] == "khop"
+
+    # 9. Biên lai không có tiền về tương ứng → cảnh báo
+    hd_p3 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P3")
+    _, up = call(app, "POST", "/api/public/upload-url", {"t": hd_p3["token"], "content_type": "image/jpeg"})
+    bedrock.them(json_tra_ve({"loai": "bien_lai", "so_tien": hd_p3["tong"], "do_tin_cay": 0.9}))
+    st, r = call(app, "POST", "/api/public/bien-lai", {"t": hd_p3["token"], "key": up["key"]})
+    assert r["ket_qua"] == "chua_thay_tien_ve"
+
+
+def test_tra_cuu_khong_tao_nhap(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(goi_tool("tra_cuu_cong_no", {}), tra_loi("P2 và P5 còn nợ."))
+    st, r = call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
+    assert st == 200 and r["ban_nhap"] == []
+    # kết quả tool được gửi lại cho mô hình
+    tool_result = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert tool_result["so_phong_no"] == 2
+
+
+def test_tool_loi_tra_ve_cho_mo_hinh(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P99", "loai": "dien", "gia_tri": 5}), tra_loi("Không có phòng 99."))
+    st, r = call(app, "POST", "/api/chat", {"text": "điện phòng 99 là 5"}, tok)
+    assert st == 200 and r["ban_nhap"] == []
+    res = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]
+    assert res["status"] == "error"
+
+
+def test_chi_so_giam_co_canh_bao(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 5}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "điện phòng 1 là 5"}, tok)
+    assert r["ban_nhap"][0]["canh_bao"][0]["ma"] == "CHI_SO_GIAM"
+
+
+def test_het_ngan_sach(ctx, monkeypatch):
+    app, bedrock = ctx
+    tok = demo(app)
+    monkeypatch.setattr(config, "BUDGET_USD", 0.0001)
+    app.store.incr("USAGE", "TOTAL", {"micro_usd": 1000})
+    st, r = call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
+    assert st == 429 and bedrock.calls == []
+
+
+def test_chi_phi_duoc_ghi(ctx):
+    app, bedrock = ctx
+    tok = demo(app)
+    bedrock.them(tra_loi("Chào anh"))
+    call(app, "POST", "/api/chat", {"text": "chào"}, tok)
+    _, c = call(app, "GET", "/api/chi-phi", token=tok)
+    assert c["so_lan_goi"] == 1 and c["token_vao"] == 1000 and c["usd_uoc_tinh"] > 0
+
+
+def test_khong_doc_anh_cua_nha_tro_khac(ctx):
+    app, _ = ctx
+    tok = demo(app)
+    st, _ = call(app, "POST", "/api/chat", {"text": "x", "anh": ["nha-tro-khac/anh/1.jpg"]}, tok)
+    assert st == 403
+
+
+def test_sepay_webhook(ctx, monkeypatch):
+    app, _ = ctx
+    monkeypatch.setattr(config, "SEPAY_API_KEY", "k3y")
+    _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro3", "mat_khau": "matkhau123"})
+    tok = d["token"]
+    call(app, "POST", "/api/ngan-hang", {"bin": "970422", "so_tk": "0123 456 789", "ten_tk": "nguyen van a"}, tok)
+    body = {"id": 1, "gateway": "MBBank", "transactionDate": "2026-11-28 10:00:00", "accountNumber": "0123456789",
+            "content": "abc", "transferType": "in", "transferAmount": 100000, "referenceCode": "FT1"}
+    assert call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey sai"})[0] == 401
+    st, r = call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey k3y"})
+    assert st == 200 and r["success"] is True
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert len(s["giao_dich"]) == 1 and s["giao_dich"][0]["trang_thai"] == "chua_khop"
+    # gửi trùng (SePay retry) → không ghi hai lần
+    call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey k3y"})
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert len(s["giao_dich"]) == 1
+
+
+def test_gia_lap_chi_cho_demo(ctx):
+    app, _ = ctx
+    _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro4", "mat_khau": "matkhau123"})
+    assert call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma"}, d["token"])[0] == 403
