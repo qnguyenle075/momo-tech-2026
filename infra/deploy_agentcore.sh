@@ -10,6 +10,7 @@
 
 set -euo pipefail
 export AWS_PAGER=""
+export AGENTCORE_SUPPRESS_RECOMMENDATION=1
 REGION=us-east-1
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 AC_ROLE="arn:aws:iam::${ACCOUNT}:role/hackathon-bedrock-agentcore"
@@ -39,7 +40,8 @@ cd "$BUILD"
 say "Cấu hình + deploy AgentCore Runtime ($NAME)"
 agentcore configure -e agentcore_app.py -n "$NAME" -er "$AC_ROLE" -dt direct_code_deploy \
   -rt PYTHON_3_12 -dm -r "$REGION" -ni
-agentcore deploy
+# Thư mục build bị làm mới mỗi lần → toolkit không nhớ agent đã có → phải cho phép cập nhật khi trùng tên
+agentcore deploy --auto-update-on-conflict
 
 ARN=$(aws bedrock-agentcore-control list-agent-runtimes --region $REGION \
   --query "agentRuntimes[?agentRuntimeName=='$NAME'].agentRuntimeArn | [0]" --output text)
