@@ -126,8 +126,20 @@ def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict) -> dict:
                 "ly_do_chup_lai": "không xử lý được ảnh"}
 
     models = [m for m in (config.MODEL_VISION, config.MODEL_VISION_2) if m]
+
+    def _an_toan(m: str) -> dict:
+        try:
+            return _doc_o(ai, ct, m, crop, dinh_vi["loai"])
+        except Exception as e:  # một mô hình lỗi (vd API ngoài) → coi như không chắc, không làm sập yêu cầu
+            from .ai import HetLuot, HetNganSach
+
+            if isinstance(e, (HetLuot, HetNganSach)):
+                raise
+            return {"model": m, "o_trang": [], "o_do": [], "chi_so": None, "chac_chan": False,
+                    "ly_do": f"mô hình lỗi: {str(e)[:80]}"}
+
     with ThreadPoolExecutor(max_workers=len(models)) as ex:
-        ket_qua = list(ex.map(lambda m: _doc_o(ai, ct, m, crop, dinh_vi["loai"]), models))
+        ket_qua = list(ex.map(_an_toan, models))
 
     d = {**dinh_vi, "chi_tiet_doc": ket_qua}
     khong_chac = [k for k in ket_qua if not k["chac_chan"] or k["chi_so"] is None]

@@ -87,7 +87,12 @@ class AI:
 
     def converse(self, ct: str, model_id: str, **kw) -> dict:
         self._kiem_tra(ct)
-        r = self.client.converse(modelId=model_id, **kw)
+        from . import deepseek
+
+        if deepseek.la_deepseek(model_id):
+            r = deepseek.converse(model_id, **kw)
+        else:
+            r = self.client.converse(modelId=model_id, **kw)
         u = r.get("usage", {})
         tin, tout = int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0))
         cost = chi_phi_micro_usd(model_id, tin, tout)

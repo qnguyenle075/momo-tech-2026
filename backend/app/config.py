@@ -21,6 +21,8 @@ MODEL_VISION = _env("MODEL_VISION", "us.amazon.nova-2-lite-v1:0")
 # Nova Lite giữ nhiều chi tiết ảnh hơn (≈2.700 token/ảnh so với ≈780 của Nova 2 Lite) nên dùng để định vị.
 MODEL_DINH_VI = _env("MODEL_DINH_VI", "us.amazon.nova-lite-v1:0")
 MODEL_VISION_2 = _env("MODEL_VISION_2", "us.amazon.nova-lite-v1:0")  # trống = chỉ đọc 1 lần
+# DeepSeek (ngoài AWS, đội tự trả tiền) — chỉ dùng đọc ảnh đồng hồ. Mã mô hình: "deepseek:flash" / "deepseek:flash-think".
+DEEPSEEK_API_KEY = _env("DEEPSEEK_API_KEY")
 
 # Có ARN → agent chạy trên AgentCore Runtime; trống hoặc lỗi → chạy ngay trong Lambda.
 AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")
@@ -36,6 +38,7 @@ MAX_DEMO_ACCOUNTS = int(_env("MAX_DEMO_ACCOUNTS", "300"))
 # Giá ước tính USD / 1 triệu token (input, output). Kiểm tra lại trên trang giá Bedrock.
 # Thứ tự quan trọng: khớp chuỗi dài trước.
 GIA_MO_HINH: list[tuple[str, float, float]] = [
+    ("deepseek:", 0.30, 1.20),  # giá giờ cao điểm, không cache (bảng giá DeepSeek 11/2026)
     ("nova-2-lite", 0.33, 2.75),
     ("nova-micro", 0.035, 0.14),
     ("nova-lite", 0.06, 0.24),

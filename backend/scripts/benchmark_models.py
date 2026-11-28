@@ -251,7 +251,14 @@ PRESETS = {
     "lite+2lite": ("us.amazon.nova-lite-v1:0", ["us.amazon.nova-2-lite-v1:0", "us.amazon.nova-lite-v1:0"]),
     "pro+lite": ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazon.nova-lite-v1:0"]),
     "pro+2lite": ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazon.nova-2-lite-v1:0"]),
+    # DeepSeek V4.1 Flash (ngoài AWS, cần biến môi trường DEEPSEEK_API_KEY)
+    "pro+ds": ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "deepseek:flash"]),
+    "ds+ds-think": ("deepseek:flash", ["deepseek:flash", "deepseek:flash-think"]),
 }
+
+
+def ten(m: str) -> str:
+    return m.split(".")[2] if m.count(".") >= 2 else m
 
 
 def run_vision(ai: AI, preset: str, case: dict) -> dict | None:
@@ -268,6 +275,8 @@ def run_vision(ai: AI, preset: str, case: dict) -> dict | None:
         d = ai.doc_anh("benchmark", path.read_bytes(), "jpeg")
     except ClientError as e:
         return {"id": case["file"], "ok": False, "loi": e.response["Error"]["Message"][:200], "ket_qua": "loi"}
+    except Exception as e:  # vd DeepSeek lỗi ở bước định vị
+        return {"id": case["file"], "ok": False, "loi": str(e)[:200], "ket_qua": "loi"}
     ms = int((time.perf_counter() - t0) * 1000)
     sau = ai.s.counters("USAGE", "TOTAL")
     base = {"id": case["file"], "ghi_chu": case.get("ghi_chu", ""), "ms": ms,
@@ -278,7 +287,7 @@ def run_vision(ai: AI, preset: str, case: dict) -> dict | None:
         kq = "chup_lai_hop_ly" if case.get("kho") else "chup_lai_thua"
     else:
         kq = "dung" if d.get("chi_so") == dung else "SAI_NGUY_HIEM"
-    chi_tiet = [f"{c['model'].split('.')[2][:12]}={''.join(c['o_trang'])}|{''.join(map(str, c['o_do']))}"
+    chi_tiet = [f"{ten(c['model'])[:14]}={''.join(c['o_trang'])}|{''.join(map(str, c['o_do']))}"
                 f"{'' if c['chac_chan'] else '?'}" for c in d.get("chi_tiet_doc", [])]
     return {**base, "doc_duoc": {"loai": d.get("loai"), "chi_so": d.get("chi_so"), "khung": d.get("khung_so"),
                                  "xoay": d.get("goc_xoay"), "ly_do": d.get("ly_do_chup_lai"), "tung_mo_hinh": chi_tiet},
@@ -356,7 +365,7 @@ def main() -> int:
         app_config.BUDGET_USD, app_config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
         for preset in (a.presets or list(PRESETS)):
             dinh_vi, doc = PRESETS[preset]
-            print(f"\n=== ẢNH · {preset}: định vị {dinh_vi.split('.')[2]} · đọc {[d.split('.')[2] for d in doc]} ===")
+            print(f"\n=== ẢNH · {preset}: định vị {ten(dinh_vi)} · đọc {[ten(d) for d in doc]} ===")
             rows = []
             for c in cases["vision"]:
                 r = run_vision(ai, preset, c)
