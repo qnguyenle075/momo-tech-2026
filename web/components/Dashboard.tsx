@@ -4,10 +4,14 @@ import { ClipboardCheck, DoorOpen, LogOut, MessageSquare, Receipt, Wallet } from
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { browser } from "react-dom";
-import { ApiLoi, api, tenKy, token, vnd, type State } from "@/lib/api";
+import { ApiLoi, api, token } from "@/lib/api";
+import { tenKy, vnd } from "@/lib/format";
+import type { State } from "@/lib/types";
 import ChatPanel from "./ChatPanel";
 import NhapPanel from "./NhapPanel";
-import { HoaDonTab, PhongTab, TienVeTab } from "./Tabs";
+import { HoaDonTab } from "./tabs/HoaDonTab";
+import { PhongTab } from "./tabs/PhongTab";
+import { TienVeTab } from "./tabs/TienVeTab";
 import { Badge, Card, Logo, Stat, cn } from "./ui";
 
 type Muc = "tro-ly" | "duyet" | "hoa-don" | "tien-ve" | "phong";

@@ -2,7 +2,8 @@
 
 import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, taiAnh, type ChatKetQua, type State } from "@/lib/api";
+import { api, taiAnh } from "@/lib/api";
+import type { ChatKetQua, State } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import Markdown from "./Markdown";
 import { Card, cn } from "./ui";

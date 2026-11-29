@@ -3,7 +3,9 @@
 import { Check, CircleCheck, Copy, LoaderCircle, Receipt, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, tenKy, vnd, type DongTien } from "@/lib/api";
+import { api } from "@/lib/api";
+import { tenKy, vnd } from "@/lib/format";
+import type { DongTien } from "@/lib/types";
 import { Card, Logo, cn } from "./ui";
 import VietQR from "./VietQR";
 

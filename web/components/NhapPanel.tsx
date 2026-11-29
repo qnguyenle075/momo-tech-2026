@@ -2,7 +2,9 @@
 
 import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, X } from "lucide-react";
 import { useState } from "react";
-import { api, vnd, type BanNhap } from "@/lib/api";
+import { api } from "@/lib/api";
+import { vnd } from "@/lib/format";
+import type { BanNhap } from "@/lib/types";
 import AnhS3 from "./AnhS3";
 import { Button, Card, cn } from "./ui";
 
