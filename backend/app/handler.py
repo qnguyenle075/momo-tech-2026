@@ -248,7 +248,7 @@ class App:
         gd = {"id": f"gialap-{uuid.uuid4().hex[:10]}", "nguon": "gia_lap", "ngan_hang": "MB Bank",
               "so_tk": "0000000000", "thoi_gian": K.now_vn().strftime("%Y-%m-%d %H:%M:%S"),
               "so_tien": so_tien, "noi_dung": noi_dung, "ma_tham_chieu": None}
-        return payments.nhan_tien(svc, self.ai, ct, gd)
+        return payments.nhan_tien(svc, ct, gd)
 
     def chi_phi(self, req):
         return self.ai.tong_chi_phi()
@@ -309,7 +309,7 @@ class App:
         ref = self.store.get(f"ACCT#{gd['so_tk']}", "-")
         if ref is None:
             return {"success": True, "ghi_chu": "Tài khoản không thuộc nhà trọ nào"}
-        payments.nhan_tien(self.svc, self.ai, ref["ct"], gd)
+        payments.nhan_tien(self.svc, ref["ct"], gd)
         return {"success": True}
 
 

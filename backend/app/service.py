@@ -165,7 +165,6 @@ class Service:
             "cap_nhat_phong": self._ap_cap_nhat_phong,
             "dieu_chinh": self._ap_dieu_chinh,
             "lap_hoa_don": self._ap_lap_hoa_don,
-            "khop_giao_dich": self._ap_khop_giao_dich,
         }[d["loai"]]
         ket_qua = fn(ct, d["payload"])
         self.huy_nhap(ct, nhap_id)
@@ -332,20 +331,6 @@ class Service:
                 n += 1
         return f"Đã lập {n} hóa đơn"
 
-    def _ap_khop_giao_dich(self, ct: str, p: dict) -> str:
-        gd = self.s.get(_pk(ct), f"GD#{p['gd_id']}")
-        if gd is None:
-            raise LoiNghiepVu("Không tìm thấy giao dịch")
-        if gd["trang_thai"] == "da_khop":
-            raise LoiNghiepVu("Giao dịch này đã được khớp")
-        for pb in p["phan_bo"]:
-            self.ghi_thu(ct, pb["ma_hd"], int(pb["so_tien"]), gd_id=gd["id"])
-        gd["trang_thai"] = "da_khop"
-        gd["khop_boi"] = "ai_duoc_duyet"
-        gd["hoa_don"] = [pb["ma_hd"] for pb in p["phan_bo"]]
-        self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
-        return "Đã khớp giao dịch"
-
     # ---------- hóa đơn ----------
 
     def dieu_chinhs(self, ct: str, ky: str, ma: str) -> list[dict]:
@@ -486,50 +471,68 @@ class Service:
         Ghi nhận tiền về. Khớp bằng CODE trước: tìm mã hóa đơn trong nội dung chuyển khoản.
         Trả về giao dịch đã lưu; trang_thai = 'da_khop' | 'chua_khop' (cần AI đề xuất).
         """
-        gd = {**gd, "trang_thai": "chua_khop", "hoa_don": [], "ghi_chu": ""}
+        gd = {**gd, "trang_thai": "chua_khop", "hoa_don": [], "phan_bo": [], "ghi_chu": ""}
         if not self.s.put_if_absent(_pk(ct), f"GD#{gd['id']}", gd):
             return {**self.s.get(_pk(ct), f"GD#{gd['id']}"), "trung": True}
 
         hds = []
         for ma in billing.tim_ma_trong_noi_dung(gd["noi_dung"]):
             f = self.tra_hoa_don_theo_ma(ma)
-            if f and f[0] == ct:
+            if f and f[0] == ct:  # mã của nhà trọ khác: bỏ qua, không ghi thu chéo
                 hds.append(f[1])
-        if len(hds) == 1:
-            hd = hds[0]
-            con_lai = hd["tong"] - hd["da_thu"]
-            if con_lai > 0:
-                thu = min(con_lai, gd["so_tien"])
-                self.ghi_thu(ct, hd["ma_hd"], thu, gd_id=gd["id"])
-                gd["trang_thai"], gd["hoa_don"], gd["khop_boi"] = "da_khop", [hd["ma_hd"]], "ma_hoa_don"
-                if gd["so_tien"] < con_lai:
-                    gd["ghi_chu"] = f"Trả thiếu {vnd(con_lai - gd['so_tien'])}"
-                elif gd["so_tien"] > con_lai:
-                    gd["ghi_chu"] = f"Trả thừa {vnd(gd['so_tien'] - con_lai)}"
-            else:
-                gd["ghi_chu"] = f"Hóa đơn {hd['ma_hd']} đã thu đủ trước đó"
+        if hds:
+            gd = self._ghi_phan_bo(ct, gd, hds, "ma_hoa_don")
         self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
         return gd
 
-    def de_xuat_khop(self, ct: str, gd_id: str, phan_bo: list[dict], ly_do: str, do_tin_cay: float) -> dict:
+    def _ghi_phan_bo(self, ct: str, gd: dict, hds: list[dict], khop_boi: str) -> dict:
+        """Chia tiền giao dịch cho các hóa đơn (kỳ cũ trước) bằng billing.phan_bo_tien rồi ghi thu."""
+        hds = sorted(hds, key=lambda h: (h["ky"], h["phong"]))
+        no = [(h["ma_hd"], max(0, int(h["tong"]) - int(h["da_thu"]))) for h in hds]
+        phan_bo, du = billing.phan_bo_tien(int(gd["so_tien"]), no)
+        if not phan_bo:
+            return {**gd, "ghi_chu": f"Hóa đơn {', '.join(h['ma_hd'] for h in hds)} đã thu đủ trước đó"}
+        for ma_hd, so_tien in phan_bo:
+            self.ghi_thu(ct, ma_hd, so_tien, gd_id=gd["id"])
+        tong_no = sum(n for _, n in no)
+        ghi_chu = ""
+        if gd["so_tien"] < tong_no:
+            ghi_chu = f"Trả thiếu {vnd(tong_no - gd['so_tien'])}"
+        elif du > 0:
+            ghi_chu = f"Trả thừa {vnd(du)}"
+        return {**gd, "trang_thai": "da_khop", "khop_boi": khop_boi, "ghi_chu": ghi_chu,
+                "hoa_don": [m for m, _ in phan_bo], "phan_bo": [{"ma_hd": m, "so_tien": s} for m, s in phan_bo]}
+
+    def _gd_chua_khop(self, ct: str, gd_id: str) -> dict:
         gd = self.s.get(_pk(ct), f"GD#{gd_id}")
         if gd is None:
             raise LoiNghiepVu("Không tìm thấy giao dịch")
-        tong = 0
-        for pb in phan_bo:
-            f = self.tra_hoa_don_theo_ma(pb["ma_hd"])
+        if gd["trang_thai"] != "chua_khop":
+            raise LoiNghiepVu("Giao dịch này đã được xử lý")
+        return gd
+
+    def khop_tay(self, ct: str, gd_id: str, ma_hds: list[str]) -> dict:
+        """Chủ trọ tự chọn hóa đơn cho giao dịch không có mã. Cùng cách chia tiền với khớp tự động."""
+        gd = self._gd_chua_khop(ct, gd_id)
+        if not ma_hds:
+            raise LoiNghiepVu("Chọn ít nhất một hóa đơn")
+        hds = []
+        for ma in dict.fromkeys(str(m).strip().upper() for m in ma_hds):
+            f = self.tra_hoa_don_theo_ma(ma)
             if f is None or f[0] != ct:
-                raise LoiNghiepVu(f"Hóa đơn {pb['ma_hd']} không tồn tại")
-            tong += int(pb["so_tien"])
-        if tong <= 0 or tong > gd["so_tien"]:
-            raise LoiNghiepVu("Tổng phân bổ không khớp số tiền giao dịch")
-        chi_tiet = ", ".join(f"{pb['ma_hd']} {vnd(int(pb['so_tien']))}" for pb in phan_bo)
-        cb = [] if do_tin_cay >= 0.7 else [{"ma": "AI_KHONG_CHAC", "muc": "canh_bao",
-                                             "thong_diep": f"AI chưa chắc chắn ({do_tin_cay:.0%})"}]
-        return self.tao_nhap(
-            ct, "khop_giao_dich", {"gd_id": gd_id, "phan_bo": phan_bo},
-            f"Khớp {vnd(gd['so_tien'])} (\"{gd['noi_dung']}\") → {chi_tiet}. Lý do: {ly_do}", cb,
-        )
+                raise LoiNghiepVu(f"Không tìm thấy hóa đơn {ma}")
+            hds.append(f[1])
+        if all(h["tong"] - h["da_thu"] <= 0 for h in hds):
+            raise LoiNghiepVu("Các hóa đơn đã chọn không còn nợ")
+        gd = self._ghi_phan_bo(ct, gd, hds, "chu_tro")
+        self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
+        return gd
+
+    def bo_qua_giao_dich(self, ct: str, gd_id: str) -> dict:
+        """Chủ trọ đánh dấu khoản tiền không phải tiền phòng."""
+        gd = {**self._gd_chua_khop(ct, gd_id), "trang_thai": "bo_qua"}
+        self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
+        return gd
 
     # ---------- biên lai ----------
 

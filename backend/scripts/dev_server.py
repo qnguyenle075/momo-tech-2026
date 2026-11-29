@@ -55,13 +55,6 @@ class AIGiaLocal:
                 return _msg([{"text": f"(AI local) Đã tạo bản nháp: {r['da_tao_ban_nhap']}. Anh/chị bấm Duyệt nhé."}])
             return _msg([{"text": "(AI local) Kết quả: " + json.dumps(r, ensure_ascii=False)[:600]}])
         text = " ".join(c.get("text", "") for c in last).lower()
-        if "kiểm tra hóa đơn" in text or "phan_bo" in text or "còn nợ:" in text:
-            m = re.search(r"còn nợ: (\[.*?\])\n", " ".join(c.get("text", "") for c in last), re.S)
-            ds = json.loads(m.group(1)) if m else []
-            if ds:
-                x = ds[0]
-                return _msg([{"text": json.dumps({"phan_bo": [{"ma_hd": x["ma_hd"], "so_tien": x["con_no"]}],
-                                                  "ly_do": "(AI local) chọn hóa đơn đầu tiên", "do_tin_cay": 0.6})}])
         m_anh = re.findall(r"\[ảnh (a\d+):.*?chỉ số đọc được=(\d+)", text)
         m_phong = re.findall(r"phòng\s*(\d+)|p(\d+)", text)
         phongs = [a or b for a, b in m_phong]
