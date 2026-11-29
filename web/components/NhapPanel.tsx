@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, Wallet, X } from "lucide-react";
+import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, X } from "lucide-react";
 import { useState } from "react";
 import { api, vnd, type BanNhap } from "@/lib/api";
 import AnhS3 from "./AnhS3";
@@ -12,7 +12,6 @@ const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
   cap_nhat_phong: { ten: "Cập nhật phòng", icon: Users },
   dieu_chinh: { ten: "Cộng / trừ tiền", icon: Banknote },
   lap_hoa_don: { ten: "Lập hóa đơn", icon: Receipt },
-  khop_giao_dich: { ten: "Khớp tiền về · AI đề xuất", icon: Wallet },
 };
 
 export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong: () => Promise<void> }) {

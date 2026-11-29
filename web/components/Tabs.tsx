@@ -1,8 +1,8 @@
 "use client";
 
-import { Banknote, Check, ChevronDown, Copy, ExternalLink, Inbox, LoaderCircle, Receipt, ShieldCheck, TriangleAlert, Users, Zap } from "lucide-react";
+import { Banknote, Check, ChevronDown, Copy, ExternalLink, LoaderCircle, Receipt, Users, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
-import { api, tenKy, vnd, type State } from "@/lib/api";
+import { api, tenKy, vnd, type GiaoDich, type State } from "@/lib/api";
 import { Badge, Button, Empty, PhongTag, cn } from "./ui";
 
 const TRANG_THAI = {
@@ -184,13 +184,85 @@ export function PhongTab({ state }: { state: State }) {
   );
 }
 
-// ---------------- Tiền về + biên lai ----------------
+// ---------------- Tiền về ----------------
 
-const KQ_BL = {
-  khop: { ten: "Khớp tiền về thật", tone: "green", icon: ShieldCheck },
-  chua_thay_tien_ve: { ten: "Chưa thấy tiền về — nghi biên lai giả", tone: "red", icon: TriangleAlert },
-  khong_doc_duoc: { ten: "Không đọc được", tone: "gray", icon: Inbox },
-} as const;
+const GIA_LAP = [
+  ["dung_ma", "Chuyển đúng mã hóa đơn"],
+  ["thieu", "Chuyển thiếu tiền"],
+  ["gop", "Trả gộp 2 tháng"],
+  ["khong_ma", "Quên ghi nội dung"],
+] as const;
+
+const NGUON = { sepay: "SePay", gia_lap: "giả lập", demo: "dữ liệu mẫu" } as Record<string, string>;
+
+function TrangThaiGD({ g }: { g: GiaoDich }) {
+  if (g.trang_thai === "da_khop") return <Badge tone="green">{g.khop_boi === "chu_tro" ? "Đã khớp tay" : "Đã khớp"}</Badge>;
+  if (g.trang_thai === "bo_qua") return <Badge tone="gray">Không phải tiền phòng</Badge>;
+  return <Badge tone="amber">Chưa khớp</Badge>;
+}
+
+function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () => Promise<void> }) {
+  const [mo, setMo] = useState(false);
+  const [chon, setChon] = useState<string[]>([]);
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState("");
+  const conNo = state.hoa_don.filter((h) => h.tong > h.da_thu);
+
+  async function goi(path: string, body: unknown) {
+    setDang(true);
+    setLoi("");
+    try {
+      await api(path, { body });
+      await onXong();
+    } catch (e) {
+      setLoi((e as Error).message);
+      setDang(false);
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setMo((m) => !m)} disabled={dang}>
+          Chọn hóa đơn <ChevronDown className={cn("h-4 w-4 transition", mo && "rotate-180")} />
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => goi(`/api/giao-dich/${g.id}/bo-qua`, {})} disabled={dang}>
+          Bỏ qua
+        </Button>
+      </div>
+      {mo && (
+        <div className="mt-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200">
+          {conNo.length === 0 ? (
+            <p className="p-1 text-sm text-stone-500">Không còn hóa đơn nào đang nợ.</p>
+          ) : (
+            <ul className="space-y-1">
+              {conNo.map((h) => (
+                <li key={h.ma_hd}>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-teal-700"
+                      checked={chon.includes(h.ma_hd)}
+                      onChange={(e) => setChon((c) => (e.target.checked ? [...c, h.ma_hd] : c.filter((x) => x !== h.ma_hd)))}
+                    />
+                    <PhongTag ma={h.phong} />
+                    <span className="min-w-0 flex-1 truncate text-stone-600">{tenKy(h.ky)}</span>
+                    <span className="tabular-nums">{vnd(h.tong - h.da_thu)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" className="mt-2 w-full" disabled={dang || chon.length === 0} onClick={() => goi(`/api/giao-dich/${g.id}/khop`, { ma_hd: chon })}>
+            {dang && <LoaderCircle className="h-4 w-4 animate-spin" />}
+            Khớp với {chon.length || ""} hóa đơn đã chọn
+          </Button>
+        </div>
+      )}
+      {loi && <p className="mt-1 text-sm text-red-600">{loi}</p>}
+    </div>
+  );
+}
 
 export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const [dang, setDang] = useState("");
@@ -214,13 +286,11 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
       {state.nha_tro.demo && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
           <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>
-          <p className="text-xs text-sky-800/80">Bản thật nhận tiền tự động qua SePay khi người thuê chuyển khoản.</p>
+          <p className="text-xs text-sky-800/80">
+            Bản thật nhận tiền tự động qua SePay. Hệ thống tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
+          </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {[
-              ["dung_ma", "Chuyển đúng mã hóa đơn"],
-              ["lon_xon", "Nội dung lộn xộn · AI khớp"],
-              ["thieu", "Chuyển thiếu tiền"],
-            ].map(([k, ten]) => (
+            {GIA_LAP.map(([k, ten]) => (
               <Button key={k} size="sm" variant="secondary" onClick={() => giaLap(k)} disabled={!!dang}>
                 {dang === k && <LoaderCircle className="h-4 w-4 animate-spin" />}
                 {ten}
@@ -239,52 +309,28 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
           <ul className="divide-y divide-stone-100">
             {state.giao_dich.map((g) => (
               <li key={g.id} className="flex items-start gap-3 py-2.5">
-                <span className={cn("mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl", g.trang_thai === "da_khop" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>
+                <span
+                  className={cn(
+                    "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                    g.trang_thai === "da_khop" ? "bg-emerald-50 text-emerald-700" : g.trang_thai === "bo_qua" ? "bg-stone-100 text-stone-500" : "bg-amber-50 text-amber-700",
+                  )}
+                >
                   <Banknote className="h-4.5 w-4.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold tabular-nums text-emerald-700">+{vnd(g.so_tien)}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold tabular-nums text-emerald-700">+{vnd(g.so_tien)}</p>
+                    <TrangThaiGD g={g} />
+                  </div>
                   <p className="truncate text-sm text-stone-600">“{g.noi_dung}”</p>
                   <p className="text-xs text-stone-400">
-                    {g.thoi_gian} · {g.nguon === "sepay" ? "SePay" : g.nguon === "gia_lap" ? "giả lập" : "dữ liệu mẫu"}
+                    {g.thoi_gian} · {NGUON[g.nguon] || g.nguon}
                     {g.ghi_chu && <span className="text-amber-700"> · {g.ghi_chu}</span>}
                   </p>
+                  {g.trang_thai === "chua_khop" && <KhopTay g={g} state={state} onXong={onXong} />}
                 </div>
-                {g.trang_thai === "da_khop" ? <Badge tone="green">Đã khớp</Badge> : <Badge tone="amber">Chưa khớp</Badge>}
               </li>
             ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h3 className="mb-1 text-sm font-semibold text-stone-500">Biên lai người thuê gửi</h3>
-        {state.bien_lai.length === 0 ? (
-          <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-500">
-            Người thuê gửi biên lai qua link hóa đơn. Hệ thống đối chiếu với tiền về thật để phát hiện biên lai giả.
-          </p>
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {state.bien_lai.map((b) => {
-              const kq = KQ_BL[b.ket_qua];
-              return (
-                <li key={b.id} className="flex items-start gap-3 py-2.5">
-                  <PhongTag ma={b.phong} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm">
-                      Biên lai ghi <b>{typeof b.doc_duoc.so_tien === "number" ? vnd(b.doc_duoc.so_tien) : "?"}</b>
-                      {b.doc_duoc.ngan_hang ? <span className="text-stone-500"> · {String(b.doc_duoc.ngan_hang)}</span> : null}
-                    </p>
-                    <Badge tone={kq.tone} className="mt-1">
-                      <kq.icon className="h-3.5 w-3.5" /> {kq.ten}
-                    </Badge>
-                    {b.doc_duoc.dau_hieu_bat_thuong ? (
-                      <p className="mt-1 text-xs text-red-700">AI nhận xét: {String(b.doc_duoc.dau_hieu_bat_thuong)}</p>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
           </ul>
         )}
       </section>

@@ -256,7 +256,7 @@ class App:
                 theo_phong.setdefault(h["phong"], []).append(h)
             nhieu = sorted((ds for ds in theo_phong.values() if len(ds) >= 2), key=lambda ds: ds[0]["phong"])
             if not nhieu:
-                raise LoiNghiepVu("Chưa có phòng nào nợ từ 2 kỳ trở lên để giả lập trả gộp")
+                raise LoiNghiepVu("Chưa có phòng nào nợ từ 2 kỳ trở lên. Hãy lập hóa đơn tháng này trước, rồi giả lập trả gộp.")
             ds = sorted(nhieu[0], key=lambda h: h["ky"])[:2]
             ten = _bo_dau(ds[0]["ten"] or "").upper()
             noi_dung, so_tien = f"{ds[0]['ma_hd']} {ds[1]['ma_hd']} {ten} chuyen khoan", ds[0]["con_no"] + ds[1]["con_no"]

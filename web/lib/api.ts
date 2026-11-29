@@ -39,19 +39,11 @@ export type GiaoDich = {
   so_tien: number;
   noi_dung: string;
   thoi_gian: string;
-  trang_thai: "da_khop" | "chua_khop";
+  trang_thai: "da_khop" | "chua_khop" | "bo_qua";
   ghi_chu: string;
   hoa_don: string[];
-};
-export type BienLai = {
-  id: string;
-  ma_hd: string;
-  phong: string;
-  ky: string;
-  anh_key: string;
-  doc_duoc: Record<string, unknown>;
-  ket_qua: "khop" | "chua_thay_tien_ve" | "khong_doc_duoc";
-  luc: string;
+  khop_boi?: "ma_hoa_don" | "chu_tro";
+  phan_bo?: { ma_hd: string; so_tien: number }[];
 };
 export type TinNhan = { role: "user" | "assistant"; text: string };
 export type State = {
@@ -61,7 +53,6 @@ export type State = {
   ban_nhap: BanNhap[];
   hoa_don: HoaDon[];
   giao_dich: GiaoDich[];
-  bien_lai: BienLai[];
   chat: TinNhan[];
   link_hoa_don_goc: string;
 };

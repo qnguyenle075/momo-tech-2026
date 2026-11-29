@@ -1,11 +1,10 @@
 "use client";
 
-import { Check, CircleCheck, Copy, LoaderCircle, Receipt, TriangleAlert, Upload } from "lucide-react";
+import { Check, CircleCheck, Copy, LoaderCircle, Receipt, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, taiAnh, tenKy, vnd, type DongTien } from "@/lib/api";
-import { thuNhoAnh } from "@/lib/image";
-import { Button, Card, Logo, cn } from "./ui";
+import { useCallback, useEffect, useState } from "react";
+import { api, tenKy, vnd, type DongTien } from "@/lib/api";
+import { Card, Logo, cn } from "./ui";
 import VietQR from "./VietQR";
 
 type HoaDonCongKhai = {
@@ -40,8 +39,6 @@ export default function TrangNguoiThue() {
   const t = useSearchParams().get("t") || "";
   const [d, setD] = useState<HoaDonCongKhai | null>(null);
   const [loi, setLoi] = useState("");
-  const [bl, setBl] = useState<{ dang: boolean; thongBao?: string; ok?: boolean }>({ dang: false });
-  const chon = useRef<HTMLInputElement>(null);
 
   const tai = useCallback(() => api<HoaDonCongKhai>(`/api/public/hoa-don?t=${encodeURIComponent(t)}`, { auth: false }), [t]);
 
@@ -150,40 +147,6 @@ export default function TrangNguoiThue() {
           </div>
         )}
 
-        {!daDu && (
-          <div className="border-t border-stone-100 px-5 py-4">
-            <p className="text-sm text-stone-600">Đã chuyển khoản? Gửi ảnh biên lai để chủ trọ xác nhận nhanh hơn.</p>
-            <input
-              ref={chon}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (!f) return;
-                setBl({ dang: true });
-                try {
-                  const key = await taiAnh(await thuNhoAnh(f), "/api/public/upload-url", { t });
-                  const r = await api<{ ket_qua: string; thong_bao: string }>("/api/public/bien-lai", { body: { t, key }, auth: false });
-                  setBl({ dang: false, thongBao: r.thong_bao, ok: r.ket_qua === "khop" });
-                  tai().then(setD).catch(() => {});
-                } catch (err) {
-                  setBl({ dang: false, thongBao: (err as Error).message, ok: false });
-                }
-              }}
-            />
-            <Button variant="secondary" className="mt-3 w-full" onClick={() => chon.current?.click()} disabled={bl.dang}>
-              {bl.dang ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {bl.dang ? "Đang gửi…" : "Gửi ảnh biên lai"}
-            </Button>
-            {bl.thongBao && (
-              <p className={cn("mt-2 rounded-lg px-3 py-2 text-sm", bl.ok ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-stone-700")}>
-                {bl.thongBao}
-              </p>
-            )}
-          </div>
-        )}
       </Card>
     </main>
   );
