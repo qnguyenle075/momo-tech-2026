@@ -13,6 +13,7 @@ Sơ đồ khóa (pk / sk):
   CT#{ct} / HD#{ky}#{ma}                 hóa đơn
   CT#{ct} / NHAP#{id}                    bản nháp chờ duyệt
   CT#{ct} / GD#{id}                      giao dịch tiền về (SePay / giả lập / tay)
+  CT#{ct} / XULY#{gd_id}                 giữ chỗ trước khi ghi thu một giao dịch (chống ghi thu hai lần)
   CT#{ct} / CHAT                         lịch sử hội thoại gần nhất
   MAHD#{ma_hd} / -     TOKEN#{token} / -     ACCT#{so_tk} / -     LOGIN#{username} / -
 """
@@ -468,7 +469,7 @@ class Service:
     def xu_ly_giao_dich(self, ct: str, gd: dict) -> dict:
         """
         Ghi nhận tiền về. Khớp bằng CODE trước: tìm mã hóa đơn trong nội dung chuyển khoản.
-        Trả về giao dịch đã lưu; trang_thai = 'da_khop' | 'chua_khop' (cần AI đề xuất).
+        Trả về giao dịch đã lưu; trang_thai = 'da_khop' | 'chua_khop' (chủ trọ khớp tay hoặc bỏ qua).
         """
         gd = {**gd, "trang_thai": "chua_khop", "hoa_don": [], "phan_bo": [], "ghi_chu": ""}
         if not self.s.put_if_absent(_pk(ct), f"GD#{gd['id']}", gd):
@@ -491,6 +492,7 @@ class Service:
         phan_bo, du = billing.phan_bo_tien(int(gd["so_tien"]), no)
         if not phan_bo:
             return {**gd, "ghi_chu": f"Hóa đơn {', '.join(h['ma_hd'] for h in hds)} đã thu đủ trước đó"}
+        self._giu_cho(ct, gd["id"])
         for ma_hd, so_tien in phan_bo:
             self.ghi_thu(ct, ma_hd, so_tien, gd_id=gd["id"])
         tong_no = sum(n for _, n in no)
@@ -502,11 +504,19 @@ class Service:
         return {**gd, "trang_thai": "da_khop", "khop_boi": khop_boi, "ghi_chu": ghi_chu,
                 "hoa_don": [m for m, _ in phan_bo], "phan_bo": [{"ma_hd": m, "so_tien": s} for m, s in phan_bo]}
 
+    def _giu_cho(self, ct: str, gd_id: str) -> None:
+        """
+        Giữ chỗ giao dịch TRƯỚC khi ghi thu (ghi có điều kiện, chỉ một lần). Hai yêu cầu chạy cùng lúc, hoặc
+        bấm lại sau khi lần trước chết giữa chừng (đã ghi thu nhưng chưa kịp lưu trạng thái) → không ghi thu lần hai.
+        """
+        if not self.s.put_if_absent(_pk(ct), f"XULY#{gd_id}", {"luc": self.now().isoformat()}):
+            raise LoiNghiepVu("Giao dịch này đã được xử lý")
+
     def _gd_chua_khop(self, ct: str, gd_id: str) -> dict:
         gd = self.s.get(_pk(ct), f"GD#{gd_id}")
         if gd is None:
             raise LoiNghiepVu("Không tìm thấy giao dịch")
-        if gd["trang_thai"] != "chua_khop":
+        if gd["trang_thai"] != "chua_khop" or self.s.get(_pk(ct), f"XULY#{gd_id}") is not None:
             raise LoiNghiepVu("Giao dịch này đã được xử lý")
         return gd
 
@@ -530,6 +540,7 @@ class Service:
     def bo_qua_giao_dich(self, ct: str, gd_id: str) -> dict:
         """Chủ trọ đánh dấu khoản tiền không phải tiền phòng."""
         gd = {**self._gd_chua_khop(ct, gd_id), "trang_thai": "bo_qua"}
+        self._giu_cho(ct, gd_id)
         self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
         return gd
 

@@ -151,3 +151,49 @@ def test_bo_qua_roi_khop_tay_bao_loi(svc):
 def test_nhan_tien_khong_goi_ai():
     assert list(inspect.signature(payments.nhan_tien).parameters) == ["svc", "ct", "gd"]
     assert not hasattr(payments, "ai_de_xuat_khop")
+
+
+def test_khop_tay_loi_giua_chung_khong_tra_hai_lan(svc, monkeypatch):
+    """Lỗi sau khi đã ghi thu nhưng trước khi lưu giao dịch → bấm khớp lại không được ghi thu lần hai."""
+    cu = _no_p2(svc)[0]
+    svc.xu_ly_giao_dich("ct1", _gd("ck", cu["tong"], id="g1"))
+    put_goc = svc.s.put
+
+    def put_loi(pk, sk, item):
+        if sk == "GD#g1":
+            raise RuntimeError("Lambda hết giờ")
+        return put_goc(pk, sk, item)
+
+    monkeypatch.setattr(svc.s, "put", put_loi)
+    with pytest.raises(RuntimeError):
+        svc.khop_tay("ct1", "g1", [cu["ma_hd"]])
+    monkeypatch.setattr(svc.s, "put", put_goc)
+    with pytest.raises(LoiNghiepVu, match="đã được xử lý"):
+        svc.khop_tay("ct1", "g1", [cu["ma_hd"]])
+    assert _hd(svc, cu["ma_hd"])["da_thu"] == cu["tong"]
+
+
+def test_tu_khop_loi_giua_chung_thi_khong_khop_tay_duoc(svc, monkeypatch):
+    """Webhook đã ghi thu theo mã nhưng chết trước khi lưu trạng thái → chủ trọ không khớp tay thêm lần nữa."""
+    cu = _no_p2(svc)[0]
+    put_goc = svc.s.put
+
+    def put_loi(pk, sk, item):
+        if sk == "GD#g2" and item.get("trang_thai") == "da_khop":
+            raise RuntimeError("Lambda hết giờ")
+        return put_goc(pk, sk, item)
+
+    monkeypatch.setattr(svc.s, "put", put_loi)
+    with pytest.raises(RuntimeError):
+        svc.xu_ly_giao_dich("ct1", _gd(cu["ma_hd"], cu["tong"], id="g2"))
+    monkeypatch.setattr(svc.s, "put", put_goc)
+    with pytest.raises(LoiNghiepVu, match="đã được xử lý"):
+        svc.khop_tay("ct1", "g2", [cu["ma_hd"]])
+    assert _hd(svc, cu["ma_hd"])["da_thu"] == cu["tong"]
+
+
+def test_tra_thua_nhieu_ma(svc):
+    cu, moi = _no_p2(svc)
+    gd = svc.xu_ly_giao_dich("ct1", _gd(f"{cu['ma_hd']} {moi['ma_hd']}", cu["tong"] + moi["tong"] + 50_000))
+    assert _hd(svc, cu["ma_hd"])["da_thu"] == cu["tong"] and _hd(svc, moi["ma_hd"])["da_thu"] == moi["tong"]
+    assert "Trả thừa 50.000đ" in gd["ghi_chu"]

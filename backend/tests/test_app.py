@@ -482,3 +482,15 @@ def test_khong_con_api_bien_lai(ctx):
     t = s["hoa_don"][0]["token"]  # token thật: trước đây 2 API này trả 200 với token hợp lệ
     assert call(app, "POST", "/api/public/upload-url", {"t": t, "content_type": "image/jpeg"})[0] == 404
     assert call(app, "POST", "/api/public/bien-lai", {"t": t, "key": "x/bien-lai/1.jpg"})[0] == 404
+
+
+def test_trang_nguoi_thue_thay_da_thu_sau_khi_tien_ve(ctx):
+    app, _ = ctx
+    tok = demo(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    hd = next(h for h in s["hoa_don"] if h["phong"] == "P2" and h["tong"] > h["da_thu"])
+    st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd["token"]})
+    assert st == 200 and pub["con_lai"] == hd["tong"] and pub["thanh_toan"]["noi_dung"] == hd["ma_hd"]
+    call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma", "phong": "P2"}, tok)
+    st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd["token"]})
+    assert st == 200 and pub["hoa_don"]["trang_thai"] == "da_thu" and pub["con_lai"] == 0
