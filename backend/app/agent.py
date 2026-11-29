@@ -15,8 +15,6 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
-import billing
-
 from . import config
 from . import ky as K
 from .ai import AI, bo_the_suy_nghi
@@ -149,16 +147,6 @@ class Agent:
                                    f"KHÔNG ghi chỉ số. "
                                    + (f"Số AI đọc được (chưa chắc): {', '.join(map(str, goi_y))}. " if goi_y else "")
                                    + "Nhờ chủ trọ gõ lại số đúng (vd 'điện phòng 2 là 12268') hoặc chụp lại rõ hơn."}
-                if anh:
-                    # Kiểm tra với chỉ số kỳ trước: số đọc từ ẢNH mà vô lý thì không tạo nháp (chặn đọc sót chữ số)
-                    ky = a.get("ky") or svc.ky_hien_tai()
-                    cu = svc.chi_so_truoc(ct, ky, ma, a["loai"])
-                    cb = billing.kiem_tra_chi_so(cu, int(a["gia_tri"]), svc.lich_su_tieu_thu(ct, ky, ma, a["loai"]))
-                    vo_ly = [c for c in cb if c.ma in ("CHI_SO_GIAM", "TANG_DOT_BIEN")]
-                    if vo_ly:
-                        return {"loi": f"Số đọc từ ảnh ({a['gia_tri']}) không hợp lý so với kỳ trước ({cu}): "
-                                       f"{vo_ly[0].thong_diep} KHÔNG ghi chỉ số. Nhờ chủ trọ kiểm tra ảnh, "
-                                       f"gõ lại số đúng hoặc chụp lại rõ hơn."}
                 d = svc.de_xuat_chi_so(ct, a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
                                        anh_key=anh["key"] if anh else None,
                                        do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None,
@@ -209,15 +197,10 @@ class Agent:
                 "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
 
     def _goi_y_hop_ly(self, ct: str, phong: str, loai_anh: str, goi_y: list[int]) -> list[int]:
-        loai = "nuoc" if "nuoc" in loai_anh else "dien"
         try:
-            ky = self.svc.ky_hien_tai()
-            cu = self.svc.chi_so_truoc(ct, ky, phong, loai)
-            ls = self.svc.lich_su_tieu_thu(ct, ky, phong, loai)
-        except LoiNghiepVu:
+            return self.svc.loc_chi_so_hop_ly(ct, phong, "nuoc" if "nuoc" in loai_anh else "dien", goi_y)
+        except LoiNghiepVu:  # phòng chủ trọ nói không tồn tại → giữ nguyên gợi ý
             return goi_y
-        return [g for g in goi_y
-                if not any(c.ma in ("CHI_SO_GIAM", "TANG_DOT_BIEN") for c in billing.kiem_tra_chi_so(cu, g, ls))]
 
     # ---------- vòng lặp ----------
 

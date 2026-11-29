@@ -36,6 +36,8 @@ class LoiNghiepVu(Exception):
 
 
 LOAI_CHI_SO = ("dien", "nuoc")
+# Cảnh báo khiến số đọc TỪ ẢNH bị từ chối (thường do mô hình đọc sót hoặc thừa chữ số)
+VO_LY = ("CHI_SO_GIAM", "TANG_DOT_BIEN")
 
 
 def vnd(n: int) -> str:
@@ -135,6 +137,17 @@ class Service:
             out.append(moi - self.chi_so_truoc(ct, k, ma, loai))
         return out
 
+    def kiem_tra_voi_ky_truoc(self, ct: str, ky: str, ma: str, loai: str, gia_tri: int) -> tuple[int, list[billing.CanhBao]]:
+        """(chỉ số kỳ trước, cảnh báo) cho một số định ghi vào kỳ `ky`."""
+        cu = self.chi_so_truoc(ct, ky, ma, loai)
+        return cu, billing.kiem_tra_chi_so(cu, gia_tri, self.lich_su_tieu_thu(ct, ky, ma, loai))
+
+    def loc_chi_so_hop_ly(self, ct: str, ma: str, loai: str, ds: list[int]) -> list[int]:
+        """Bỏ các số vô lý so với kỳ trước (vd 111718 khi kỳ trước 11630) trước khi gợi ý cho chủ trọ."""
+        ky = self.ky_hien_tai()
+        return [g for g in ds
+                if not any(c.ma in VO_LY for c in self.kiem_tra_voi_ky_truoc(ct, ky, ma, loai, g)[1])]
+
     # ---------- bản nháp ----------
 
     def tao_nhap(self, ct: str, loai: str, payload: dict, mo_ta: str, canh_bao: list[dict] | None = None) -> dict:
@@ -212,8 +225,14 @@ class Service:
         gia_tri = int(gia_tri)
         if gia_tri < 0:
             raise LoiNghiepVu("Chỉ số không được âm")
-        cu = self.chi_so_truoc(ct, ky, r["ma"], loai)
-        cb = billing.kiem_tra_chi_so(cu, gia_tri, self.lich_su_tieu_thu(ct, ky, r["ma"], loai))
+        cu, cb = self.kiem_tra_voi_ky_truoc(ct, ky, r["ma"], loai, gia_tri)
+        if anh_key:  # số đọc từ ảnh mà vô lý → không tạo nháp; số chủ trọ tự gõ thì chỉ cảnh báo
+            vo_ly = next((c for c in cb if c.ma in VO_LY), None)
+            if vo_ly:
+                raise LoiNghiepVu(
+                    f"Số đọc từ ảnh ({gia_tri}) không hợp lý so với kỳ trước ({cu}): {vo_ly.thong_diep} "
+                    "KHÔNG ghi chỉ số. Nhờ chủ trọ kiểm tra ảnh, gõ lại số đúng hoặc chụp lại rõ hơn."
+                )
         canh_bao = [{"ma": c.ma, "muc": c.muc, "thong_diep": c.thong_diep} for c in cb]
         if do_tin_cay is not None and do_tin_cay < 0.7:
             canh_bao.append({"ma": "DOC_ANH_KHONG_CHAC", "muc": "canh_bao",
