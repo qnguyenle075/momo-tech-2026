@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 91 test qua (29/11: tiền về khớp bằng code, bỏ biên lai), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
+> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 102 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
 
 ---
 
@@ -275,20 +275,20 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
   /app/page.tsx         trang giới thiệu + nút "Dùng thử"
   /app/app              giao diện chủ trọ (chat + ảnh, bản nháp, tab)
   /app/hoa-don          trang người thuê (?t=token): hóa đơn, VietQR
-  /components, /lib     UI + gọi API, thu nhỏ ảnh trước khi tải lên
+  /components, /lib     UI (tabs/: mỗi tab một file); api.ts gọi API, types.ts, format.ts
 /backend                Toàn bộ backend bằng Python (uv)
   /billing              Hàm tính tiền thuần + kiểm tra chỉ số + mã hóa đơn   ✅
   /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
                         ai (gọi Bedrock + chặn ngân sách), payments (SePay, khớp bằng code),
                         seed (nhà trọ demo), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
-  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 91 test
+  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 102 test (conftest.py + một file mỗi mảng)
   /scripts              benchmark_models.py (T1), dev_server.py (chạy local) ✅
 /infra                  Script chạy trong CloudShell                        ✅ check_permissions.sh, deploy.sh
 /demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark
 /docs                   slide, hướng dẫn 1 trang, kịch bản video
 PROJECT.md              file này
 CLAUDE.md               trỏ agent về file này
-README.md               README nộp bài (mục 11)                             — chưa tạo
+README.md               README nộp bài (mục 11)                             ✅ còn chỗ [NHÓM XÁC NHẬN]
 ```
 
 **Chạy ở máy local (không cần AWS):**
