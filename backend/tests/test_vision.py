@@ -64,3 +64,14 @@ def test_cat_va_xoay_anh_that():
     assert crop.width >= 1400 and crop.height < crop.width  # dải chữ số nằm ngang, đã phóng to
     xoay = Image.open(io.BytesIO(cat_khung(data, None, 90)))  # không có khung: dùng cả ảnh, xoay 90°
     assert (xoay.width > xoay.height) == (goc[1] > goc[0])
+
+
+def test_chuan_hoa_doc_anh():
+    from app.ai import chuan_hoa_doc_anh
+
+    assert chuan_hoa_doc_anh({"loai": "dong_ho_dien", "chi_so": 11718, "do_tin_cay": 0.95})["can_chup_lai"] is False
+    d = chuan_hoa_doc_anh({"loai": "dong_ho_nuoc", "chi_so": None, "do_tin_cay": 0.9})
+    assert d["can_chup_lai"] is True and d["ly_do_chup_lai"]
+    d = chuan_hoa_doc_anh({"loai": "dong_ho_nuoc", "chi_so": 801, "do_tin_cay": 0.9, "can_chup_lai": True})
+    assert d["chi_so"] is None  # mô hình tự báo mờ thì không dùng số
+    assert chuan_hoa_doc_anh({"loai": "bien_lai", "so_tien": 500000, "do_tin_cay": 0.3})["can_chup_lai"] is False

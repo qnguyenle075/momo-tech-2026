@@ -5,7 +5,7 @@ import pytest
 
 from app import config
 from tests.fakes import goi_tool, tra_loi
-from tests.test_app import call, ctx, demo  # noqa: F401  (fixture)
+from tests.tro_giup import call, demo
 
 
 def test_dung_agentcore_khi_co_arn(ctx, monkeypatch):
