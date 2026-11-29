@@ -48,3 +48,25 @@ GIA_MO_HINH: list[tuple[str, float, float]] = [
     ("nova-lite", 0.06, 0.24),
     ("nova-pro", 0.80, 3.20),
 ]
+
+# Cấu hình Lambda gửi kèm cho agent trên AgentCore (runtime không có biến môi trường riêng).
+# MỘT danh sách dùng cho cả bên gửi và bên nhận: thêm biến mới thì chỉ thêm ở đây.
+CAU_HINH_GUI_AGENT: dict[str, type] = {
+    "TABLE_NAME": str, "BUCKET_NAME": str, "PUBLIC_WEB_URL": str,
+    "MODEL_CHAT": str, "MODEL_VISION": str, "MODEL_VISION_2": str, "MODEL_DINH_VI": str,
+    # Gửi nội bộ được vì chỉ role của Lambda gọi được runtime
+    "DEEPSEEK_API_KEY": str, "DEEPSEEK_BUDGET_USD": float,
+    "BUDGET_USD": float, "QUOTA_AI_CALLS_PER_DAY": int,
+}
+
+
+def cau_hinh_gui_agent() -> dict:
+    return {k: globals()[k] for k in CAU_HINH_GUI_AGENT}
+
+
+def ap_cau_hinh(cau_hinh: dict) -> None:
+    """Áp cấu hình nhận được; bỏ qua khóa lạ và giá trị None."""
+    for k, kieu in CAU_HINH_GUI_AGENT.items():
+        if cau_hinh.get(k) is not None:
+            globals()[k] = kieu(cau_hinh[k])
+

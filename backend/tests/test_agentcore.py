@@ -85,3 +85,20 @@ def test_entrypoint_agentcore(monkeypatch):
 def _khoi_phuc_config(monkeypatch):
     monkeypatch.setattr(config, "TABLE_NAME", config.TABLE_NAME)
     monkeypatch.setattr(config, "REGION", config.REGION)
+
+
+def test_cau_hinh_gui_va_ap_cung_mot_danh_sach(monkeypatch):
+    """Lambda gửi gì thì AgentCore áp đúng từng đó: một danh sách duy nhất trong config."""
+    for k in config.CAU_HINH_GUI_AGENT:
+        monkeypatch.setattr(config, k, getattr(config, k))  # khôi phục sau test
+    gui = config.cau_hinh_gui_agent()
+    assert set(gui) == {"TABLE_NAME", "BUCKET_NAME", "MODEL_CHAT", "MODEL_VISION", "MODEL_VISION_2", "MODEL_DINH_VI",
+                        "DEEPSEEK_API_KEY", "DEEPSEEK_BUDGET_USD", "PUBLIC_WEB_URL", "BUDGET_USD",
+                        "QUOTA_AI_CALLS_PER_DAY"}
+    config.TABLE_NAME = "bang-cu"
+    config.ap_cau_hinh({**gui, "BUDGET_USD": "7", "DEEPSEEK_BUDGET_USD": 1, "QUOTA_AI_CALLS_PER_DAY": "5",
+                        "MODEL_VISION_2": "", "TABLE_NAME": None, "KHONG_CO_THAT": "x"})
+    assert config.BUDGET_USD == 7.0 and config.DEEPSEEK_BUDGET_USD == 1.0 and config.QUOTA_AI_CALLS_PER_DAY == 5
+    assert config.MODEL_VISION_2 == ""  # chuỗi rỗng có nghĩa (chỉ đọc 1 lần) nên vẫn được áp
+    assert config.TABLE_NAME == "bang-cu"  # None thì giữ nguyên
+    assert not hasattr(config, "KHONG_CO_THAT")

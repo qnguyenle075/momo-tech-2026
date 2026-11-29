@@ -286,18 +286,7 @@ def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:
     # Đọc nhiều ảnh đồng hồ có thể mất ~30–60 giây; boto3 mặc định chỉ chờ 60 giây. Không tự gọi lại (tránh đọc 2 lần).
     client = boto3.client("bedrock-agentcore", region_name=config.REGION,
                           config=Config(read_timeout=110, connect_timeout=10, retries={"max_attempts": 1}))
-    payload = {
-        "ct": ct, "text": text, "anh": anh,
-        "cau_hinh": {
-            "TABLE_NAME": config.TABLE_NAME, "BUCKET_NAME": config.BUCKET_NAME,
-            "MODEL_CHAT": config.MODEL_CHAT, "MODEL_VISION": config.MODEL_VISION,
-            "MODEL_VISION_2": config.MODEL_VISION_2, "MODEL_DINH_VI": config.MODEL_DINH_VI,
-            # Gửi nội bộ (chỉ role Lambda gọi được runtime); runtime không có biến môi trường riêng
-            "DEEPSEEK_API_KEY": config.DEEPSEEK_API_KEY, "DEEPSEEK_BUDGET_USD": config.DEEPSEEK_BUDGET_USD,
-            "PUBLIC_WEB_URL": config.PUBLIC_WEB_URL, "BUDGET_USD": config.BUDGET_USD,
-            "QUOTA_AI_CALLS_PER_DAY": config.QUOTA_AI_CALLS_PER_DAY,
-        },
-    }
+    payload = {"ct": ct, "text": text, "anh": anh, "cau_hinh": config.cau_hinh_gui_agent()}
     r = client.invoke_agent_runtime(
         agentRuntimeArn=config.AGENT_RUNTIME_ARN,
         runtimeSessionId=f"phongtro-{ct}-{uuid.uuid4().hex}",  # tối thiểu 33 ký tự
