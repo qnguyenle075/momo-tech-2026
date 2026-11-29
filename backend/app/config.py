@@ -37,7 +37,6 @@ SEPAY_API_KEY = _env("SEPAY_API_KEY")
 # Bảo vệ ngân sách: tài khoản Sandbox bị khóa ở 20 USD và không xem được Billing.
 BUDGET_USD = float(_env("BUDGET_USD", "10"))
 QUOTA_AI_CALLS_PER_DAY = int(_env("QUOTA_AI_CALLS_PER_DAY", "80"))  # mỗi nhà trọ / ngày
-MAX_DEMO_ACCOUNTS = int(_env("MAX_DEMO_ACCOUNTS", "300"))
 
 # Giá ước tính USD / 1 triệu token (input, output). Kiểm tra lại trên trang giá Bedrock.
 # Thứ tự quan trọng: khớp chuỗi dài trước.

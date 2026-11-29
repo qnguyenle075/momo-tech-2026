@@ -11,7 +11,7 @@ import VietQR from "./VietQR";
 
 type HoaDonCongKhai = {
   nha_tro: string;
-  demo: boolean;
+  thu_nghiem: boolean;
   hoa_don: { ma_hd: string; ky: string; phong: string; ten_nguoi_thue: string; dong: DongTien[]; tong: number; da_thu: number; trang_thai: string };
   con_lai: number;
   thanh_toan: { ngan_hang: string; bin: string; so_tk: string; ten_tk: string; so_tien: number; noi_dung: string } | null;
@@ -97,9 +97,9 @@ export default function TrangNguoiThue() {
           )}
         </div>
 
-        {d.demo && (
+        {d.thu_nghiem && (
           <p className="flex items-start gap-2 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Hóa đơn DEMO với dữ liệu giả — không chuyển tiền thật.
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Hóa đơn THỬ NGHIỆM với dữ liệu giả — không chuyển tiền thật.
           </p>
         )}
 

@@ -2,8 +2,7 @@
 Lambda handler (Function URL, payload v2). CORS do Function URL cấu hình, không xử lý ở đây.
 
 Endpoint:
-  POST /api/demo/start                 tạo nhà trọ demo riêng → token
-  POST /api/dang-ky | /api/dang-nhap   tài khoản thật
+  POST /api/dang-ky | /api/dang-nhap   tài khoản (tài khoản thử nghiệm do đội tạo bằng scripts/tai_khoan_thu.py)
   GET  /api/state                      toàn bộ dữ liệu cho giao diện chủ trọ
   POST /api/chat                       {text, anh: [s3 key]} → agent
   POST /api/upload-url                 {content_type} → presigned PUT
@@ -13,7 +12,7 @@ Endpoint:
   POST /api/ngan-hang                  cấu hình tài khoản nhận tiền (cho VietQR + SePay)
   POST /api/giao-dich/{id}/khop        {ma_hd: [..]} chủ trọ khớp tay giao dịch không có mã
   POST /api/giao-dich/{id}/bo-qua      đánh dấu không phải tiền phòng
-  POST /api/demo/tien-ve               {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập SePay (chỉ nhà trọ demo)
+  POST /api/gia-lap/tien-ve            {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập SePay (chỉ tài khoản thử nghiệm)
   GET  /api/chi-phi                    chi phí AI ước tính
   GET  /api/public/hoa-don?t=          trang người thuê
   POST /webhooks/sepay                 webhook SePay (header Authorization: Apikey <key>)
@@ -31,7 +30,7 @@ from typing import Any, Callable
 from . import auth, config, files, payments
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
-from .seed import tao_demo, tao_giao_dich_gia_lap
+from .seed import tao_giao_dich_gia_lap
 from .service import LoiNghiepVu, Service
 from .store import DynamoStore, MemoryStore, Store
 
@@ -53,7 +52,6 @@ class App:
         self.goi_agentcore = goi_agentcore  # thay được trong test
         self.routes: list[tuple[str, re.Pattern, Callable, bool]] = []
         r = self._route
-        r("POST", r"/api/demo/start", self.demo_start, False)
         r("POST", r"/api/dang-ky", self.dang_ky, False)
         r("POST", r"/api/dang-nhap", self.dang_nhap, False)
         r("GET", r"/api/state", self.state, True)
@@ -66,7 +64,7 @@ class App:
         r("POST", r"/api/ngan-hang", self.ngan_hang, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/khop", self.khop_giao_dich, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/bo-qua", self.bo_qua_giao_dich, True)
-        r("POST", r"/api/demo/tien-ve", self.demo_tien_ve, True)
+        r("POST", r"/api/gia-lap/tien-ve", self.gia_lap_tien_ve, True)
         r("GET", r"/api/chi-phi", self.chi_phi, True)
         r("GET", r"/api/public/hoa-don", self.public_hoa_don, False)
         r("POST", r"/webhooks/sepay", self.sepay, False)
@@ -110,34 +108,14 @@ class App:
 
     # ---------- tài khoản ----------
 
-    def _tao_ct(self, ten: str, demo: bool) -> str:
-        ct = uuid.uuid4().hex[:12]
-        self.svc.luu_profile(ct, {"ct": ct, "ten": ten, "demo": demo, "ngan_hang": None, "bang_gia": None})
-        return ct
-
-    def demo_start(self, req):
-        n = self.store.incr("DEMO", "COUNT", {"n": 1})["n"]
-        if n > config.MAX_DEMO_ACCOUNTS:
-            raise HttpLoi(429, "Đã đạt giới hạn số tài khoản dùng thử")
-        ct = uuid.uuid4().hex[:12]
-        tao_demo(self.svc, ct)
-        return {"token": auth.tao_token(ct), "ct": ct}
-
     def dang_ky(self, req):
         b = req["body"]
-        ten_dn = str(b["ten_dang_nhap"]).strip().lower()
-        if not re.fullmatch(r"[a-z0-9_.]{3,30}", ten_dn) or len(str(b["mat_khau"])) < 8:
-            raise LoiNghiepVu("Tên đăng nhập 3–30 ký tự (a-z, 0-9, _ .) và mật khẩu ít nhất 8 ký tự")
-        ct = uuid.uuid4().hex[:12]
-        if not self.store.put_if_absent(f"LOGIN#{ten_dn}", "-", {"ct": ct, "mk": auth.hash_mat_khau(str(b["mat_khau"]))}):
-            raise LoiNghiepVu("Tên đăng nhập đã có người dùng")
-        self.svc.luu_profile(ct, {"ct": ct, "ten": str(b.get("ten_nha_tro") or "Nhà trọ của tôi")[:80],
-                                  "demo": False, "ngan_hang": None, "bang_gia": None})
+        ct = self.svc.tao_tai_khoan(b["ten_dang_nhap"], b["mat_khau"], b.get("ten_nha_tro") or "Nhà trọ của tôi")
         return {"token": auth.tao_token(ct), "ct": ct}
 
     def dang_nhap(self, req):
         b = req["body"]
-        rec = self.store.get(f"LOGIN#{str(b['ten_dang_nhap']).strip().lower()}", "-")
+        rec = self.svc.tai_khoan(b["ten_dang_nhap"])
         if not rec or not auth.kiem_tra_mat_khau(str(b["mat_khau"]), rec["mk"]):
             raise HttpLoi(401, "Sai tên đăng nhập hoặc mật khẩu")
         return {"token": auth.tao_token(rec["ct"]), "ct": rec["ct"]}
@@ -150,7 +128,8 @@ class App:
         prof = svc.profile(ct)
         return {
             "ky_hien_tai": ky,
-            "nha_tro": {k: prof.get(k) for k in ("ten", "demo", "ngan_hang", "bang_gia")},
+            "nha_tro": {"ten": prof.get("ten"), "thu_nghiem": bool(prof.get("thu_nghiem")), "kich_ban": prof.get("kich_ban"),
+                        "ngan_hang": prof.get("ngan_hang"), "bang_gia": prof.get("bang_gia")},
             "phong": [
                 {**r, "chi_so": {l: svc.chi_so(ct, ky, r["ma"], l) for l in ("dien", "nuoc")},
                  "chi_so_truoc": {l: svc.chi_so_truoc(ct, ky, r["ma"], l) for l in ("dien", "nuoc")}}
@@ -212,8 +191,8 @@ class App:
         if not nh["so_tk"] or not nh["bin"].isdigit():
             raise LoiNghiepVu("Số tài khoản hoặc mã ngân hàng không hợp lệ")
         prof = self.svc.profile(ct)
-        if prof.get("demo"):
-            raise LoiNghiepVu("Nhà trọ demo dùng tài khoản ngân hàng giả")
+        if prof.get("thu_nghiem"):
+            raise LoiNghiepVu("Tài khoản thử nghiệm dùng tài khoản ngân hàng giả")
         prof["ngan_hang"] = nh
         self.svc.luu_profile(ct, prof)
         self.store.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
@@ -228,10 +207,10 @@ class App:
     def bo_qua_giao_dich(self, req, id):
         return {"giao_dich": self.svc.bo_qua_giao_dich(req["ct"], id)}
 
-    def demo_tien_ve(self, req):
+    def gia_lap_tien_ve(self, req):
         ct, svc = req["ct"], self.svc
-        if not svc.profile(ct).get("demo"):
-            raise HttpLoi(403, "Chỉ nhà trọ demo mới giả lập được tiền về")
+        if not svc.profile(ct).get("thu_nghiem"):
+            raise HttpLoi(403, "Chỉ tài khoản thử nghiệm mới giả lập được tiền về")
         gd = tao_giao_dich_gia_lap(svc, ct, req["body"].get("kieu", "dung_ma"), req["body"].get("phong"))
         return payments.nhan_tien(svc, ct, gd)
 
@@ -252,7 +231,7 @@ class App:
         nh = prof.get("ngan_hang") or {}
         con_lai = hd["tong"] - hd["da_thu"]
         return {
-            "nha_tro": prof.get("ten"), "demo": prof.get("demo", False),
+            "nha_tro": prof.get("ten"), "thu_nghiem": bool(prof.get("thu_nghiem")),
             "hoa_don": {k: hd[k] for k in ("ma_hd", "ky", "phong", "ten_nguoi_thue", "dong", "tong", "da_thu", "trang_thai")},
             "con_lai": con_lai,
             "thanh_toan": {

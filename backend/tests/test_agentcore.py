@@ -5,12 +5,12 @@ import pytest
 
 from app import config
 from tests.fakes import goi_tool, tra_loi
-from tests.tro_giup import call, demo
+from tests.tro_giup import call, tai_khoan_thu
 
 
 def test_dung_agentcore_khi_co_arn(ctx, monkeypatch):
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     monkeypatch.setattr(config, "AGENT_RUNTIME_ARN", "arn:aws:bedrock-agentcore:us-east-1:1:runtime/x")
     nhan = {}
 
@@ -26,7 +26,7 @@ def test_dung_agentcore_khi_co_arn(ctx, monkeypatch):
 
 def test_agentcore_loi_thi_chay_trong_lambda(ctx, monkeypatch):
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     monkeypatch.setattr(config, "AGENT_RUNTIME_ARN", "arn:x")
 
     def hong(*a):
@@ -40,7 +40,7 @@ def test_agentcore_loi_thi_chay_trong_lambda(ctx, monkeypatch):
 
 def test_agentcore_bao_loi_nghiep_vu(ctx, monkeypatch):
     app, _ = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     monkeypatch.setattr(config, "AGENT_RUNTIME_ARN", "arn:x")
     app.goi_agentcore = lambda *a: {"ok": False, "status": 429, "loi": "Hết lượt"}
     st, r = call(app, "POST", "/api/chat", {"text": "x"}, tok)
@@ -61,13 +61,13 @@ def test_entrypoint_agentcore(monkeypatch):
 
     from app import store as store_mod
     from app.ai import AI
-    from app.seed import tao_demo
+    from app.seed import dung_kich_ban
     from app.service import Service
     from tests.fakes import FakeBedrock
 
     mem = store_mod.MemoryStore()
     monkeypatch.setattr(store_mod, "DynamoStore", lambda name: mem)
-    tao_demo(Service(mem), "ctdemo")
+    dung_kich_ban(Service(mem), "ctthu", "co_du_lieu")
     fake = FakeBedrock(goi_tool("tra_cuu_cong_no", {}), tra_loi("P2, P5 còn nợ"))
     monkeypatch.setattr(AI, "client", property(lambda self: fake))
 
@@ -75,7 +75,7 @@ def test_entrypoint_agentcore(monkeypatch):
     import agentcore_app
 
     agentcore_app._CACHE.clear()
-    kq = agentcore_app.invoke({"ct": "ctdemo", "text": "ai còn nợ", "cau_hinh": {"TABLE_NAME": "bang-test"}})
+    kq = agentcore_app.invoke({"ct": "ctthu", "text": "ai còn nợ", "cau_hinh": {"TABLE_NAME": "bang-test"}})
     assert kq["ok"] and kq["chay_tren"] == "agentcore" and kq["tool"] == ["tra_cuu_cong_no"]
     assert config.TABLE_NAME == "bang-test"
     monkeypatch.setattr(config, "TABLE_NAME", "")

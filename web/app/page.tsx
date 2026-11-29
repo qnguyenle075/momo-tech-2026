@@ -123,7 +123,7 @@ export default function Home() {
       </section>
 
       <footer className="py-8 text-center text-sm text-stone-500">
-        Bài dự thi MoMo Tech Contest 2026 · Dữ liệu demo hoàn toàn là dữ liệu giả
+        Bài dự thi MoMo Tech Contest 2026 · Dữ liệu trong các tài khoản thử nghiệm là dữ liệu giả
         <br />
         Amazon Nova · Amazon Bedrock AgentCore · AWS Lambda · DynamoDB
       </footer>

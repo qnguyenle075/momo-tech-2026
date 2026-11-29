@@ -7,7 +7,7 @@ Chủ trọ chụp ảnh đồng hồ điện và nhắn tin tiếng Việt tự
 ## Dùng thử
 
 - **Link sản phẩm:** https://momo-tech-2026.vercel.app
-- **Tài khoản:** bấm **"Dùng thử ngay"** — không cần mật khẩu. Mỗi lần bấm tạo một nhà trọ demo riêng (6 phòng, 2 kỳ dữ liệu giả).
+- **Tài khoản:** đăng nhập bằng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (đã có sẵn nhà trọ 6 phòng, 2 kỳ dữ liệu giả và nút giả lập tiền về), hoặc tự đăng ký để bắt đầu từ nhà trọ trống. Tài khoản thử nghiệm do đội tạo bằng `backend/scripts/tai_khoan_thu.py`.
 
 Kịch bản thử nhanh:
 1. Trong khung chat, chọn ảnh đồng hồ mẫu của một phòng rồi gửi. Bản nháp chỉ số hiện ra để duyệt.
@@ -54,7 +54,7 @@ Cần Python ≥ 3.12 với [uv](https://docs.astral.sh/uv/), và Node.js. Khôn
 # 1. API (dữ liệu trong bộ nhớ, AI giả theo quy tắc — chỉ để thử giao diện)
 cd backend
 uv sync
-uv run python scripts/dev_server.py        # http://localhost:8787
+uv run python scripts/dev_server.py        # http://localhost:8787, in sẵn 2 tài khoản thử nghiệm + mật khẩu
 
 # 2. Giao diện (cửa sổ khác)
 cd web
@@ -130,7 +130,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 ## Dịch vụ bên thứ ba
 
-- **SePay:** gửi webhook khi tài khoản ngân hàng của chủ trọ có tiền vào. Dữ liệu đi qua SePay: ngân hàng, số tài khoản, thời gian, số tiền, nội dung chuyển khoản, mã tham chiếu. Nhà trọ demo dùng nút giả lập, không qua SePay.
+- **SePay:** gửi webhook khi tài khoản ngân hàng của chủ trọ có tiền vào. Dữ liệu đi qua SePay: ngân hàng, số tài khoản, thời gian, số tiền, nội dung chuyển khoản, mã tham chiếu. Tài khoản thử nghiệm dùng nút giả lập, không qua SePay.
   **[NHÓM XÁC NHẬN]** Ghi rõ đã đăng ký và thử với tài khoản SePay thật hay chưa.
 - **DeepSeek API:** ảnh gửi trong chat được chuyển tới máy chủ DeepSeek để đọc chỉ số.
 - **Vercel:** phục vụ giao diện tĩnh.
@@ -141,7 +141,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 ## Dữ liệu
 
-- Dữ liệu nhà trọ demo (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo.
+- Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo.
 - Ảnh đồng hồ trong `demo-data/benchmark/` và `web/public/mau/`.
   **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng) trước khi nộp.
 

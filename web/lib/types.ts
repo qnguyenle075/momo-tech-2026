@@ -45,7 +45,7 @@ export type GiaoDich = {
 export type TinNhan = { role: "user" | "assistant"; text: string };
 export type State = {
   ky_hien_tai: string;
-  nha_tro: { ten: string; demo: boolean; ngan_hang: Record<string, string> | null; bang_gia: Record<string, unknown> | null };
+  nha_tro: { ten: string; thu_nghiem: boolean; kich_ban: string | null; ngan_hang: Record<string, string> | null; bang_gia: Record<string, unknown> | null };
   phong: Phong[];
   ban_nhap: BanNhap[];
   hoa_don: HoaDon[];

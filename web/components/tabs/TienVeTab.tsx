@@ -14,7 +14,7 @@ const GIA_LAP = [
   ["khong_ma", "Quên ghi nội dung"],
 ] as const;
 
-const NGUON = { sepay: "SePay", gia_lap: "giả lập", demo: "dữ liệu mẫu" } as Record<string, string>;
+const NGUON = { sepay: "SePay", gia_lap: "giả lập", mau: "dữ liệu mẫu" } as Record<string, string>;
 
 function TrangThaiGD({ g }: { g: GiaoDich }) {
   if (g.trang_thai === "da_khop") return <Badge tone="green">{g.khop_boi === "chu_tro" ? "Đã khớp tay" : "Đã khớp"}</Badge>;
@@ -108,7 +108,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
     setDang(kieu);
     setLoi("");
     try {
-      await api("/api/demo/tien-ve", { body: { kieu } });
+      await api("/api/gia-lap/tien-ve", { body: { kieu } });
       await onXong();
     } catch (e) {
       setLoi((e as Error).message);
@@ -119,7 +119,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
 
   return (
     <div className="space-y-4">
-      {state.nha_tro.demo && (
+      {state.nha_tro.thu_nghiem && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
           <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>
           <p className="text-xs text-sky-800/80">

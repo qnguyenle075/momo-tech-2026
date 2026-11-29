@@ -20,6 +20,7 @@ Sơ đồ khóa (pk / sk):
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Callable
@@ -27,6 +28,7 @@ from typing import Callable
 import billing
 from billing import BangGia, BillingError, CachTinhNuoc, ChiSo, DauVaoHoaDon, DieuChinh, KieuLamTron, PhiCoDinh
 
+from . import auth
 from . import ky as K
 from .store import Store
 
@@ -93,6 +95,22 @@ class Service:
 
     def luu_profile(self, ct: str, p: dict) -> None:
         self.s.put(_pk(ct), "PROFILE", p)
+
+    # ---------- tài khoản ----------
+
+    def tao_tai_khoan(self, ten_dn: str, mat_khau: str, ten_nha_tro: str) -> str:
+        """Tạo tài khoản đăng nhập + profile nhà trọ trống. Trả `ct`."""
+        ten_dn, mat_khau = str(ten_dn).strip().lower(), str(mat_khau)
+        if not re.fullmatch(r"[a-z0-9_.]{3,30}", ten_dn) or len(mat_khau) < 8:
+            raise LoiNghiepVu("Tên đăng nhập 3–30 ký tự (a-z, 0-9, _ .) và mật khẩu ít nhất 8 ký tự")
+        ct = _id()
+        if not self.s.put_if_absent(f"LOGIN#{ten_dn}", "-", {"ct": ct, "mk": auth.hash_mat_khau(mat_khau)}):
+            raise LoiNghiepVu("Tên đăng nhập đã có người dùng")
+        self.luu_profile(ct, {"ct": ct, "ten": str(ten_nha_tro)[:80], "ngan_hang": None, "bang_gia": None})
+        return ct
+
+    def tai_khoan(self, ten_dn: str) -> dict | None:
+        return self.s.get(f"LOGIN#{str(ten_dn).strip().lower()}", "-")
 
     def bang_gia(self, ct: str) -> BangGia | None:
         d = self.profile(ct).get("bang_gia")

@@ -117,9 +117,9 @@ export default function Dashboard() {
             <p className="truncate font-semibold leading-tight">{state.nha_tro.ten}</p>
             <p className="flex items-center gap-1.5 text-xs text-stone-500">
               Kỳ {tenKy(state.ky_hien_tai).toLowerCase()}
-              {state.nha_tro.demo && (
+              {state.nha_tro.thu_nghiem && (
                 <Badge tone="amber" className="py-0 text-[10px]">
-                  DEMO · dữ liệu giả
+                  THỬ NGHIỆM · dữ liệu giả
                 </Badge>
               )}
             </p>

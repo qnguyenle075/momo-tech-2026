@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from app import payments
-from app.seed import tao_demo
+from app.seed import dung_kich_ban
 from app.service import LoiNghiepVu, Service
 from app.store import MemoryStore
 
@@ -19,9 +19,9 @@ def _gd(noi_dung: str, so_tien: int, id: str | None = None) -> dict:
 @pytest.fixture
 def svc():
     s = Service(MemoryStore())
-    tao_demo(s, "ct1")
-    tao_demo(s, "ct2")
-    # P2 của ct1: nợ kỳ trước (dữ liệu demo) + lập thêm hóa đơn kỳ hiện tại → nợ 2 kỳ
+    dung_kich_ban(s, "ct1", "co_du_lieu")
+    dung_kich_ban(s, "ct2", "co_du_lieu")
+    # P2 của ct1: nợ kỳ trước (kịch bản co_du_lieu) + lập thêm hóa đơn kỳ hiện tại → nợ 2 kỳ
     ky = s.ky_hien_tai()
     d = s.de_xuat_chi_so("ct1", "P2", "dien", s.chi_so_truoc("ct1", ky, "P2", "dien") + 80)
     s.duyet_nhap("ct1", d["id"])

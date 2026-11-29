@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.seed import tao_demo
+from app.seed import dung_kich_ban
 from app.service import LoiNghiepVu, Service
 from app.store import MemoryStore
 
@@ -10,7 +10,7 @@ from app.store import MemoryStore
 @pytest.fixture
 def svc():
     s = Service(MemoryStore())
-    tao_demo(s, "ct1")
+    dung_kich_ban(s, "ct1", "co_du_lieu")
     return s
 
 

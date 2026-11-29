@@ -1,14 +1,19 @@
 """
-Dữ liệu demo cho giám khảo: mỗi lần bấm "Dùng thử" tạo MỘT nhà trọ riêng, toàn bộ là dữ liệu giả.
-- 6 phòng, 2 kỳ trước đã có chỉ số và hóa đơn (phần lớn đã thu, P2 còn nợ, P5 trả thiếu).
-- Kỳ hiện tại CHƯA có chỉ số: giám khảo tự gửi ảnh đồng hồ, lập hóa đơn, giả lập tiền về.
+Tài khoản thử nghiệm do đội tạo (script `scripts/tai_khoan_thu.py`), toàn bộ là dữ liệu giả.
+- Mỗi kịch bản trong `KICH_BAN` điền dữ liệu ban đầu cho một nhà trọ:
+  `trong` (nhà trọ trống) và `co_du_lieu` (6 phòng, 2 kỳ trước đã có chỉ số và hóa đơn,
+  P2 còn nợ, P5 trả thiếu; kỳ hiện tại CHƯA có chỉ số).
+- `tao_tai_khoan_thu`: tạo tài khoản mới, hoặc xóa sạch dữ liệu rồi điền lại (giữ `ct` và mật khẩu).
+- Profile có cờ `thu_nghiem`: chỉ cờ này mới bật nút giả lập tiền về.
 - `tao_giao_dich_gia_lap`: dựng giao dịch "tiền về" giả cho nút giả lập (thay cho webhook SePay).
 """
 
 from __future__ import annotations
 
+import secrets
 import unicodedata
 import uuid
+from typing import Callable
 
 from . import ky as K
 from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
@@ -40,12 +45,21 @@ BANG_GIA = {
 }
 
 
-def tao_demo(svc: Service, ct: str) -> None:
-    svc.luu_profile(ct, {
-        "ct": ct, "ten": "Nhà trọ Demo Hoa Mai", "demo": True,
-        "ngan_hang": {"bin": "970422", "ten_ngan_hang": "MB Bank", "so_tk": "0000000000", "ten_tk": "NHA TRO DEMO"},
-        "bang_gia": BANG_GIA,
-    })
+NGAN_HANG_GIA = {"bin": "970422", "ten_ngan_hang": "MB Bank", "so_tk": "0000000000", "ten_tk": "NHA TRO THU NGHIEM"}
+
+
+def _profile(svc: Service, ct: str, kich_ban: str, ten: str, bang_gia: dict | None) -> None:
+    # Không ghi ACCT#: tài khoản giả không được nhận webhook SePay.
+    svc.luu_profile(ct, {"ct": ct, "ten": ten, "thu_nghiem": True, "kich_ban": kich_ban,
+                         "ngan_hang": dict(NGAN_HANG_GIA), "bang_gia": bang_gia})
+
+
+def _trong(svc: Service, ct: str) -> None:
+    _profile(svc, ct, "trong", "Nhà trọ thử nghiệm", None)
+
+
+def _co_du_lieu(svc: Service, ct: str) -> None:
+    _profile(svc, ct, "co_du_lieu", "Nhà trọ Hoa Mai (thử nghiệm)", dict(BANG_GIA))
     k_nay = svc.ky_hien_tai()
     k1 = K.ky_truoc(k_nay)
     k2 = K.ky_truoc(k1)
@@ -68,10 +82,56 @@ def tao_demo(svc: Service, ct: str) -> None:
                 continue
             so_tien = hd["tong"] - (500_000 if ky == k1 and hd["phong"] == "P5" else 0)
             svc.xu_ly_giao_dich(ct, {
-                "id": f"demo-{uuid.uuid4().hex[:10]}", "nguon": "demo", "ngan_hang": "MB Bank",
+                "id": f"mau-{uuid.uuid4().hex[:10]}", "nguon": "mau", "ngan_hang": "MB Bank",
                 "so_tk": "0000000000", "thoi_gian": f"{ky}-05 09:00:00", "so_tien": so_tien,
                 "noi_dung": f"{hd['ma_hd']} {hd['ten_nguoi_thue']} chuyen tien phong", "ma_tham_chieu": None,
             })
+
+
+KICH_BAN: dict[str, Callable[[Service, str], None]] = {"trong": _trong, "co_du_lieu": _co_du_lieu}
+
+
+def _kiem_tra_kich_ban(kich_ban: str) -> None:
+    if kich_ban not in KICH_BAN:
+        raise LoiNghiepVu(f"Kịch bản không hợp lệ: {kich_ban} (có: {', '.join(sorted(KICH_BAN))})")
+
+
+def dung_kich_ban(svc: Service, ct: str, kich_ban: str) -> None:
+    _kiem_tra_kich_ban(kich_ban)
+    KICH_BAN[kich_ban](svc, ct)
+
+
+def xoa_du_lieu_nha_tro(svc: Service, ct: str) -> None:
+    """Xóa dữ liệu của nhà trọ `ct`, kể cả khóa tra cứu mã hóa đơn và link hóa đơn. Giữ tài khoản đăng nhập và profile."""
+    for hd in svc.hoa_dons(ct):
+        svc.s.delete(f"MAHD#{hd['ma_hd']}", "-")
+        svc.s.delete(f"TOKEN#{hd['token']}", "-")
+    for sk in svc.s.keys(f"CT#{ct}"):
+        if sk != "PROFILE":  # giữ lại để script bị ngắt giữa chừng vẫn chạy lại được; kịch bản ghi đè profile
+            svc.s.delete(f"CT#{ct}", sk)
+
+
+def tao_mat_khau() -> str:
+    """12 ký tự, bỏ các ký tự dễ nhầm khi gõ lại từ giấy (l, i, o, 0, 1, dấu gạch)."""
+    return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12))
+
+
+def tao_tai_khoan_thu(svc: Service, ten_dn: str, kich_ban: str) -> dict:
+    """Tạo tài khoản thử nghiệm mới, hoặc làm mới dữ liệu nếu tên đã có (giữ `ct` và mật khẩu)."""
+    _kiem_tra_kich_ban(kich_ban)  # báo lỗi trước khi ghi gì
+    ten_dn = str(ten_dn).strip().lower()
+    rec = svc.tai_khoan(ten_dn)
+    if rec is None:
+        mat_khau = tao_mat_khau()
+        ct = svc.tao_tai_khoan(ten_dn, mat_khau, "")
+        dung_kich_ban(svc, ct, kich_ban)
+        return {"ct": ct, "ten_dang_nhap": ten_dn, "mat_khau": mat_khau, "lam_moi": False}
+    ct = rec["ct"]
+    if not (svc.s.get(f"CT#{ct}", "PROFILE") or {}).get("thu_nghiem"):
+        raise LoiNghiepVu(f"Tài khoản {ten_dn} không phải tài khoản thử nghiệm, không làm mới")
+    xoa_du_lieu_nha_tro(svc, ct)
+    dung_kich_ban(svc, ct, kich_ban)
+    return {"ct": ct, "ten_dang_nhap": ten_dn, "mat_khau": None, "lam_moi": True}
 
 
 KIEU_GIA_LAP = ("dung_ma", "thieu", "gop", "khong_ma")

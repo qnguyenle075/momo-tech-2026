@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 102 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
+> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 118 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file; bỏ demo, thêm tài khoản thử nghiệm), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
 
 ---
 
@@ -118,7 +118,7 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 | ~~D3~~ | ~~Đối soát biên lai~~ | **Bỏ 29/11**: SePay đã báo tiền về thật | — |
 | ~~D4~~ | ~~Cảnh báo biên lai nghi giả~~ | **Bỏ 29/11** cùng D3 | — |
 | D5 | Tự động xác nhận tiền về qua **SePay** | SePay gửi webhook khi tài khoản chủ trọ có tiền vào. **Code khớp trước** theo mã hóa đơn trong nội dung chuyển khoản. Nhiều mã (trả gộp) → chia tiền từ kỳ cũ trước (`billing.phan_bo_tien`); trả thiếu/thừa được ghi chú. Không có mã → "Chưa khớp", chủ trọ **khớp tay** (chọn hóa đơn) hoặc **bỏ qua** (không phải tiền phòng). **Không dùng AI** | P0 |
-| D6 | Nút "Giả lập tiền về" | Gửi webhook giả có cùng cấu trúc SePay, để giám khảo thử mà không cần chuyển tiền thật. Chỉ bật cho tài khoản demo | P0 |
+| D6 | Nút "Giả lập tiền về" | Gửi webhook giả có cùng cấu trúc SePay, để giám khảo thử mà không cần chuyển tiền thật. Chỉ bật cho tài khoản thử nghiệm (do đội tạo bằng script) | P0 |
 | D7 | Đối soát từ sao kê hoặc tin nhắn biến động số dư dán tay | Đường lui khi không dùng SePay: khớp hàng loạt như D5 | P2 |
 
 ### E. Trợ lý cho chủ trọ
@@ -272,7 +272,7 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
 ### 7.4 Cấu trúc thư mục (dự kiến)
 ```
 /web                    Next.js 16 static export (TypeScript, Tailwind)     ✅
-  /app/page.tsx         trang giới thiệu + nút "Dùng thử"
+  /app/page.tsx         trang giới thiệu + đăng nhập / đăng ký
   /app/app              giao diện chủ trọ (chat + ảnh, bản nháp, tab)
   /app/hoa-don          trang người thuê (?t=token): hóa đơn, VietQR
   /components, /lib     UI (tabs/: mỗi tab một file); api.ts gọi API, types.ts, format.ts
@@ -280,9 +280,9 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
   /billing              Hàm tính tiền thuần + kiểm tra chỉ số + mã hóa đơn   ✅
   /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
                         ai (gọi Bedrock + chặn ngân sách), payments (SePay, khớp bằng code),
-                        seed (nhà trọ demo), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
-  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 102 test (conftest.py + một file mỗi mảng)
-  /scripts              benchmark_models.py (T1), dev_server.py (chạy local) ✅
+                        seed (kịch bản tài khoản thử nghiệm), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
+  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 118 test (conftest.py + một file mỗi mảng)
+  /scripts              benchmark_models.py (T1), dev_server.py (chạy local), tai_khoan_thu.py (tạo tài khoản thử nghiệm) ✅
 /infra                  Script chạy trong CloudShell                        ✅ check_permissions.sh, deploy.sh
 /demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark
 /docs                   slide, hướng dẫn 1 trang, kịch bản video
@@ -356,7 +356,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 - **Ngân sách nội bộ:** tổng chi phí AI dự kiến cho cả cuộc thi dưới **8 USD**, để dành phần còn lại cho Lambda, AgentCore, S3, CloudWatch và sai số ước tính. **Cầu dao cứng** ở mức 10 USD ước tính.
 - Mặc định dùng mô hình nhỏ. Giới hạn `max_tokens`. Thu nhỏ ảnh trước khi gửi cho mô hình.
 - Cache theo hash ảnh và hash câu hỏi.
-- Rate limit theo phiên và IP. Riêng tài khoản demo của giám khảo có quota riêng.
+- Rate limit theo phiên và IP. Riêng tài khoản thử nghiệm của giám khảo có quota riêng.
 - **Cầu dao:** khi chi phí hoặc số lượt gọi trong ngày vượt ngưỡng, chuyển sang chế độ demo dùng kết quả có sẵn, không để sập.
 - Có sẵn các nút "Thử kịch bản mẫu" để giám khảo trải nghiệm nhanh mà ít tốn lượt gọi.
 
@@ -366,7 +366,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 - Thông tin xác thực AWS chỉ nằm ở backend, quyền IAM tối thiểu. **Không bao giờ commit secret** (`.env` phải có trong `.gitignore`).
 - Link hóa đơn dùng token ngẫu nhiên dài, không đoán được.
 - Ảnh lưu trên S3 dạng private, chỉ truy cập qua presigned URL.
-- Webhook SePay phải được xác thực và chống trùng (xem 7.3). Endpoint giả lập (D6) **chỉ hoạt động với nhà trọ demo**, không thể đánh dấu "đã thu" cho dữ liệu thật.
+- Webhook SePay phải được xác thực và chống trùng (xem 7.3). Endpoint giả lập (D6) **chỉ hoạt động với tài khoản thử nghiệm** (cờ `thu_nghiem`, chỉ đội tạo được bằng script), không thể đánh dấu "đã thu" cho dữ liệu thật.
 - Dữ liệu giao dịch ngân hàng đi qua SePay (bên thứ ba). Phải nêu điều này trong README và trong giao diện khi chủ trọ liên kết tài khoản.
 - **Chỉ dùng dữ liệu demo tự tạo**: tên giả, số điện thoại giả, ảnh đồng hồ tự chụp. Không dùng dữ liệu người thật. Khai báo điều này trong README.
 - Mô hình chạy qua Bedrock, nên dữ liệu không rời khỏi AWS. Đây là luận điểm nên đưa vào slide.
@@ -374,7 +374,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 ---
 
 ## 11. Yêu cầu README nộp bài (checklist)
-- [ ] Giới thiệu ngắn, link sản phẩm, tài khoản demo
+- [ ] Giới thiệu ngắn, link sản phẩm, tài khoản thử nghiệm
 - [ ] Cách chạy ở máy local và cách deploy
 - [ ] Công nghệ sử dụng
 - [ ] **Tài sản có sẵn** (code, template, boilerplate có từ trước 20/11/2026). Ghi "Không có" nếu không có
@@ -389,7 +389,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 
 ## 12. Kế hoạch demo
 
-**Tài khoản demo cho giám khảo:** nhà trọ mẫu 6 phòng, dữ liệu 2–3 tháng, có sẵn ảnh đồng hồ mẫu. Có nút **"Giả lập tiền về"** gồm 4 kiểu: đúng mã, trả thiếu, trả gộp 2 tháng (cần lập hóa đơn tháng này trước), quên ghi nội dung (để chủ trọ khớp tay).
+**Tài khoản cho giám khảo:** các tài khoản thử nghiệm (`giamkhao1`…) do đội tạo bằng `backend/scripts/tai_khoan_thu.py`, theo kịch bản `co_du_lieu` (6 phòng, 2 kỳ dữ liệu, có sẵn ảnh đồng hồ mẫu) hoặc `trong` (nhà trọ trống). Mật khẩu ghi trong hướng dẫn 1 trang, không ghi vào repo. Lần chạy cuối phải trong khoảng 01/12–03/12 (xem 17.5). Có nút **"Giả lập tiền về"** gồm 4 kiểu: đúng mã, trả thiếu, trả gộp 2 tháng (cần lập hóa đơn tháng này trước), quên ghi nội dung (để chủ trọ khớp tay).
 
 **Kịch bản video (tối đa 3:00):**
 | Thời gian | Nội dung |
@@ -447,12 +447,13 @@ Việc đang mở:
 | 28/11/2026 | Lưu trữ: DynamoDB + S3, cấp quyền bằng resource policy. API: Lambda Function URL. Frontend: Next.js static export (sau đó chốt host trên Vercel, xem dòng dưới) | Đã kiểm chứng bằng `check_permissions.sh`; không cần tạo IAM role |
 | 28/11/2026 | ~~Agent chạy trong Lambda~~ → **Agent chạy trên AgentCore Runtime**, Lambda gọi qua resource-based policy, tự chạy trong Lambda nếu AgentCore lỗi | BTC gửi tài liệu AgentCore; AgentCore Runtime hỗ trợ resource-based policy (đã tra tài liệu AWS), cùng cách đã kiểm chứng với DynamoDB và S3 |
 | 28/11/2026 | Frontend: Next.js static export, deploy trên **Vercel** (kết nối repo GitHub) | Mỗi lần push là tự cập nhật, nhanh hơn build trong CloudShell. **Phải tắt tự deploy trước 23:59 ngày 03/12** |
-| 28/11/2026 | Nút "Dùng thử" tạo cho mỗi giám khảo một nhà trọ demo riêng (6 phòng, 2 kỳ dữ liệu giả); giới hạn 300 tài khoản demo, 80 lượt AI/ngày/nhà trọ | Các giám khảo không giẫm lên dữ liệu của nhau; vẫn giữ được ngân sách |
+| 28/11/2026 | ~~Nút "Dùng thử" tạo cho mỗi giám khảo một nhà trọ demo riêng (6 phòng, 2 kỳ dữ liệu giả); giới hạn 300 tài khoản demo, 80 lượt AI/ngày/nhà trọ~~ (29/11: thay bằng tài khoản thử nghiệm, xem dòng bên dưới) | Các giám khảo không giẫm lên dữ liệu của nhau; vẫn giữ được ngân sách |
 | 28/11/2026 | Ảnh được đọc trước bằng mô hình thị giác (1 lần, có cache); agent chỉ nhận kết quả dạng chữ. Frontend thu nhỏ ảnh còn ≤1600px trước khi tải lên | Giảm token, giảm chi phí, agent đơn giản hơn |
 | 28/11/2026 | VietQR: dùng ảnh QR từ `img.vietqr.io` (T4) | Nhanh nhất; cần kiểm tra điều khoản sử dụng trước khi nộp |
 | 28/11/2026 | Tên tạm trên giao diện: **"Trọ Nhàn"** (T5 vẫn mở) | Cần một tên để hiển thị; đổi được ở `web/app/layout.tsx` và `web/app/page.tsx` |
 | 28/11/2026 | Dùng SePay để xác nhận tiền về. Code khớp trước, AI xử lý ca khó; biên lai được đối chiếu với giao dịch thật; có nút giả lập cho giám khảo | Có nguồn xác nhận tiền thật, cảnh báo biên lai giả đáng tin hơn, AI vẫn giữ vai trò cốt lõi |
 | 29/11/2026 | **Khớp tiền về chỉ bằng code; bỏ AI khớp và bỏ biên lai.** Nhiều mã → chia từ kỳ cũ trước; không có mã → chủ trọ khớp tay hoặc bỏ qua | VietQR điền sẵn mã hóa đơn nên code khớp gần hết; SePay báo tiền thật nên biên lai thừa. Webhook không còn gọi AI (đáp ứng giới hạn 30 giây). Đánh đổi: mất tính năng cảnh báo biên lai giả (chủ đề Chống lừa đảo) |
+| 29/11/2026 | **Bỏ nút "Dùng thử" và nhà trọ demo công khai.** Trang chủ chỉ còn Đăng nhập / Đăng ký (nhà trọ trống). Đội tạo tài khoản thử nghiệm có mật khẩu bằng script CloudShell, theo kịch bản dữ liệu (`trong`, `co_du_lieu`), làm mới được. Giả lập tiền về chỉ cho tài khoản thử nghiệm | Demo không có mật khẩu: thoát ra hoặc đổi máy là mất đường vào. Vẫn cần giám khảo thử trọn luồng (kể cả tiền về khi chưa có SePay) mà không để giao dịch giả lẫn vào dữ liệu thật. Đánh đổi: vẫn giữ code dựng dữ liệu; sau 03/12 không làm mới được |
 
 ---
 
@@ -513,7 +514,11 @@ Việc đang mở:
 1. Sửa code ở máy → `cd backend && uv run pytest` (phải xanh) → `cd web && npx tsc --noEmit && npx eslint .`
 2. Push lên `main` → Vercel tự cập nhật giao diện.
 3. CloudShell: `cd ~/momo-tech-2026 && git pull && bash infra/deploy_agentcore.sh` (deploy agent + tự chạy `deploy.sh` cho Lambda). Chỉ sửa giao diện thì không cần bước này.
-4. Thử trên link Vercel, bấm "Dùng thử ngay" (mỗi lần tạo một nhà trọ demo riêng).
+4. Thử trên link Vercel, đăng nhập bằng một tài khoản thử nghiệm.
+- **Tạo / làm mới tài khoản thử nghiệm** (CloudShell): `cd ~/momo-tech-2026/backend && TABLE_NAME=phongtro-data python3 scripts/tai_khoan_thu.py --ten giamkhao1 --kich-ban co_du_lieu`. Kịch bản: `co_du_lieu`, `trong`. Tạo mới thì script in mật khẩu (chỉ in một lần); chạy lại với tên đã có thì xóa dữ liệu và điền lại, mật khẩu giữ nguyên. Script từ chối tài khoản không phải thử nghiệm. Mật khẩu 12 ký tự, đã bỏ các ký tự dễ nhầm (l, i, o, 0, 1).
+  - **Lần đầu chạy trên DynamoDB thật, thử trước bằng một tên bỏ đi** (ví dụ `thu_khoi_dong`): chạy 2 lần (tạo rồi làm mới), đăng nhập xem dữ liệu, rồi mới tạo tài khoản giám khảo.
+  - Tạo **mỗi giám khảo một tài khoản** (`giamkhao1`…`giamkhaoN`) để không giẫm lên dữ liệu của nhau.
+- Ở máy local, `dev_server.py` tự tạo 2 tài khoản thử nghiệm `thu_du_lieu` và `thu_trong`, in mật khẩu khi khởi động.
 - Làm giao diện không cần AWS: `cd backend && uv run python scripts/dev_server.py` + `web/.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787` + `npm run dev`. AI ở chế độ này là **AI GIẢ** (regex), chỉ để làm UI.
 - Đo mô hình: `python3 scripts/benchmark_models.py --chi-anh --presets ds+ds-think` (trong CloudShell, cần `export DEEPSEEK_API_KEY`). 10 ảnh đồng hồ thật + đáp án ở `demo-data/benchmark/` và `backend/scripts/benchmark_cases.json`.
 
@@ -555,3 +560,4 @@ Việc đang mở:
 4. Slide ≤ 10 trang PDF, hướng dẫn 1 trang A4 PDF (có link + cách dùng thử), video ≤ 3 phút MP4.
 5. **Trước 23:59 ngày 03/12:** tắt Git auto-deploy trên Vercel; không chạy lại script deploy nào nữa (luật cuộc thi).
 6. Trước 15/12: sao lưu code và dữ liệu (T9).
+7. Tạo / làm mới tài khoản giám khảo lần cuối **trong khoảng 01/12 đến 23:59 ngày 03/12** (sau khi sang tháng 12): kịch bản `co_du_lieu` lấy 2 kỳ trước tính từ tháng lúc chạy script, chạy ở tháng 11 thì giám khảo sẽ thấy kỳ 12 mà dữ liệu chỉ có tháng 9 và 10. Sau 03/12 không chạy `tai_khoan_thu.py` nữa.

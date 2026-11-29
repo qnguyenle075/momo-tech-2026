@@ -2,12 +2,12 @@
 
 from app import auth
 from tests.fakes import doc_dong_ho, goi_tool, tra_loi
-from tests.tro_giup import call, demo, duyet_het
+from tests.tro_giup import call, tai_khoan_thu, duyet_het
 
 
 def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _, s = call(app, "GET", "/api/state", token=tok)
 
     # 1. Gửi ảnh đồng hồ phòng 1: mô hình thị giác đọc → agent ghi chỉ số (nháp)
@@ -53,7 +53,7 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
 
     # 5. Tiền về đúng mã → tự khớp, không gọi AI
     n_calls = len(bedrock.calls)
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma", "phong": "P1"}, tok)
+    st, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "dung_ma", "phong": "P1"}, tok)
     assert st == 200, r
     assert r["giao_dich"]["trang_thai"] == "da_khop" and len(bedrock.calls) == n_calls
 
@@ -61,7 +61,7 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     _, s = call(app, "GET", "/api/state", token=tok)
     hd_p4 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P4")
     n_calls = len(bedrock.calls)
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma", "phong": "4"}, tok)
+    st, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "khong_ma", "phong": "4"}, tok)
     assert st == 200, r
     assert r["giao_dich"]["trang_thai"] == "chua_khop" and len(bedrock.calls) == n_calls
     st, r = call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [hd_p4["ma_hd"]]}, tok)
@@ -70,5 +70,5 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     assert next(h for h in s["hoa_don"] if h["ma_hd"] == hd_p4["ma_hd"])["trang_thai"] == "da_thu"
 
     # 7. Trả thiếu → thu một phần
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "thieu", "phong": "P6"}, tok)
+    st, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "thieu", "phong": "P6"}, tok)
     assert "thiếu" in r["giao_dich"]["ghi_chu"]

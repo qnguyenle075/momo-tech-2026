@@ -1,7 +1,7 @@
 """API tiền về: webhook SePay, giả lập, khớp tay, trang người thuê."""
 
 from app import auth, config
-from tests.tro_giup import call, demo, duyet_het
+from tests.tro_giup import call, tai_khoan_thu, duyet_het
 
 
 def test_sepay_webhook(ctx, monkeypatch):
@@ -23,10 +23,10 @@ def test_sepay_webhook(ctx, monkeypatch):
     assert len(s["giao_dich"]) == 1
 
 
-def test_gia_lap_chi_cho_demo(ctx):
+def test_gia_lap_chi_cho_tai_khoan_thu_nghiem(ctx):
     app, _ = ctx
     _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro4", "mat_khau": "matkhau123"})
-    assert call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma"}, d["token"])[0] == 403
+    assert call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "dung_ma"}, d["token"])[0] == 403
 
 
 def _lap_hoa_don_ky_nay_cho_p2(app, tok):
@@ -40,9 +40,9 @@ def _lap_hoa_don_ky_nay_cho_p2(app, tok):
 
 def test_gia_lap_tra_gop(ctx):
     app, _ = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _lap_hoa_don_ky_nay_cho_p2(app, tok)
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "gop", "phong": "P2"}, tok)
+    st, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "gop", "phong": "P2"}, tok)
     assert st == 200, r
     assert r["giao_dich"]["trang_thai"] == "da_khop" and len(r["giao_dich"]["phan_bo"]) == 2
     _, s = call(app, "GET", "/api/state", token=tok)
@@ -51,19 +51,19 @@ def test_gia_lap_tra_gop(ctx):
 
 def test_gia_lap_tra_gop_khong_co_phong_no_2_ky(ctx):
     app, _ = ctx
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "gop"}, demo(app))
+    st, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "gop"}, tai_khoan_thu(app))
     assert st == 400 and "2 kỳ" in r["loi"]
 
 
 def test_gia_lap_kieu_la(ctx):
     app, _ = ctx
-    assert call(app, "POST", "/api/demo/tien-ve", {"kieu": "lon_xon"}, demo(app))[0] == 400
+    assert call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "lon_xon"}, tai_khoan_thu(app))[0] == 400
 
 
 def test_bo_qua_giao_dich(ctx):
     app, _ = ctx
-    tok = demo(app)
-    _, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma"}, tok)
+    tok = tai_khoan_thu(app)
+    _, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "khong_ma"}, tok)
     gd_id = r["giao_dich"]["id"]
     st, r = call(app, "POST", f"/api/giao-dich/{gd_id}/bo-qua", {}, tok)
     assert st == 200 and r["giao_dich"]["trang_thai"] == "bo_qua"
@@ -75,8 +75,8 @@ def test_bo_qua_giao_dich(ctx):
 
 def test_khop_giao_dich_nha_tro_khac(ctx):
     app, _ = ctx
-    tok_a, tok_b = demo(app), demo(app)
-    _, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma"}, tok_b)
+    tok_a, tok_b = tai_khoan_thu(app), tai_khoan_thu(app)
+    _, r = call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "khong_ma"}, tok_b)
     _, s = call(app, "GET", "/api/state", token=tok_a)
     ma = next(h["ma_hd"] for h in s["hoa_don"] if h["tong"] > h["da_thu"])
     assert call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [ma]}, tok_a)[0] == 400
@@ -84,7 +84,7 @@ def test_khop_giao_dich_nha_tro_khac(ctx):
 
 def test_khong_con_api_bien_lai(ctx):
     app, _ = ctx
-    _, s = call(app, "GET", "/api/state", token=demo(app))
+    _, s = call(app, "GET", "/api/state", token=tai_khoan_thu(app))
     assert "bien_lai" not in s
     t = s["hoa_don"][0]["token"]  # token thật: trước đây 2 API này trả 200 với token hợp lệ
     assert call(app, "POST", "/api/public/upload-url", {"t": t, "content_type": "image/jpeg"})[0] == 404
@@ -93,11 +93,11 @@ def test_khong_con_api_bien_lai(ctx):
 
 def test_trang_nguoi_thue_thay_da_thu_sau_khi_tien_ve(ctx):
     app, _ = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _, s = call(app, "GET", "/api/state", token=tok)
     hd = next(h for h in s["hoa_don"] if h["phong"] == "P2" and h["tong"] > h["da_thu"])
     st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd["token"]})
     assert st == 200 and pub["con_lai"] == hd["tong"] and pub["thanh_toan"]["noi_dung"] == hd["ma_hd"]
-    call(app, "POST", "/api/demo/tien-ve", {"kieu": "dung_ma", "phong": "P2"}, tok)
+    call(app, "POST", "/api/gia-lap/tien-ve", {"kieu": "dung_ma", "phong": "P2"}, tok)
     st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd["token"]})
     assert st == 200 and pub["hoa_don"]["trang_thai"] == "da_thu" and pub["con_lai"] == 0

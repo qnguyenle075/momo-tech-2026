@@ -10,7 +10,8 @@ import { Card, cn } from "./ui";
 
 type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean };
 
-// Ảnh đồng hồ thật (dữ liệu demo đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4)
+// Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
+// nên chỉ hiện ảnh mẫu ở kịch bản đó.
 const ANH_MAU = [
   { ten: "Đồng hồ P3", src: "/mau/dien-p3.jpg", text: "phòng 3" },
   { ten: "Đồng hồ P4", src: "/mau/dien-p4.jpg", text: "phòng 4" },
@@ -59,6 +60,7 @@ export default function ChatPanel({
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
   const [dangDocAnh, setDangDocAnh] = useState(false);
+  const coAnhMau = state.nha_tro.kich_ban === "co_du_lieu";
 
   async function dungAnhMau(m: (typeof ANH_MAU)[number]) {
     const blob = await (await fetch(m.src)).blob();
@@ -138,20 +140,24 @@ export default function ChatPanel({
                 </li>
               ))}
             </ol>
-            <p className="mt-4 text-sm font-medium text-stone-600">Không có đồng hồ ở đây? Thử ảnh thật:</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              {ANH_MAU.map((m) => (
-                <button
-                  key={m.src}
-                  onClick={() => dungAnhMau(m)}
-                  className="flex items-center gap-2 rounded-xl bg-white p-1.5 pr-3 text-sm font-medium ring-1 ring-stone-900/10 hover:ring-teal-600"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.src} alt="" className="h-9 w-9 rounded-lg object-cover" />
-                  {m.ten}
-                </button>
-              ))}
-            </div>
+            {coAnhMau && (
+              <>
+                <p className="mt-4 text-sm font-medium text-stone-600">Không có đồng hồ ở đây? Thử ảnh thật:</p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {ANH_MAU.map((m) => (
+                    <button
+                      key={m.src}
+                      onClick={() => dungAnhMau(m)}
+                      className="flex items-center gap-2 rounded-xl bg-white p-1.5 pr-3 text-sm font-medium ring-1 ring-stone-900/10 hover:ring-teal-600"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={m.src} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                      {m.ten}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -229,7 +235,8 @@ export default function ChatPanel({
           </button>
         )}
         <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
-          {tins.length > 0 &&
+          {coAnhMau &&
+            tins.length > 0 &&
             ANH_MAU.map((m) => (
               <button
                 key={m.src}

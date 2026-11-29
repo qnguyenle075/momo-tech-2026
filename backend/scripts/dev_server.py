@@ -1,6 +1,7 @@
 """
 Server chạy LOCAL để làm frontend mà không cần AWS (máy local không gọi được Nova).
-- Dữ liệu trong bộ nhớ (mất khi tắt).
+- Dữ liệu trong bộ nhớ (mất khi tắt). Khi khởi động tự tạo 2 tài khoản thử nghiệm
+  `thu_du_lieu` (kịch bản co_du_lieu) và `thu_trong` (kịch bản trong), in mật khẩu ra màn hình.
 - "AI giả" theo quy tắc đơn giản, chỉ để thử giao diện — KHÔNG phản ánh chất lượng Nova thật.
 - Ảnh lưu trong bộ nhớ; presigned URL trỏ về chính server này.
 
@@ -23,6 +24,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định cp1252
 
 from app.ai import AI  # noqa: E402
 from app.handler import App  # noqa: E402
+from app.seed import tao_tai_khoan_thu  # noqa: E402
 from app.store import MemoryStore  # noqa: E402
 
 PORT = 8787
@@ -96,6 +98,9 @@ class FilesLocal:
 
 store = MemoryStore()
 app = App(store, AI(store, client=AIGiaLocal()), files_mod=FilesLocal())
+for _ten, _kb in (("thu_du_lieu", "co_du_lieu"), ("thu_trong", "trong")):
+    _r = tao_tai_khoan_thu(app.svc, _ten, _kb)
+    print(f"Tài khoản thử nghiệm: {_ten} / {_r['mat_khau']}  ({_kb})")
 
 
 class H(BaseHTTPRequestHandler):

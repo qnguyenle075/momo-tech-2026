@@ -19,6 +19,7 @@ class Store(Protocol):
     def put_if_absent(self, pk: str, sk: str, data: dict) -> bool: ...
     def delete(self, pk: str, sk: str) -> None: ...
     def query(self, pk: str, prefix: str = "") -> list[dict]: ...
+    def keys(self, pk: str) -> list[str]: ...
     def incr(self, pk: str, sk: str, fields: dict[str, int]) -> dict[str, int]: ...
     def counters(self, pk: str, sk: str) -> dict[str, int]: ...
 
@@ -44,6 +45,10 @@ class MemoryStore:
 
     def delete(self, pk, sk):
         self._d.pop((pk, sk), None)
+        self._c.pop((pk, sk), None)
+
+    def keys(self, pk):
+        return sorted({s for (p, s) in [*self._d, *self._c] if p == pk})
 
     def query(self, pk, prefix=""):
         return [
@@ -105,6 +110,17 @@ class DynamoStore:
         while True:
             r = self._t.query(**kw)
             out += [d for d in (self._load(i) for i in r["Items"]) if d is not None]
+            if "LastEvaluatedKey" not in r:
+                return out
+            kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+    def keys(self, pk):
+        from boto3.dynamodb.conditions import Key
+
+        out, kw = [], {"KeyConditionExpression": Key("pk").eq(pk), "ProjectionExpression": "sk"}
+        while True:
+            r = self._t.query(**kw)
+            out += [i["sk"] for i in r["Items"]]
             if "LastEvaluatedKey" not in r:
                 return out
             kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]

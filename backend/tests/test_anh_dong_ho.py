@@ -1,13 +1,13 @@
 """Ảnh đồng hồ trong chat: chụp lại, số vô lý, ghép ảnh với phòng."""
 
 from tests.fakes import doc_dong_ho, goi_tool, tra_loi
-from tests.tro_giup import call, demo
+from tests.tro_giup import call, tai_khoan_thu
 
 
 def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
     """Yêu cầu của đội: ảnh mờ thì yêu cầu chụp lại, không đoán số."""
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
     bedrock.them(
         # hai mô hình đọc ra hai số khác nhau → code phải bỏ số, yêu cầu chụp lại
@@ -30,7 +30,7 @@ def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
 def test_so_doc_tu_anh_vo_ly_thi_khong_tao_nhap(ctx):
     """Lỗi thật benchmark: cả 2 mô hình cùng đọc 412 thay vì 4124 → chặn bằng chỉ số kỳ trước."""
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _, s = call(app, "GET", "/api/state", token=tok)
     truoc = s["phong"][2]["chi_so_truoc"]["dien"]  # P3: 11630
     _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
@@ -48,7 +48,7 @@ def test_so_doc_tu_anh_vo_ly_thi_khong_tao_nhap(ctx):
 
 def test_chi_so_giam_co_canh_bao(ctx):
     app, bedrock = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     bedrock.them(goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 5}), tra_loi("ok"))
     _, r = call(app, "POST", "/api/chat", {"text": "điện phòng 1 là 5"}, tok)
     assert r["ban_nhap"][0]["canh_bao"][0]["ma"] == "CHI_SO_GIAM"
@@ -56,7 +56,7 @@ def test_chi_so_giam_co_canh_bao(ctx):
 
 def test_khong_doc_anh_cua_nha_tro_khac(ctx):
     app, _ = ctx
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     st, _ = call(app, "POST", "/api/chat", {"text": "x", "anh": ["nha-tro-khac/anh/1.jpg"]}, tok)
     assert st == 403
 
@@ -76,7 +76,7 @@ def test_ba_anh_lan_luot_ghep_dung_phong(ctx):
     """Lỗi thật trên AWS 28/11: 'lần lượt phòng 3, 4, 2' nhưng mô hình gán ảnh 2 (của P4) cho P2."""
     app, bedrock = ctx
     app.agent.so_luong_song_song = 1  # Bedrock giả trả phản hồi theo thứ tự → đọc tuần tự trong test
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     keys = [call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)[1]["key"] for _ in range(3)]
     bedrock.them(
         *doc_dong_ho(11718), *doc_dong_ho(10111), *doc_dong_ho(12268),
@@ -100,7 +100,7 @@ def test_doi_ma_anh_viet_hoa_va_loc_goi_y(ctx):
     assert doi_ma_anh("Ảnh A1 của phòng P3") == "Ảnh 1 của phòng P3"  # lỗi thật: ra "Ảnh ảnh 1"
     app, bedrock = ctx
     app.agent.so_luong_song_song = 1
-    tok = demo(app)
+    tok = tai_khoan_thu(app)
     _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
     bedrock.them(*doc_dong_ho(11718, 111718), tra_loi("Có phải 11718 không ạ?"))
     call(app, "POST", "/api/chat", {"text": "phòng 3", "anh": [up["key"]]}, tok)
