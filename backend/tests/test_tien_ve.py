@@ -197,3 +197,16 @@ def test_tra_thua_nhieu_ma(svc):
     gd = svc.xu_ly_giao_dich("ct1", _gd(f"{cu['ma_hd']} {moi['ma_hd']}", cu["tong"] + moi["tong"] + 50_000))
     assert _hd(svc, cu["ma_hd"])["da_thu"] == cu["tong"] and _hd(svc, moi["ma_hd"])["da_thu"] == moi["tong"]
     assert "Trả thừa 50.000đ" in gd["ghi_chu"]
+
+
+def test_giao_dich_0d_khong_ghi_la_da_thu_du(svc):
+    cu = _no_p2(svc)[0]
+    gd = svc.xu_ly_giao_dich("ct1", _gd(cu["ma_hd"], 0))
+    assert gd["trang_thai"] == "chua_khop" and "đã thu đủ" not in gd["ghi_chu"] and "0đ" in gd["ghi_chu"]
+
+
+def test_duyet_ban_nhap_loai_cu_bao_loi_ro_rang(svc):
+    svc.s.put("CT#ct1", "NHAP#abc123", {"id": "abc123", "loai": "khop_giao_dich", "payload": {}, "mo_ta": "",
+                                        "canh_bao": [], "tao_luc": "2026-11-28T10:00:00"})
+    with pytest.raises(LoiNghiepVu, match="Hủy"):
+        svc.duyet_nhap("ct1", "abc123")

@@ -12,6 +12,7 @@ from billing import (
     PhiCoDinh,
     kiem_tra_chi_so,
     lam_tron,
+    chia_tien_ve,
     phan_bo_tien,
     tao_ma_hoa_don,
     tim_ma_trong_noi_dung,
@@ -150,3 +151,19 @@ def test_phan_bo_so_am_bao_loi():
         phan_bo_tien(-1, [("TRA", 10)])
     with pytest.raises(BillingError):
         phan_bo_tien(10, [("TRA", -1)])
+
+
+def test_chia_tien_ve_thieu_va_du():
+    kq = chia_tien_ve(2_500_000, [("TRA", 2_000_000, 0), ("TRB", 3_000_000, 1_000_000)])
+    assert kq.phan_bo == [("TRA", 2_000_000), ("TRB", 500_000)]
+    assert kq.thieu == 1_500_000 and kq.du == 0 and kq.tong_no == 4_000_000
+
+
+def test_chia_tien_ve_thua():
+    kq = chia_tien_ve(3_100_000, [("TRA", 3_000_000, 0)])
+    assert kq.phan_bo == [("TRA", 3_000_000)] and kq.du == 100_000 and kq.thieu == 0
+
+
+def test_chia_tien_ve_hoa_don_da_thu_du():
+    kq = chia_tien_ve(500_000, [("TRA", 3_000_000, 3_000_000)])
+    assert kq.phan_bo == [] and kq.tong_no == 0 and kq.du == 500_000

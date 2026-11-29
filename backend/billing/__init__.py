@@ -15,12 +15,12 @@ from .models import (
     KyO,
     PhiCoDinh,
 )
-from .phan_bo import phan_bo_tien
+from .phan_bo import KetQuaChiaTien, chia_tien_ve, phan_bo_tien
 from .tinh import lam_tron, tinh_hoa_don
 
 __all__ = [
     "BangGia", "BillingError", "CachTinhNuoc", "CanhBao", "ChiSo", "DauVaoHoaDon",
     "DieuChinh", "DongTien", "HoaDonTinh", "KieuLamTron", "KyO", "PhiCoDinh",
-    "kiem_tra_chi_so", "lam_tron", "phan_bo_tien", "tao_ma_hoa_don", "tao_token_link",
+    "KetQuaChiaTien", "chia_tien_ve", "kiem_tra_chi_so", "lam_tron", "phan_bo_tien", "tao_ma_hoa_don", "tao_token_link",
     "tim_ma_trong_noi_dung", "tinh_hoa_don",
 ]

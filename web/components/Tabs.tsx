@@ -205,6 +205,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
   const [mo, setMo] = useState(false);
   const [chon, setChon] = useState<string[]>([]);
   const [dang, setDang] = useState(false);
+  const [hoiBoQua, setHoiBoQua] = useState(false);
   const [loi, setLoi] = useState("");
   const conNo = state.hoa_don.filter((h) => h.tong > h.da_thu);
 
@@ -213,11 +214,13 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
     setLoi("");
     try {
       await api(path, { body });
-      await onXong();
     } catch (e) {
       setLoi((e as Error).message);
       setDang(false);
+      return;
     }
+    // Đã khớp xong; tải lại danh sách lỗi thì chỉ báo tải lại, không báo như khớp thất bại
+    await onXong().catch(() => setLoi("Đã lưu. Không tải lại được danh sách, anh/chị tải lại trang giúp em."));
   }
 
   return (
@@ -226,9 +229,21 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
         <Button size="sm" variant="secondary" onClick={() => setMo((m) => !m)} disabled={dang}>
           Chọn hóa đơn <ChevronDown className={cn("h-4 w-4 transition", mo && "rotate-180")} />
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => goi(`/api/giao-dich/${g.id}/bo-qua`, {})} disabled={dang}>
-          Bỏ qua
-        </Button>
+        {hoiBoQua ? (
+          <span className="flex flex-wrap items-center gap-1 text-sm text-stone-600">
+            Không phải tiền phòng? Không hoàn tác được.
+            <Button size="sm" variant="dark" onClick={() => goi(`/api/giao-dich/${g.id}/bo-qua`, {})} disabled={dang}>
+              Đúng, bỏ qua
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setHoiBoQua(false)} disabled={dang}>
+              Thôi
+            </Button>
+          </span>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setHoiBoQua(true)} disabled={dang}>
+            Bỏ qua
+          </Button>
+        )}
       </div>
       {mo && (
         <div className="mt-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200">

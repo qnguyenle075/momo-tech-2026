@@ -165,7 +165,9 @@ class Service:
             "cap_nhat_phong": self._ap_cap_nhat_phong,
             "dieu_chinh": self._ap_dieu_chinh,
             "lap_hoa_don": self._ap_lap_hoa_don,
-        }[d["loai"]]
+        }.get(d["loai"])
+        if fn is None:
+            raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
         ket_qua = fn(ct, d["payload"])
         self.huy_nhap(ct, nhap_id)
         return {"ok": True, "ket_qua": ket_qua}
@@ -488,21 +490,17 @@ class Service:
     def _ghi_phan_bo(self, ct: str, gd: dict, hds: list[dict], khop_boi: str) -> dict:
         """Chia tiền giao dịch cho các hóa đơn (kỳ cũ trước) bằng billing.phan_bo_tien rồi ghi thu."""
         hds = sorted(hds, key=lambda h: (h["ky"], h["phong"]))
-        no = [(h["ma_hd"], max(0, int(h["tong"]) - int(h["da_thu"]))) for h in hds]
-        phan_bo, du = billing.phan_bo_tien(int(gd["so_tien"]), no)
-        if not phan_bo:
-            return {**gd, "ghi_chu": f"Hóa đơn {', '.join(h['ma_hd'] for h in hds)} đã thu đủ trước đó"}
+        kq = billing.chia_tien_ve(int(gd["so_tien"]), [(h["ma_hd"], int(h["tong"]), int(h["da_thu"])) for h in hds])
+        if not kq.phan_bo:
+            ghi_chu = (f"Hóa đơn {', '.join(h['ma_hd'] for h in hds)} đã thu đủ trước đó" if kq.tong_no == 0
+                       else f"Giao dịch {vnd(gd['so_tien'])}, không ghi thu")
+            return {**gd, "ghi_chu": ghi_chu}
         self._giu_cho(ct, gd["id"])
-        for ma_hd, so_tien in phan_bo:
+        for ma_hd, so_tien in kq.phan_bo:
             self.ghi_thu(ct, ma_hd, so_tien, gd_id=gd["id"])
-        tong_no = sum(n for _, n in no)
-        ghi_chu = ""
-        if gd["so_tien"] < tong_no:
-            ghi_chu = f"Trả thiếu {vnd(tong_no - gd['so_tien'])}"
-        elif du > 0:
-            ghi_chu = f"Trả thừa {vnd(du)}"
+        ghi_chu = f"Trả thiếu {vnd(kq.thieu)}" if kq.thieu else (f"Trả thừa {vnd(kq.du)}" if kq.du else "")
         return {**gd, "trang_thai": "da_khop", "khop_boi": khop_boi, "ghi_chu": ghi_chu,
-                "hoa_don": [m for m, _ in phan_bo], "phan_bo": [{"ma_hd": m, "so_tien": s} for m, s in phan_bo]}
+                "hoa_don": [m for m, _ in kq.phan_bo], "phan_bo": [{"ma_hd": m, "so_tien": s} for m, s in kq.phan_bo]}
 
     def _giu_cho(self, ct: str, gd_id: str) -> None:
         """
@@ -531,9 +529,9 @@ class Service:
             if f is None or f[0] != ct:
                 raise LoiNghiepVu(f"Không tìm thấy hóa đơn {ma}")
             hds.append(f[1])
-        if all(h["tong"] - h["da_thu"] <= 0 for h in hds):
-            raise LoiNghiepVu("Các hóa đơn đã chọn không còn nợ")
         gd = self._ghi_phan_bo(ct, gd, hds, "chu_tro")
+        if gd["trang_thai"] != "da_khop":
+            raise LoiNghiepVu("Các hóa đơn đã chọn không còn nợ")
         self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
         return gd
 
