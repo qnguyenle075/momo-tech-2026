@@ -130,15 +130,14 @@ class AI:
         text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
         return tach_json(bo_the_suy_nghi(text))
 
-    def doc_anh(self, ct: str, image: bytes, fmt: str = "jpeg", bien_lai: bool = False) -> dict:
+    def doc_anh(self, ct: str, image: bytes, fmt: str = "jpeg") -> dict:
         """
-        Đọc ảnh đồng hồ hoặc biên lai. Không đoán phòng — chủ trọ tự nói ảnh của phòng nào.
+        Đọc ảnh đồng hồ. Không đoán phòng — chủ trọ tự nói ảnh của phòng nào.
         Đồng hồ: định vị → cắt → hai mô hình đọc từng ô → đối chiếu (xem app/vision.py).
         """
         from . import vision
 
-        # Biên lai có tên, số tài khoản người thuê → chỉ đọc bằng Nova trên AWS, không gửi ra API ngoài
-        dinh_vi, doc = config.ANH_DU_PHONG if bien_lai else self.bo_mo_hinh_anh()
+        dinh_vi, doc = self.bo_mo_hinh_anh()
         kw = dict(
             messages=[{"role": "user", "content": [
                 {"image": {"format": fmt, "source": {"bytes": image}}},

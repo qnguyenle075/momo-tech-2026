@@ -16,8 +16,6 @@ Endpoint:
   POST /api/demo/tien-ve               {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập SePay (chỉ nhà trọ demo)
   GET  /api/chi-phi                    chi phí AI ước tính
   GET  /api/public/hoa-don?t=          trang người thuê
-  POST /api/public/upload-url          {t, content_type}
-  POST /api/public/bien-lai            {t, key}
   POST /webhooks/sepay                 webhook SePay (header Authorization: Apikey <key>)
 """
 
@@ -78,8 +76,6 @@ class App:
         r("POST", r"/api/demo/tien-ve", self.demo_tien_ve, True)
         r("GET", r"/api/chi-phi", self.chi_phi, True)
         r("GET", r"/api/public/hoa-don", self.public_hoa_don, False)
-        r("POST", r"/api/public/upload-url", self.public_upload_url, False)
-        r("POST", r"/api/public/bien-lai", self.public_bien_lai, False)
         r("POST", r"/webhooks/sepay", self.sepay, False)
 
     def _route(self, method, pattern, fn, can_dang_nhap):
@@ -170,7 +166,6 @@ class App:
             "ban_nhap": svc.nhaps(ct),
             "hoa_don": sorted(svc.hoa_dons(ct), key=lambda h: (h["ky"], int(h["phong"][1:])), reverse=True),
             "giao_dich": svc.giao_dichs(ct)[:30],
-            "bien_lai": svc.bien_lais(ct)[:30],
             "chat": (self.store.get(f"CT#{ct}", "CHAT") or {}).get("tin", []),
             "link_hoa_don_goc": f"{config.PUBLIC_WEB_URL}/hoa-don?t=",
         }
@@ -301,26 +296,6 @@ class App:
                 "ten_tk": nh.get("ten_tk"), "so_tien": con_lai, "noi_dung": hd["ma_hd"],
             } if nh else None,
         }
-
-    def public_upload_url(self, req):
-        ct, hd = self._hd_theo_token(req["body"].get("t"))
-        ct_type = str(req["body"].get("content_type") or "image/jpeg")
-        key = self.files.tao_key(ct, "bien-lai", ct_type)
-        return {"key": key, "url": self.files.link_tai_len(key, ct_type)}
-
-    def public_bien_lai(self, req):
-        ct, hd = self._hd_theo_token(req["body"].get("t"))
-        key = str(req["body"]["key"])
-        if not key.startswith(f"{ct}/bien-lai/"):
-            raise HttpLoi(403, "Ảnh không hợp lệ")
-        doc = self._doc_anh(ct, key)
-        bl = self.svc.ghi_bien_lai(ct, hd, key, doc)
-        thong_bao = {
-            "khop": "Đã xác nhận: chủ trọ đã nhận được khoản tiền này.",
-            "chua_thay_tien_ve": "Đã gửi biên lai. Hệ thống chưa thấy tiền về, chủ trọ sẽ kiểm tra lại.",
-            "khong_doc_duoc": "Không đọc được biên lai. Vui lòng chụp lại rõ hơn.",
-        }[bl["ket_qua"]]
-        return {"ket_qua": bl["ket_qua"], "thong_bao": thong_bao}
 
     # ---------- SePay ----------
 

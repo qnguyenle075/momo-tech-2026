@@ -159,23 +159,6 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "thieu", "phong": "P6"}, tok)
     assert "thiếu" in r["giao_dich"]["ghi_chu"]
 
-    # 8. Người thuê mở link, gửi biên lai
-    _, s = call(app, "GET", "/api/state", token=tok)
-    hd_p1c = next(h for h in s["hoa_don"] if h["ma_hd"] == hd_p1["ma_hd"])
-    st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd_p1c["token"]})
-    assert st == 200 and pub["hoa_don"]["trang_thai"] == "da_thu"
-    _, up = call(app, "POST", "/api/public/upload-url", {"t": hd_p1c["token"], "content_type": "image/jpeg"})
-    bedrock.them(json_tra_ve({"loai": "bien_lai", "so_tien": hd_p1b["tong"], "do_tin_cay": 0.9}))
-    st, r = call(app, "POST", "/api/public/bien-lai", {"t": hd_p1c["token"], "key": up["key"]})
-    assert r["ket_qua"] == "khop"
-
-    # 9. Biên lai không có tiền về tương ứng → cảnh báo
-    hd_p3 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P3")
-    _, up = call(app, "POST", "/api/public/upload-url", {"t": hd_p3["token"], "content_type": "image/jpeg"})
-    bedrock.them(json_tra_ve({"loai": "bien_lai", "so_tien": hd_p3["tong"], "do_tin_cay": 0.9}))
-    st, r = call(app, "POST", "/api/public/bien-lai", {"t": hd_p3["token"], "key": up["key"]})
-    assert r["ket_qua"] == "chua_thay_tien_ve"
-
 
 def test_anh_mo_yeu_cau_chup_lai_khong_tao_nhap(ctx):
     """Yêu cầu của đội: ảnh mờ thì yêu cầu chụp lại, không đoán số."""
@@ -490,3 +473,12 @@ def test_khop_giao_dich_nha_tro_khac(ctx):
     _, s = call(app, "GET", "/api/state", token=tok_a)
     ma = next(h["ma_hd"] for h in s["hoa_don"] if h["tong"] > h["da_thu"])
     assert call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [ma]}, tok_a)[0] == 400
+
+
+def test_khong_con_api_bien_lai(ctx):
+    app, _ = ctx
+    _, s = call(app, "GET", "/api/state", token=demo(app))
+    assert "bien_lai" not in s
+    t = s["hoa_don"][0]["token"]  # token thật: trước đây 2 API này trả 200 với token hợp lệ
+    assert call(app, "POST", "/api/public/upload-url", {"t": t, "content_type": "image/jpeg"})[0] == 404
+    assert call(app, "POST", "/api/public/bien-lai", {"t": t, "key": "x/bien-lai/1.jpg"})[0] == 404

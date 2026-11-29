@@ -13,7 +13,6 @@ Sơ đồ khóa (pk / sk):
   CT#{ct} / HD#{ky}#{ma}                 hóa đơn
   CT#{ct} / NHAP#{id}                    bản nháp chờ duyệt
   CT#{ct} / GD#{id}                      giao dịch tiền về (SePay / giả lập / tay)
-  CT#{ct} / BL#{id}                      biên lai người thuê gửi
   CT#{ct} / CHAT                         lịch sử hội thoại gần nhất
   MAHD#{ma_hd} / -     TOKEN#{token} / -     ACCT#{so_tk} / -     LOGIN#{username} / -
 """
@@ -533,30 +532,6 @@ class Service:
         gd = {**self._gd_chua_khop(ct, gd_id), "trang_thai": "bo_qua"}
         self.s.put(_pk(ct), f"GD#{gd['id']}", gd)
         return gd
-
-    # ---------- biên lai ----------
-
-    def ghi_bien_lai(self, ct: str, hd: dict, anh_key: str, doc: dict) -> dict:
-        """Đối chiếu biên lai với giao dịch tiền về thật. Chỉ CẢNH BÁO, không kết luận giả."""
-        so_tien = doc.get("so_tien")
-        ket_qua, gd_khop = "khong_doc_duoc", None
-        if isinstance(so_tien, int) and so_tien > 0:
-            ket_qua = "chua_thay_tien_ve"
-            for g in self.giao_dichs(ct):
-                if g["so_tien"] == so_tien and (hd["ma_hd"] in g.get("hoa_don", []) or
-                                                hd["ma_hd"] in billing.tim_ma_trong_noi_dung(g["noi_dung"])):
-                    ket_qua, gd_khop = "khop", g["id"]
-                    break
-        bl = {
-            "id": _id(), "ma_hd": hd["ma_hd"], "phong": hd["phong"], "ky": hd["ky"], "anh_key": anh_key,
-            "doc_duoc": doc, "ket_qua": ket_qua, "gd_id": gd_khop, "luc": self.now().isoformat(),
-        }
-        self.s.put(_pk(ct), f"BL#{bl['id']}", bl)
-        return bl
-
-    def bien_lais(self, ct: str) -> list[dict]:
-        return sorted(self.s.query(_pk(ct), "BL#"), key=lambda b: b["luc"], reverse=True)
-
 
 def _trang_thai(tong: int, da_thu: int) -> str:
     if da_thu <= 0:

@@ -343,7 +343,7 @@ def doc_anh_co_cache(store, ai: AI, files_mod) -> Callable[[str, str], dict]:
         if cache:
             return cache
         data, fmt = files_mod.doc_bytes(key)
-        doc = ai.doc_anh(ct, data, fmt, bien_lai="/bien-lai/" in key)
+        doc = ai.doc_anh(ct, data, fmt)
         anh_cat = doc.pop("_anh_cat", None)
         if anh_cat:
             # Lưu dải số đã cắt để chủ trọ xem nhanh khi duyệt (to rõ hơn nhiều so với ảnh gốc)

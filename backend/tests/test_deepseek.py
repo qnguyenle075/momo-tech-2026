@@ -69,13 +69,6 @@ def test_pipeline_nova_cung_deepseek(gia_api, monkeypatch):
     assert store.counters("USAGE", "TOTAL")["calls"] == 2 and store.counters("USAGE", "DEEPSEEK")["calls"] == 1
 
 
-def test_bien_lai_khong_gui_ra_ngoai(gia_api, monkeypatch):
-    monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
-    nova = FakeBedrock(json_tra_ve({"loai": "bien_lai", "so_tien": 500000, "do_tin_cay": 0.9}))
-    d = AI(MemoryStore(), client=nova).doc_anh("ct", anh_jpeg(), bien_lai=True)
-    assert d["so_tien"] == 500000 and gia_api == [] and nova.calls[0]["modelId"].startswith("us.amazon.nova")
-
-
 def test_het_tien_deepseek_chuyen_sang_nova(gia_api, monkeypatch):
     monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
     store = MemoryStore()
