@@ -143,14 +143,15 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     assert st == 200, r
     assert r["giao_dich"]["trang_thai"] == "da_khop" and len(bedrock.calls) == n_calls
 
-    # 6. Tiền về nội dung lộn xộn → AI đề xuất (nháp) → duyệt → đã thu
+    # 6. Tiền về không có mã → để "chưa khớp", không gọi AI → chủ trọ chọn hóa đơn
     _, s = call(app, "GET", "/api/state", token=tok)
     hd_p4 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P4")
-    bedrock.them(json_tra_ve({"phan_bo": [{"ma_hd": hd_p4["ma_hd"], "so_tien": hd_p4["tong"]}],
-                              "ly_do": "Tên Phạm Minh Duy, phòng 4", "do_tin_cay": 0.9}))
-    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "lon_xon", "phong": "P4"}, tok)
-    assert r["giao_dich"]["trang_thai"] == "chua_khop" and r["ban_nhap"]["loai"] == "khop_giao_dich"
-    duyet_het(app, tok)
+    n_calls = len(bedrock.calls)
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma", "phong": "4"}, tok)
+    assert st == 200, r
+    assert r["giao_dich"]["trang_thai"] == "chua_khop" and len(bedrock.calls) == n_calls
+    st, r = call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [hd_p4["ma_hd"]]}, tok)
+    assert st == 200 and r["giao_dich"]["trang_thai"] == "da_khop", r
     _, s = call(app, "GET", "/api/state", token=tok)
     assert next(h for h in s["hoa_don"] if h["ma_hd"] == hd_p4["ma_hd"])["trang_thai"] == "da_thu"
 
@@ -436,3 +437,56 @@ def test_doi_ma_anh_viet_hoa_va_loc_goi_y(ctx):
     call(app, "POST", "/api/chat", {"text": "phòng 3", "anh": [up["key"]]}, tok)
     mo_ta = bedrock.calls[3]["messages"][-1]["content"][0]["text"]
     assert "11718" in mo_ta and "111718" not in mo_ta  # kỳ trước P3 = 11630 → 111718 vô lý, bị loại
+
+
+def _lap_hoa_don_ky_nay_cho_p2(app, tok):
+    svc, ct = app.svc, auth.doc_token(tok)
+    ky = svc.ky_hien_tai()
+    svc.de_xuat_chi_so(ct, "P2", "dien", svc.chi_so_truoc(ct, ky, "P2", "dien") + 80)
+    duyet_het(app, tok)
+    svc.de_xuat_lap_hoa_don(ct)
+    duyet_het(app, tok)
+
+
+def test_gia_lap_tra_gop(ctx):
+    app, _ = ctx
+    tok = demo(app)
+    _lap_hoa_don_ky_nay_cho_p2(app, tok)
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "gop", "phong": "P2"}, tok)
+    assert st == 200, r
+    assert r["giao_dich"]["trang_thai"] == "da_khop" and len(r["giao_dich"]["phan_bo"]) == 2
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert all(h["trang_thai"] == "da_thu" for h in s["hoa_don"] if h["phong"] == "P2")
+
+
+def test_gia_lap_tra_gop_khong_co_phong_no_2_ky(ctx):
+    app, _ = ctx
+    st, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "gop"}, demo(app))
+    assert st == 400 and "2 kỳ" in r["loi"]
+
+
+def test_gia_lap_kieu_la(ctx):
+    app, _ = ctx
+    assert call(app, "POST", "/api/demo/tien-ve", {"kieu": "lon_xon"}, demo(app))[0] == 400
+
+
+def test_bo_qua_giao_dich(ctx):
+    app, _ = ctx
+    tok = demo(app)
+    _, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma"}, tok)
+    gd_id = r["giao_dich"]["id"]
+    st, r = call(app, "POST", f"/api/giao-dich/{gd_id}/bo-qua", {}, tok)
+    assert st == 200 and r["giao_dich"]["trang_thai"] == "bo_qua"
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert next(g for g in s["giao_dich"] if g["id"] == gd_id)["trang_thai"] == "bo_qua"
+    ma = next(h["ma_hd"] for h in s["hoa_don"] if h["tong"] > h["da_thu"])
+    assert call(app, "POST", f"/api/giao-dich/{gd_id}/khop", {"ma_hd": [ma]}, tok)[0] == 400
+
+
+def test_khop_giao_dich_nha_tro_khac(ctx):
+    app, _ = ctx
+    tok_a, tok_b = demo(app), demo(app)
+    _, r = call(app, "POST", "/api/demo/tien-ve", {"kieu": "khong_ma"}, tok_b)
+    _, s = call(app, "GET", "/api/state", token=tok_a)
+    ma = next(h["ma_hd"] for h in s["hoa_don"] if h["tong"] > h["da_thu"])
+    assert call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [ma]}, tok_a)[0] == 400

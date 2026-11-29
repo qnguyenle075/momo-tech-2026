@@ -11,7 +11,9 @@ Endpoint:
   POST /api/nhap/{id}/duyet | /huy     duyệt / hủy bản nháp
   POST /api/hoa-don/{ma_hd}/thu        {so_tien} ghi thu tay
   POST /api/ngan-hang                  cấu hình tài khoản nhận tiền (cho VietQR + SePay)
-  POST /api/demo/tien-ve               {kieu: dung_ma|lon_xon|thieu, phong?} giả lập SePay (chỉ nhà trọ demo)
+  POST /api/giao-dich/{id}/khop        {ma_hd: [..]} chủ trọ khớp tay giao dịch không có mã
+  POST /api/giao-dich/{id}/bo-qua      đánh dấu không phải tiền phòng
+  POST /api/demo/tien-ve               {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập SePay (chỉ nhà trọ demo)
   GET  /api/chi-phi                    chi phí AI ước tính
   GET  /api/public/hoa-don?t=          trang người thuê
   POST /api/public/upload-url          {t, content_type}
@@ -34,7 +36,7 @@ from . import ky as K
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
 from .seed import tao_demo
-from .service import LoiNghiepVu, Service
+from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
 from .store import DynamoStore, MemoryStore, Store
 
 
@@ -71,6 +73,8 @@ class App:
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/huy", self.huy, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
         r("POST", r"/api/ngan-hang", self.ngan_hang, True)
+        r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/khop", self.khop_giao_dich, True)
+        r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/bo-qua", self.bo_qua_giao_dich, True)
         r("POST", r"/api/demo/tien-ve", self.demo_tien_ve, True)
         r("GET", r"/api/chi-phi", self.chi_phi, True)
         r("GET", r"/api/public/hoa-don", self.public_hoa_don, False)
@@ -227,20 +231,42 @@ class App:
         self.store.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
         return {"ok": True}
 
+    def khop_giao_dich(self, req, id):
+        ma_hds = req["body"].get("ma_hd") or []
+        if not isinstance(ma_hds, list):
+            raise LoiNghiepVu("ma_hd phải là danh sách mã hóa đơn")
+        return {"giao_dich": self.svc.khop_tay(req["ct"], id, [str(m) for m in ma_hds])}
+
+    def bo_qua_giao_dich(self, req, id):
+        return {"giao_dich": self.svc.bo_qua_giao_dich(req["ct"], id)}
+
     def demo_tien_ve(self, req):
         ct, svc = req["ct"], self.svc
         if not svc.profile(ct).get("demo"):
             raise HttpLoi(403, "Chỉ nhà trọ demo mới giả lập được tiền về")
         kieu = req["body"].get("kieu", "dung_ma")
+        if kieu not in ("dung_ma", "thieu", "gop", "khong_ma"):
+            raise LoiNghiepVu("Kiểu giả lập không hợp lệ")
         no = svc.cong_no(ct)["chi_tiet"]
         if req["body"].get("phong"):
-            no = [x for x in no if x["phong"] == str(req["body"]["phong"]).upper()]
+            ma_phong = chuan_hoa_ma_phong(req["body"]["phong"])
+            no = [x for x in no if x["phong"] == ma_phong]
         if not no:
             raise LoiNghiepVu("Không còn hóa đơn nào đang nợ để giả lập. Hãy lập hóa đơn kỳ mới trước.")
         x = sorted(no, key=lambda x: (x["ky"], x["phong"]), reverse=True)[0]
         ten = _bo_dau(x["ten"] or "").upper()
-        if kieu == "lon_xon":
-            noi_dung, so_tien = f"{ten} ck tien phong {x['phong'][1:]} thang {int(x['ky'][5:])}", x["con_no"]
+        if kieu == "gop":
+            theo_phong: dict[str, list[dict]] = {}
+            for h in no:
+                theo_phong.setdefault(h["phong"], []).append(h)
+            nhieu = sorted((ds for ds in theo_phong.values() if len(ds) >= 2), key=lambda ds: ds[0]["phong"])
+            if not nhieu:
+                raise LoiNghiepVu("Chưa có phòng nào nợ từ 2 kỳ trở lên để giả lập trả gộp")
+            ds = sorted(nhieu[0], key=lambda h: h["ky"])[:2]
+            ten = _bo_dau(ds[0]["ten"] or "").upper()
+            noi_dung, so_tien = f"{ds[0]['ma_hd']} {ds[1]['ma_hd']} {ten} chuyen khoan", ds[0]["con_no"] + ds[1]["con_no"]
+        elif kieu == "khong_ma":
+            noi_dung, so_tien = f"{ten} chuyen tien phong", x["con_no"]
         elif kieu == "thieu":
             noi_dung, so_tien = f"{x['ma_hd']} {ten} chuyen khoan", max(10_000, x["con_no"] - 200_000)
         else:
