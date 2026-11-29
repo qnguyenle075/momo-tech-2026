@@ -43,15 +43,17 @@ export type GiaoDich = {
   phan_bo?: { ma_hd: string; so_tien: number }[];
 };
 export type TinNhan = { role: "user" | "assistant"; text: string };
+export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
 export type State = {
   ky_hien_tai: string;
-  nha_tro: { ten: string; thu_nghiem: boolean; kich_ban: string | null; ngan_hang: Record<string, string> | null; bang_gia: Record<string, unknown> | null };
+  nha_tro: { ten: string; thu_nghiem: boolean; kich_ban: string | null; ngan_hang: NganHang | null; bang_gia: Record<string, unknown> | null };
   phong: Phong[];
   ban_nhap: BanNhap[];
   hoa_don: HoaDon[];
   giao_dich: GiaoDich[];
   chat: TinNhan[];
   link_hoa_don_goc: string;
+  ds_ngan_hang: { bin: string; ten: string }[];
 };
 export type ChatKetQua = {
   tra_loi: string;

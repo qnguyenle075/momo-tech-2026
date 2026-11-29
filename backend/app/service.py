@@ -30,6 +30,7 @@ from billing import BangGia, BillingError, CachTinhNuoc, ChiSo, DauVaoHoaDon, Di
 
 from . import auth
 from . import ky as K
+from .ngan_hang import bo_dau, tim_ngan_hang
 from .store import Store
 
 
@@ -38,6 +39,7 @@ class LoiNghiepVu(Exception):
 
 
 LOAI_CHI_SO = ("dien", "nuoc")
+TEN_LOAI = {"dien": "điện", "nuoc": "nước"}
 # Cảnh báo khiến số đọc TỪ ẢNH bị từ chối (thường do mô hình đọc sót hoặc thừa chữ số)
 VO_LY = ("CHI_SO_GIAM", "TANG_DOT_BIEN")
 
@@ -112,6 +114,44 @@ class Service:
     def tai_khoan(self, ten_dn: str) -> dict | None:
         return self.s.get(f"LOGIN#{str(ten_dn).strip().lower()}", "-")
 
+    # ---------- tài khoản ngân hàng nhận tiền (VietQR + SePay) ----------
+
+    def _kiem_tra_ngan_hang(self, ct: str, bin_: str, ten_ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
+        prof = self.profile(ct)
+        if prof.get("thu_nghiem") or prof.get("demo"):
+            raise LoiNghiepVu("Tài khoản thử nghiệm dùng tài khoản ngân hàng giả")
+        nh = {"bin": str(bin_), "ten_ngan_hang": str(ten_ngan_hang)[:40],
+              "so_tk": re.sub(r"[\s.-]", "", str(so_tk)), "ten_tk": bo_dau(str(ten_tk)).upper().strip()[:60]}
+        if not re.fullmatch(r"\d{4,20}", nh["so_tk"]) or not nh["bin"].isdigit():
+            raise LoiNghiepVu("Số tài khoản hoặc mã ngân hàng không hợp lệ")
+        if not nh["ten_tk"]:
+            raise LoiNghiepVu("Thiếu tên chủ tài khoản")
+        return nh
+
+    def cai_ngan_hang(self, ct: str, bin_: str, ten_ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
+        nh = self._kiem_tra_ngan_hang(ct, bin_, ten_ngan_hang, so_tk, ten_tk)
+        prof = self.profile(ct)
+        cu = (prof.get("ngan_hang") or {}).get("so_tk")
+        if cu and cu != nh["so_tk"] and (self.s.get(f"ACCT#{cu}", "-") or {}).get("ct") == ct:
+            self.s.delete(f"ACCT#{cu}", "-")
+        prof["ngan_hang"] = nh
+        self.luu_profile(ct, prof)
+        self.s.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
+        return nh
+
+    def de_xuat_ngan_hang(self, ct: str, ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
+        tim = tim_ngan_hang(ngan_hang)
+        if tim is None:
+            raise LoiNghiepVu(f"Chưa hỗ trợ ngân hàng '{ngan_hang}'. Nhờ chủ trọ nói rõ tên ngân hàng "
+                              "(vd Vietcombank, MB Bank, Techcombank) hoặc cài trong tab Tiền về.")
+        nh = self._kiem_tra_ngan_hang(ct, tim[0], tim[1], so_tk, ten_tk)
+        return self.tao_nhap(ct, "ngan_hang", nh,
+                             f"Tài khoản nhận tiền: {nh['ten_ngan_hang']} {nh['so_tk']} — {nh['ten_tk']}")
+
+    def _ap_ngan_hang(self, ct: str, p: dict) -> str:
+        nh = self.cai_ngan_hang(ct, p["bin"], p["ten_ngan_hang"], p["so_tk"], p["ten_tk"])
+        return f"Đã cài tài khoản nhận tiền {nh['ten_ngan_hang']} {nh['so_tk']}"
+
     def bang_gia(self, ct: str) -> BangGia | None:
         d = self.profile(ct).get("bang_gia")
         return bang_gia_tu_dict(d) if d else None
@@ -135,15 +175,21 @@ class Service:
         r = self.s.get(_pk(ct), f"CHISO#{ky}#{ma}#{loai}")
         return None if r is None else int(r["gia_tri"])
 
-    def chi_so_truoc(self, ct: str, ky: str, ma: str, loai: str) -> int:
-        """Chỉ số đã duyệt gần nhất trước kỳ `ky` (tối đa 24 kỳ), nếu không có thì lấy chỉ số đầu của phòng."""
+    def moc_truoc(self, ct: str, ky: str, ma: str, loai: str) -> int | None:
+        """Chỉ số đã duyệt gần nhất trước kỳ `ky` (tối đa 24 kỳ), nếu không có thì chỉ số đầu của phòng.
+        None = phòng mới chưa được nhập chỉ số đầu (chưa có mốc để tính tiêu thụ)."""
         k = ky
         for _ in range(24):
             k = K.ky_truoc(k)
             v = self.chi_so(ct, k, ma, loai)
             if v is not None:
                 return v
-        return int(self.phong(ct, ma).get("chi_so_dau", {}).get(loai, 0))
+        v = (self.phong(ct, ma).get("chi_so_dau") or {}).get(loai, 0)
+        return None if v is None else int(v)
+
+    def chi_so_truoc(self, ct: str, ky: str, ma: str, loai: str) -> int:
+        v = self.moc_truoc(ct, ky, ma, loai)
+        return 0 if v is None else v
 
     def lich_su_tieu_thu(self, ct: str, ky: str, ma: str, loai: str, n: int = 3) -> list[int]:
         out, k = [], ky
@@ -196,6 +242,7 @@ class Service:
             "cap_nhat_phong": self._ap_cap_nhat_phong,
             "dieu_chinh": self._ap_dieu_chinh,
             "lap_hoa_don": self._ap_lap_hoa_don,
+            "ngan_hang": self._ap_ngan_hang,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
@@ -243,6 +290,14 @@ class Service:
         gia_tri = int(gia_tri)
         if gia_tri < 0:
             raise LoiNghiepVu("Chỉ số không được âm")
+        if self.moc_truoc(ct, ky, r["ma"], loai) is None:
+            ten = TEN_LOAI[loai]
+            raise LoiNghiepVu(
+                f"Phòng {r['ma']} chưa có chỉ số {ten} đầu (số trên đồng hồ lúc bắt đầu dùng hệ thống), "
+                f"nên chưa tính được lượng {ten} đã dùng. KHÔNG ghi chỉ số {gia_tri}. Hỏi chủ trọ chỉ số {ten} "
+                f"tháng trước của phòng {r['ma']}; nếu {gia_tri} chính là số bắt đầu thì ghi nó làm chỉ số đầu "
+                f"(cap_nhat_phong với chi_so_dau_{loai})."
+            )
         cu, cb = self.kiem_tra_voi_ky_truoc(ct, ky, r["ma"], loai, gia_tri)
         if anh_key:  # số đọc từ ảnh mà vô lý → không tạo nháp; số chủ trọ tự gõ thì chỉ cảnh báo
             vo_ly = next((c for c in cb if c.ma in VO_LY), None)
@@ -280,6 +335,14 @@ class Service:
         if thay_doi.get("gia_phong") is not None:
             p["gia_phong"] = int(thay_doi["gia_phong"])
             phan.append(f"giá phòng riêng {vnd(p['gia_phong'])}")
+        for loai in LOAI_CHI_SO:
+            v = thay_doi.get(f"chi_so_dau_{loai}")
+            if v is not None:
+                v = int(v)
+                if v < 0:
+                    raise LoiNghiepVu("Chỉ số đầu không được âm")
+                p.setdefault("chi_so_dau", {})[loai] = v
+                phan.append(f"chỉ số {TEN_LOAI[loai]} đầu {v}")
         if not phan:
             raise LoiNghiepVu("Không có thông tin nào để cập nhật")
         return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan))
@@ -335,7 +398,7 @@ class Service:
         for i in range(1, p["so_phong"] + 1):
             if self.s.get(_pk(ct), f"PHONG#P{i}") is None:
                 self.luu_phong(ct, {"ma": f"P{i}", "so_nguoi": 1, "ten_nguoi_thue": None, "sdt": None,
-                                    "gia_phong": None, "chi_so_dau": {"dien": 0, "nuoc": 0}})
+                                    "gia_phong": None, "chi_so_dau": {"dien": None, "nuoc": None}})
                 moi += 1
         return f"Đã lưu bảng giá, tạo thêm {moi} phòng"
 
@@ -352,6 +415,8 @@ class Service:
         for k in ("so_nguoi", "ten_nguoi_thue", "sdt", "gia_phong"):
             if k in p:
                 r[k] = p[k]
+        if "chi_so_dau" in p:
+            r["chi_so_dau"] = {**(r.get("chi_so_dau") or {}), **p["chi_so_dau"]}
         self.luu_phong(ct, r)
         self.tinh_lai_neu_co(ct, self.ky_hien_tai(), r["ma"])
         return f"Đã cập nhật {r['ma']}"

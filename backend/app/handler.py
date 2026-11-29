@@ -30,6 +30,7 @@ from typing import Any, Callable
 from . import auth, config, files, payments
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
+from .ngan_hang import danh_sach as danh_sach_ngan_hang
 from .seed import tao_giao_dich_gia_lap
 from .service import LoiNghiepVu, Service
 from .store import DynamoStore, MemoryStore, Store
@@ -140,6 +141,7 @@ class App:
             "giao_dich": svc.giao_dichs(ct)[:30],
             "chat": (self.store.get(f"CT#{ct}", "CHAT") or {}).get("tin", []),
             "link_hoa_don_goc": f"{config.PUBLIC_WEB_URL}/hoa-don?t=",
+            "ds_ngan_hang": danh_sach_ngan_hang(),
         }
 
     def chat(self, req):
@@ -185,17 +187,8 @@ class App:
         return {"hoa_don": hd}
 
     def ngan_hang(self, req):
-        b, ct = req["body"], req["ct"]
-        nh = {"bin": str(b["bin"]), "ten_ngan_hang": str(b.get("ten_ngan_hang", ""))[:40],
-              "so_tk": re.sub(r"\D", "", str(b["so_tk"])), "ten_tk": str(b["ten_tk"]).upper()[:60]}
-        if not nh["so_tk"] or not nh["bin"].isdigit():
-            raise LoiNghiepVu("Số tài khoản hoặc mã ngân hàng không hợp lệ")
-        prof = self.svc.profile(ct)
-        if _du_lieu_gia(prof):
-            raise LoiNghiepVu("Tài khoản thử nghiệm dùng tài khoản ngân hàng giả")
-        prof["ngan_hang"] = nh
-        self.svc.luu_profile(ct, prof)
-        self.store.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
+        b = req["body"]
+        self.svc.cai_ngan_hang(req["ct"], b["bin"], b.get("ten_ngan_hang", ""), b["so_tk"], b["ten_tk"])
         return {"ok": True}
 
     def khop_giao_dich(self, req, id):

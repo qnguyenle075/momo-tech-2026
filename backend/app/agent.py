@@ -29,7 +29,7 @@ _NOI_DA_LAM = re.compile(
 )
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong|them_dieu_chinh|lap_hoa_don"
-    r"|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don)\b", re.I
+    r"|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
 )
 NHAC_CHUA_GOI_TOOL = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã thực hiện "
@@ -64,10 +64,18 @@ TOOLS = [
         "gia_tri": {"type": "integer"}, "ky": KY,
         "anh": {"type": "string", "description": "Mã ảnh (A1, A2...) nếu chỉ số lấy từ ảnh"},
     }, ["phong", "loai", "gia_tri"]),
-    _tool("cap_nhat_phong", "Cập nhật thông tin phòng: số người ở, tên/SĐT người thuê, giá phòng riêng. Tạo bản nháp.", {
+    _tool("cap_nhat_phong", "Cập nhật thông tin phòng: số người ở, tên/SĐT người thuê, giá phòng riêng, "
+          "chỉ số đầu (số trên đồng hồ lúc bắt đầu dùng hệ thống). Tạo bản nháp.", {
         "phong": PHONG, "so_nguoi": {"type": "integer"}, "ten_nguoi_thue": {"type": "string"},
         "sdt": {"type": "string"}, "gia_phong": {"type": "integer"},
+        "chi_so_dau_dien": {"type": "integer", "description": "Chỉ số điện lúc bắt đầu (hoặc chỉ số điện tháng trước)"},
+        "chi_so_dau_nuoc": {"type": "integer", "description": "Chỉ số nước lúc bắt đầu (hoặc chỉ số nước tháng trước)"},
     }, ["phong"]),
+    _tool("cai_tai_khoan_ngan_hang", "Cài tài khoản ngân hàng nhận tiền phòng (để hóa đơn có mã VietQR). Tạo bản nháp.", {
+        "ngan_hang": {"type": "string", "description": "Tên ngân hàng chủ trọ nói, vd Vietcombank, MB, Techcombank"},
+        "so_tk": {"type": "string", "description": "Số tài khoản"},
+        "ten_tk": {"type": "string", "description": "Tên chủ tài khoản"},
+    }, ["ngan_hang", "so_tk", "ten_tk"]),
     _tool("them_dieu_chinh", "Thêm khoản cộng/trừ vào hóa đơn của một phòng (vd trừ tiền sửa chữa, cộng tiền xe). Tạo bản nháp.", {
         "phong": PHONG, "mo_ta": {"type": "string"},
         "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
@@ -94,11 +102,14 @@ def _system(svc: Service, ct: str) -> str:
     ) or "chưa có phòng nào"
     bg = prof.get("bang_gia")
     gia = json.dumps(bg, ensure_ascii=False) if bg else "chưa thiết lập"
+    nh = prof.get("ngan_hang")
+    tk = f"{nh['ten_ngan_hang']} {nh['so_tk']} ({nh['ten_tk']})" if nh else "chưa cài (hóa đơn chưa có mã VietQR)"
     return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền.
 LUÔN trả lời HOÀN TOÀN bằng tiếng Việt (kể cả khi báo lỗi), không dùng tiếng Anh. Ngắn gọn, thân thiện, gọi người dùng là "anh/chị".
 Hôm nay: {svc.now():%d/%m/%Y}. Kỳ hiện tại: {ky}.
 Nhà trọ: {prof.get('ten', '')}. Các phòng: {ds}.
 Bảng giá: {gia}.
+Tài khoản nhận tiền: {tk}.
 
 QUY TẮC BẮT BUỘC:
 1. MỖI yêu cầu thay đổi dữ liệu (kể cả khi giống yêu cầu trước) đều phải GỌI TOOL. Tool chỉ tạo BẢN NHÁP, chưa áp dụng.
@@ -116,7 +127,12 @@ QUY TẮC BẮT BUỘC:
 7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool.
 8. Khoản cộng/trừ nhắc tới THÁNG TRƯỚC (vd hoàn tiền tính dư): tạo điều chỉnh vào KỲ HIỆN TẠI ({ky}) và ghi rõ
    lý do trong mo_ta (vd "Hoàn tiền rác tính dư tháng 10"), vì hóa đơn tháng trước có thể đã thu xong.
-9. Viết số tiền kiểu Việt Nam: 2.873.000đ (dấu chấm ngăn nghìn). Không nhắc tới mã ảnh (A1, A2) hay tên tool với chủ trọ."""
+9. Viết số tiền kiểu Việt Nam: 2.873.000đ (dấu chấm ngăn nghìn). Không nhắc tới mã ảnh (A1, A2) hay tên tool với chủ trọ.
+10. Phòng mới tạo chưa có chỉ số đầu: trước khi ghi chỉ số tháng này phải có chỉ số đầu (số trên đồng hồ lúc bắt đầu,
+   hoặc chỉ số tháng trước). Khi thiết lập nhà trọ hoặc khi ghi chỉ số bị báo thiếu chỉ số đầu, hỏi chủ trọ rồi gọi
+   cap_nhat_phong với chi_so_dau_dien / chi_so_dau_nuoc. Không tự đoán chỉ số đầu.
+11. Nhà trọ chưa cài tài khoản nhận tiền thì nhắc chủ trọ cho biết ngân hàng, số tài khoản, tên chủ tài khoản
+   (sau khi thiết lập nhà trọ, hoặc khi lập hóa đơn / gửi link thanh toán)."""
 
 
 class Agent:
@@ -153,6 +169,8 @@ class Agent:
                                        anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
             elif name == "cap_nhat_phong":
                 d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+            elif name == "cai_tai_khoan_ngan_hang":
+                d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
             elif name == "them_dieu_chinh":
                 d = svc.de_xuat_dieu_chinh(ct, a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
             elif name == "lap_hoa_don":

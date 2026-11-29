@@ -11,11 +11,11 @@ Tài khoản thử nghiệm do đội tạo (script `scripts/tai_khoan_thu.py`),
 from __future__ import annotations
 
 import secrets
-import unicodedata
 import uuid
 from typing import Callable
 
 from . import ky as K
+from .ngan_hang import bo_dau
 from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
 
 NGUOI_THUE = [  # tên và SĐT giả
@@ -144,11 +144,6 @@ def tao_tai_khoan_thu(svc: Service, ten_dn: str, kich_ban: str) -> dict:
 KIEU_GIA_LAP = ("dung_ma", "thieu", "gop", "khong_ma")
 
 
-def _bo_dau(s: str) -> str:
-    s = unicodedata.normalize("NFD", s).replace("đ", "d").replace("Đ", "D")
-    return "".join(c for c in s if unicodedata.category(c) != "Mn")
-
-
 def tao_giao_dich_gia_lap(svc: Service, ct: str, kieu: str, phong: str | None = None) -> dict:
     """Dựng một giao dịch tiền về giả từ hóa đơn đang nợ. Chỉ dựng dữ liệu; người gọi đưa vào `payments.nhan_tien`."""
     if kieu not in KIEU_GIA_LAP:
@@ -160,7 +155,7 @@ def tao_giao_dich_gia_lap(svc: Service, ct: str, kieu: str, phong: str | None = 
     if not no:
         raise LoiNghiepVu("Không còn hóa đơn nào đang nợ để giả lập. Hãy lập hóa đơn kỳ mới trước.")
     x = sorted(no, key=lambda x: (x["ky"], x["phong"]), reverse=True)[0]
-    ten = _bo_dau(x["ten"] or "").upper()
+    ten = bo_dau(x["ten"] or "").upper()
     if kieu == "gop":
         theo_phong: dict[str, list[dict]] = {}
         for h in no:
@@ -169,7 +164,7 @@ def tao_giao_dich_gia_lap(svc: Service, ct: str, kieu: str, phong: str | None = 
         if not nhieu:
             raise LoiNghiepVu("Chưa có phòng nào nợ từ 2 kỳ trở lên. Hãy lập hóa đơn tháng này trước, rồi giả lập trả gộp.")
         ds = sorted(nhieu[0], key=lambda h: h["ky"])[:2]
-        ten = _bo_dau(ds[0]["ten"] or "").upper()
+        ten = bo_dau(ds[0]["ten"] or "").upper()
         noi_dung, so_tien = f"{ds[0]['ma_hd']} {ds[1]['ma_hd']} {ten} chuyen khoan", ds[0]["con_no"] + ds[1]["con_no"]
     elif kieu == "khong_ma":
         noi_dung, so_tien = f"{ten} chuyen tien phong", x["con_no"]

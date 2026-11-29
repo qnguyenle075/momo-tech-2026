@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 121 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file; bỏ demo, thêm tài khoản thử nghiệm), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
+> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 141 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file; bỏ demo, thêm tài khoản thử nghiệm; cài ngân hàng, chỉ số đầu), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
 
 ---
 
@@ -281,7 +281,7 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
   /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
                         ai (gọi Bedrock + chặn ngân sách), payments (SePay, khớp bằng code),
                         seed (kịch bản tài khoản thử nghiệm), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
-  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 121 test (conftest.py + một file mỗi mảng)
+  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 141 test (conftest.py + một file mỗi mảng)
   /scripts              benchmark_models.py (T1), dev_server.py (chạy local), tai_khoan_thu.py (tạo tài khoản thử nghiệm) ✅
 /infra                  Script chạy trong CloudShell                        ✅ check_permissions.sh, deploy.sh
 /demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark
@@ -350,6 +350,8 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 | `soan_tin_nhan` | hoaDonId, giọng văn, mức nhắc | đoạn tin nhắn kèm link | D2 |
 | `tra_cuu_cong_no` | nhaTroId, bộ lọc | danh sách nợ và tổng | E1 |
 | `tra_cuu_doanh_thu` | nhaTroId, khoảng thời gian | số liệu doanh thu | E1 |
+| `cap_nhat_phong` | phòng, số người, tên/SĐT, giá riêng, chỉ số đầu | bản nháp cập nhật phòng | phòng mới phải có chỉ số đầu thì mới ghi chỉ số được |
+| `cai_tai_khoan_ngan_hang` | tên ngân hàng, số TK, tên chủ TK | bản nháp tài khoản nhận tiền | danh sách BIN ở `app/ngan_hang.py`; cũng cài được ở tab Tiền về |
 
 ### 9.1 Bảo vệ ngân sách 20 USD (chạm 20 USD là tài khoản bị khóa)
 - **Tự đo chi phí, vì không xem được Billing:** mỗi lần gọi Bedrock thì ghi `inputTokens` và `outputTokens` vào DB, nhân với bảng giá Nova đặt trong config, cộng dồn theo ngày. Có một trang admin nhỏ hiện tổng chi phí ước tính.
@@ -454,6 +456,7 @@ Việc đang mở:
 | 28/11/2026 | Dùng SePay để xác nhận tiền về. Code khớp trước, AI xử lý ca khó; biên lai được đối chiếu với giao dịch thật; có nút giả lập cho giám khảo | Có nguồn xác nhận tiền thật, cảnh báo biên lai giả đáng tin hơn, AI vẫn giữ vai trò cốt lõi |
 | 29/11/2026 | **Khớp tiền về chỉ bằng code; bỏ AI khớp và bỏ biên lai.** Nhiều mã → chia từ kỳ cũ trước; không có mã → chủ trọ khớp tay hoặc bỏ qua | VietQR điền sẵn mã hóa đơn nên code khớp gần hết; SePay báo tiền thật nên biên lai thừa. Webhook không còn gọi AI (đáp ứng giới hạn 30 giây). Đánh đổi: mất tính năng cảnh báo biên lai giả (chủ đề Chống lừa đảo) |
 | 29/11/2026 | **Bỏ nút "Dùng thử" và nhà trọ demo công khai.** Trang chủ chỉ còn Đăng nhập / Đăng ký (nhà trọ trống). Đội tạo tài khoản thử nghiệm có mật khẩu bằng script CloudShell, theo kịch bản dữ liệu (`trong`, `co_du_lieu`), làm mới được. Giả lập tiền về chỉ cho tài khoản thử nghiệm | Demo không có mật khẩu: thoát ra hoặc đổi máy là mất đường vào. Vẫn cần giám khảo thử trọn luồng (kể cả tiền về khi chưa có SePay) mà không để giao dịch giả lẫn vào dữ liệu thật. Đánh đổi: vẫn giữ code dựng dữ liệu; sau 03/12 không làm mới được |
+| 29/11/2026 | **Tài khoản thật tự thiết lập được:** (1) cài tài khoản ngân hàng nhận tiền qua chat (bản nháp) hoặc form ở tab Tiền về; (2) phòng mới có chỉ số đầu = chưa có, ghi chỉ số khi chưa có chỉ số đầu thì bị từ chối và AI hỏi chủ trọ | Trước đó tài khoản tự đăng ký không có mã VietQR (không có chỗ nhập ngân hàng), và chỉ số đầu mặc định 0 khiến hóa đơn tháng đầu tính cả số trên đồng hồ (vd 12.268 số điện) |
 
 ---
 

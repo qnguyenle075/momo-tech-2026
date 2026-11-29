@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, ChevronDown, LoaderCircle } from "lucide-react";
+import { Banknote, ChevronDown, Landmark, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { tenKy, vnd } from "@/lib/format";
@@ -100,6 +100,88 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
   );
 }
 
+function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
+  const nh = state.nha_tro.ngan_hang;
+  const [mo, setMo] = useState(!nh);
+  const [bin, setBin] = useState(nh?.bin || state.ds_ngan_hang[0]?.bin || "");
+  const [soTk, setSoTk] = useState(nh?.so_tk || "");
+  const [tenTk, setTenTk] = useState(nh?.ten_tk || "");
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState("");
+  const input = "w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-teal-600 outline-none";
+
+  async function luu(e: React.FormEvent) {
+    e.preventDefault();
+    setDang(true);
+    setLoi("");
+    try {
+      const ten = state.ds_ngan_hang.find((x) => x.bin === bin)?.ten || "";
+      await api("/api/ngan-hang", { body: { bin, ten_ngan_hang: ten, so_tk: soTk, ten_tk: tenTk } });
+      await onXong();
+      setMo(false);
+    } catch (err) {
+      setLoi((err as Error).message);
+    } finally {
+      setDang(false);
+    }
+  }
+
+  return (
+    <div className={cn("rounded-xl p-3 ring-1", nh ? "bg-white ring-stone-200" : "bg-amber-50 ring-amber-200")}>
+      <div className="flex items-start gap-2.5">
+        <Landmark className={cn("mt-0.5 h-4.5 w-4.5 shrink-0", nh ? "text-stone-500" : "text-amber-700")} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">Tài khoản nhận tiền</p>
+          {nh ? (
+            <p className="text-sm text-stone-600">
+              {nh.ten_ngan_hang} · <span className="tabular-nums">{nh.so_tk}</span> · {nh.ten_tk}
+            </p>
+          ) : (
+            <p className="text-sm text-amber-800">Chưa cài — hóa đơn chưa có mã VietQR để người thuê quét.</p>
+          )}
+        </div>
+        {nh && !state.nha_tro.thu_nghiem && !mo && (
+          <Button size="sm" variant="secondary" onClick={() => setMo(true)}>
+            Đổi
+          </Button>
+        )}
+      </div>
+      {state.nha_tro.thu_nghiem ? (
+        <p className="mt-1.5 text-xs text-stone-500">Tài khoản thử nghiệm dùng tài khoản ngân hàng giả, không đổi được.</p>
+      ) : (
+        mo && (
+          <form onSubmit={luu} className="mt-3 space-y-2">
+            <select className={input} value={bin} onChange={(e) => setBin(e.target.value)}>
+              {state.ds_ngan_hang.map((x) => (
+                <option key={x.bin} value={x.bin}>
+                  {x.ten}
+                </option>
+              ))}
+            </select>
+            <input className={input} placeholder="Số tài khoản" inputMode="numeric" value={soTk} onChange={(e) => setSoTk(e.target.value)} />
+            <input className={input} placeholder="Tên chủ tài khoản" value={tenTk} onChange={(e) => setTenTk(e.target.value)} />
+            <p className="text-xs text-stone-500">
+              Số tài khoản dùng để tạo mã VietQR. Khi bật SePay, giao dịch tiền vào tài khoản này (số tiền, nội dung) đi qua SePay để tự khớp hóa đơn.
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="dark" disabled={dang || !soTk || !tenTk}>
+                {dang && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                Lưu
+              </Button>
+              {nh && (
+                <Button size="sm" variant="secondary" type="button" onClick={() => setMo(false)}>
+                  Hủy
+                </Button>
+              )}
+            </div>
+            {loi && <p className="text-sm text-red-600">{loi}</p>}
+          </form>
+        )
+      )}
+    </div>
+  );
+}
+
 export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const [dang, setDang] = useState("");
   const [loi, setLoi] = useState("");
@@ -119,6 +201,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
 
   return (
     <div className="space-y-4">
+      <TaiKhoanNhanTien state={state} onXong={onXong} />
       {state.nha_tro.thu_nghiem && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
           <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>
