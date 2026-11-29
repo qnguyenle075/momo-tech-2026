@@ -9,7 +9,7 @@
 
 ## 1. Tóm tắt một đoạn
 
-Trợ lý AI giúp **chủ phòng trọ nhỏ** tính và thu tiền hàng tháng **mà không phải nhập liệu**. Chủ trọ chỉ cần chụp ảnh đồng hồ điện nước và nhắn tin bằng tiếng Việt tự nhiên. AI đọc chỉ số, hiểu yêu cầu, lập hóa đơn, soạn tin nhắn gửi kèm mã VietQR, rồi đối soát biên lai chuyển khoản (có cảnh báo biên lai nghi giả). Người thuê chỉ cần mở một đường link để xem hóa đơn và trả tiền, không cần cài app.
+Trợ lý AI giúp **chủ phòng trọ nhỏ** tính và thu tiền hàng tháng **mà không phải nhập liệu**. Chủ trọ chỉ cần chụp ảnh đồng hồ điện nước và nhắn tin bằng tiếng Việt tự nhiên. AI đọc chỉ số, hiểu yêu cầu, lập hóa đơn, soạn tin nhắn gửi kèm mã VietQR. Tiền về được SePay báo và code tự khớp với hóa đơn theo mã trong nội dung chuyển khoản. Người thuê chỉ cần mở một đường link để xem hóa đơn và trả tiền, không cần cài app.
 
 Tên sản phẩm: **chưa chốt** (TBD).
 
@@ -21,7 +21,7 @@ Cuộc thi: **MoMo Tech Contest 2026**, đề bài *"Imagine the Future Workspac
 
 ### 2.1 Yêu cầu của đề
 - Sản phẩm phải thuộc ít nhất 1 trong 3 chủ đề: **Trợ lý AI** / An ninh mạng / Chống lừa đảo.
-  - Dự án này thuộc chủ đề chính **Trợ lý AI** (trợ lý tài chính và trợ lý thanh toán cho chủ trọ). Tính năng cảnh báo biên lai giả chạm thêm chủ đề **Chống lừa đảo**.
+  - Dự án này thuộc chủ đề chính **Trợ lý AI** (trợ lý tài chính và trợ lý thanh toán cho chủ trọ). ~~Tính năng cảnh báo biên lai giả chạm thêm chủ đề **Chống lừa đảo**.~~ (bỏ 29/11: SePay xác nhận tiền thật nên không cần biên lai, xem mục 14)
 - **AI phải là thành phần cốt lõi**, không được chỉ là tính năng phụ.
 - Sản phẩm phải **dùng được trực tuyến**: giám khảo tự truy cập và tự dùng, không phụ thuộc máy của đội.
 - Sản phẩm phải là bản dùng thật, không phải bản mẫu hay bản trình diễn.
@@ -77,7 +77,7 @@ Cuộc thi: **MoMo Tech Contest 2026**, đề bài *"Imagine the Future Workspac
 2. **Có người duyệt (human-in-the-loop).** Mọi thay đổi do AI đề xuất (chỉ số, hóa đơn, khoản điều chỉnh, xác nhận thanh toán) đều hiện ra dưới dạng *bản nháp* để chủ trọ bấm **Duyệt** hoặc **Sửa**. Kèm theo độ tin cậy khi AI đọc ảnh.
 3. **AI không xác định ảnh thuộc phòng nào.** Chủ trọ luôn nói rõ phòng khi gửi ảnh, ví dụ *"phòng 3"* hoặc *"lần lượt phòng 1, 2, 3"*. AI chỉ đọc chỉ số và kiểm tra hợp lý.
 4. **Luôn có đường lui thủ công.** AI đọc sai hay không chắc thì hỏi lại. Chủ trọ luôn gõ tay được con số.
-5. **Biên lai nghi giả chỉ là cảnh báo**, không phải kết luận. Luôn nhắc chủ trọ đối chiếu với sao kê ngân hàng.
+5. **Tiền về chỉ xác nhận bằng dữ liệu thật** (SePay hoặc chủ trọ ghi tay), không dựa vào ảnh biên lai hay suy đoán của AI.
 6. **Tiền tệ là số nguyên VND.** Không dùng số thực. Cách làm tròn được cấu hình theo từng nhà trọ.
 7. **Tiết kiệm chi phí AI:** dùng mô hình nhỏ làm mặc định, giới hạn token, có cache và rate limit (xem mục 9).
 
@@ -115,9 +115,9 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 |---|---|---|---|
 | D1 | Link hóa đơn kèm VietQR | QR chứa sẵn số tiền, nội dung chuyển khoản là mã hóa đơn | P0 |
 | D2 | Soạn tin gửi hóa đơn và nhắc nợ | Viết theo giọng chủ trọ, nhắc tăng dần; sao chép sang Zalo hoặc SMS | P0 |
-| D3 | Đối soát biên lai | Đọc ảnh biên lai (số tiền, thời gian, nội dung, mã giao dịch), khớp với hóa đơn, báo thiếu hoặc thừa | P0 |
-| D4 | Cảnh báo biên lai nghi giả | **Đối chiếu biên lai với giao dịch thật từ SePay**: có biên lai mà không có tiền về thì cảnh báo mạnh. Bổ sung thêm dấu hiệu trên ảnh (mã giao dịch sai định dạng, giờ vô lý, dấu hiệu chỉnh sửa). Chỉ cảnh báo, không kết luận | P1 (nên làm) |
-| D5 | Tự động xác nhận tiền về qua **SePay** | SePay gửi webhook khi tài khoản chủ trọ có tiền vào. **Code khớp trước** theo mã hóa đơn trong nội dung chuyển khoản. Khớp không được (nội dung lộn xộn, người khác chuyển hộ, trả gộp nhiều tháng, trả thiếu) thì **AI đề xuất cách khớp** để chủ trọ duyệt | P0 |
+| ~~D3~~ | ~~Đối soát biên lai~~ | **Bỏ 29/11**: SePay đã báo tiền về thật | — |
+| ~~D4~~ | ~~Cảnh báo biên lai nghi giả~~ | **Bỏ 29/11** cùng D3 | — |
+| D5 | Tự động xác nhận tiền về qua **SePay** | SePay gửi webhook khi tài khoản chủ trọ có tiền vào. **Code khớp trước** theo mã hóa đơn trong nội dung chuyển khoản. Nhiều mã (trả gộp) → chia tiền từ kỳ cũ trước (`billing.phan_bo_tien`); trả thiếu/thừa được ghi chú. Không có mã → "Chưa khớp", chủ trọ **khớp tay** (chọn hóa đơn) hoặc **bỏ qua** (không phải tiền phòng). **Không dùng AI** | P0 |
 | D6 | Nút "Giả lập tiền về" | Gửi webhook giả có cùng cấu trúc SePay, để giám khảo thử mà không cần chuyển tiền thật. Chỉ bật cho tài khoản demo | P0 |
 | D7 | Đối soát từ sao kê hoặc tin nhắn biến động số dư dán tay | Đường lui khi không dùng SePay: khớp hàng loạt như D5 | P2 |
 
@@ -132,7 +132,7 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 ### F. Cho người thuê
 | ID | Chức năng | Vai trò của AI | Ưu tiên |
 |---|---|---|---|
-| F1 | Trang hóa đơn công khai qua link | Xem hóa đơn và lịch sử, quét QR, gửi ảnh biên lai | P0 |
+| F1 | Trang hóa đơn công khai qua link | Xem hóa đơn, quét QR (nội dung chuyển khoản là mã hóa đơn) | P0 |
 | F2 | Chatbot hỏi về hóa đơn và nội quy | Trả lời dựa trên dữ liệu và tài liệu chủ trọ cung cấp | P1 |
 | F3 | Báo hỏng hóc bằng ảnh | AI phân loại, đánh giá mức khẩn, chuyển cho chủ trọ | P1 |
 | F4 | Chia tiền giữa bạn cùng phòng | | P2 |
@@ -144,7 +144,7 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 | G2 | Nhật ký: AI đề xuất gì, ai duyệt, lúc nào | P1 |
 | G3 | Giới hạn chi phí AI: cache, rate limit, ngắt khi vượt ngưỡng | P0 |
 
-**Phạm vi P0 (vòng khép kín):** tạo nhà trọ → gửi ảnh đồng hồ → lập hóa đơn → sửa bằng câu nói → gửi link QR → tiền về qua SePay (hoặc nút giả lập), tự khớp → nhận biên lai và đối soát → hỏi *"ai còn nợ?"*.
+**Phạm vi P0 (vòng khép kín):** tạo nhà trọ → gửi ảnh đồng hồ → lập hóa đơn → sửa bằng câu nói → gửi link QR → tiền về qua SePay (hoặc nút giả lập), code tự khớp → hỏi *"ai còn nợ?"*.
 **Ưu tiên P1 khi còn thời gian:** D4, C3, F3.
 
 ---
@@ -157,8 +157,7 @@ Mức ưu tiên: **P0** là bắt buộc cho bản nộp · **P1** làm nếu c�
 4. **Điều chỉnh:** chủ trọ nói *"phòng 3 trừ 200k sửa vòi"*. Tool `sua_hoa_don` tạo khoản điều chỉnh nháp, hiện phần thay đổi → chủ trọ duyệt.
 5. **Gửi:** tool `soan_tin_nhan` soạn tin, hệ thống tạo link `/hoa-don/{token}` có VietQR → chủ trọ sao chép rồi gửi qua Zalo.
 6. **Thanh toán:** người thuê mở link và quét QR (nội dung chuyển khoản chứa sẵn mã hóa đơn).
-   - **Tiền về:** SePay gửi webhook đến `POST /webhooks/sepay` → lưu vào `GiaoDich` → code khớp theo mã hóa đơn và số tiền. Khớp đúng thì hóa đơn tự chuyển sang "Đã thu" và báo cho chủ trọ. Khớp không được thì gọi tool `khop_giao_dich` (AI) để tạo đề xuất → chủ trọ duyệt.
-   - **Biên lai (tùy chọn):** người thuê tải ảnh biên lai lên. Tool `doi_soat_bien_lai` đọc ảnh rồi tìm giao dịch SePay tương ứng. Không có giao dịch nào khớp thì gắn cờ **nghi giả** và cảnh báo chủ trọ.
+   - **Tiền về:** SePay gửi webhook đến `POST /webhooks/sepay` → lưu vào `GiaoDich` → code khớp theo mã hóa đơn và số tiền. Khớp đúng thì hóa đơn tự chuyển sang "Đã thu". Không có mã thì giao dịch ở trạng thái "Chưa khớp" để chủ trọ chọn hóa đơn (`POST /api/giao-dich/{id}/khop`) hoặc bỏ qua (`/bo-qua`). Không gọi AI.
    - Tài khoản demo có nút **"Giả lập tiền về"** (D6) để chạy thử luồng này.
 7. **Hỏi đáp:** chủ trọ hỏi *"ai còn nợ?"*. AI gọi `tra_cuu_cong_no` và trả lời từ dữ liệu thật.
 
@@ -209,7 +208,7 @@ Frontend là trang tĩnh (static export) nên link hóa đơn dùng query string
 
 | Việc | Mô hình (inference profile) | Trạng thái |
 |---|---|---|
-| Đọc ảnh đồng hồ và biên lai | `us.amazon.nova-2-lite-v1:0` hoặc `us.amazon.nova-lite-v1:0` | Chọn sau benchmark (T1) |
+| Đọc ảnh đồng hồ | `us.amazon.nova-2-lite-v1:0` hoặc `us.amazon.nova-lite-v1:0` | Chọn sau benchmark (T1) |
 | Chat, hiểu lệnh, gọi tool | `us.amazon.nova-micro-v1:0` (rẻ nhất) hoặc Nova Lite / Nova 2 Lite | Chọn sau benchmark (T1) |
 
 - Gọi bằng **inference profile** (`us.` ở us-east-1, `apac.` ở ap-southeast-1), không gọi bằng modelId trần.
@@ -267,7 +266,7 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
   - Phản hồi ngay, xử lý AI sau (bất đồng bộ) để không quá 30 giây.
 - Mỗi hóa đơn có một mã ngắn, duy nhất, không dấu, ví dụ `TRxxxxxx`. Mã này nằm trong nội dung chuyển khoản của VietQR để code khớp được.
 - Liên kết một tài khoản ngân hàng thật của thành viên đội, ở ngân hàng SePay hỗ trợ, dùng cho video demo.
-- **Không phụ thuộc hoàn toàn vào SePay:** SePay lỗi thì chủ trọ vẫn xác nhận tay được, và luồng biên lai vẫn chạy.
+- **Không phụ thuộc hoàn toàn vào SePay:** SePay lỗi thì chủ trọ vẫn ghi thu tay theo từng hóa đơn.
 - Tài liệu: https://developer.sepay.vn/vi · Bảng giá: https://sepay.vn/bang-gia.html
 
 ### 7.4 Cấu trúc thư mục (dự kiến)
@@ -275,12 +274,12 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
 /web                    Next.js 16 static export (TypeScript, Tailwind)     ✅
   /app/page.tsx         trang giới thiệu + nút "Dùng thử"
   /app/app              giao diện chủ trọ (chat + ảnh, bản nháp, tab)
-  /app/hoa-don          trang người thuê (?t=token): hóa đơn, VietQR, gửi biên lai
+  /app/hoa-don          trang người thuê (?t=token): hóa đơn, VietQR
   /components, /lib     UI + gọi API, thu nhỏ ảnh trước khi tải lên
 /backend                Toàn bộ backend bằng Python (uv)
   /billing              Hàm tính tiền thuần + kiểm tra chỉ số + mã hóa đơn   ✅
   /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
-                        ai (gọi Bedrock + chặn ngân sách), payments (SePay + AI khớp),
+                        ai (gọi Bedrock + chặn ngân sách), payments (SePay, khớp bằng code),
                         seed (nhà trọ demo), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
   /tests                pytest, dùng Bedrock/S3 giả                         ✅ 28 test
   /scripts              benchmark_models.py (T1), dev_server.py (chạy local) ✅
@@ -323,8 +322,7 @@ Secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo.
 | `ChiSo` | phongId, kỳ (YYYY-MM), loại (điện/nước), giá trị, ảnh S3, độ tin cậy, nguồn (AI/tay), trạng thái (nháp/đã duyệt) |
 | `HoaDon` | id, phongId, kỳ, các dòng tiền, tổng, trạng thái (nháp/đã gửi/đã thu một phần/đã thu), token link công khai |
 | `DieuChinh` | hoaDonId, mô tả, số tiền (+/−), câu lệnh gốc của chủ trọ, trạng thái |
-| `GiaoDich` | id SePay (khóa chống trùng), ngân hàng, số tài khoản, thời gian, số tiền, nội dung, mã tham chiếu, nguồn (sepay/giả lập/tay), hoaDonId đã khớp, cách khớp (code/AI/tay), trạng thái (chưa khớp/đề xuất/đã khớp) |
-| `ThanhToan` | hoaDonId, số tiền, giaoDichId (nếu đã khớp), ảnh biên lai, kết quả AI đọc, cờ nghi ngờ, trạng thái xác nhận |
+| `GiaoDich` | id SePay (khóa chống trùng), ngân hàng, số tài khoản, thời gian, số tiền, nội dung, mã tham chiếu, nguồn (sepay/giả lập/tay), hoaDonId đã khớp, cách khớp (mã hóa đơn/chủ trọ), phân bổ, trạng thái (chưa khớp/đã khớp/bỏ qua) |
 | `NhatKy` | ai/hệ thống/người, hành động, dữ liệu trước và sau, thời gian |
 
 **Quy tắc tính tiền** (nằm trong `/billing`, phải có unit test):
@@ -350,8 +348,6 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 | `lap_hoa_don` | nhaTroId, kỳ | các hóa đơn nháp | gọi `/billing` |
 | `sua_hoa_don` | hoaDonId, mô tả, số tiền | bản nháp điều chỉnh và phần thay đổi | C2 |
 | `soan_tin_nhan` | hoaDonId, giọng văn, mức nhắc | đoạn tin nhắn kèm link | D2 |
-| `doi_soat_bien_lai` | ảnh, hoaDonId (nếu có) | số tiền, thời gian, mã giao dịch, giao dịch SePay tương ứng (nếu có), cờ nghi ngờ | D3, D4 |
-| `khop_giao_dich` | giaoDichId chưa khớp | đề xuất hóa đơn cần khớp (có thể nhiều hóa đơn hoặc trả một phần), lý do, độ tin cậy | D5. Chỉ gọi khi code không tự khớp được |
 | `tra_cuu_cong_no` | nhaTroId, bộ lọc | danh sách nợ và tổng | E1 |
 | `tra_cuu_doanh_thu` | nhaTroId, khoảng thời gian | số liệu doanh thu | E1 |
 
@@ -387,13 +383,13 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 - [ ] Nguồn dữ liệu: dữ liệu demo tự tạo, không có dữ liệu cá nhân thật
 - [ ] Tài nguyên BTC cung cấp: tài khoản AWS
 - [ ] Dịch vụ bên thứ ba: SePay (webhook biến động số dư), kèm phạm vi dữ liệu đi qua dịch vụ này
-- [ ] **DeepSeek API (V4.1 Flash)**: ảnh chủ trọ gửi trong chat (đồng hồ điện nước) được gửi tới máy chủ DeepSeek để đọc chỉ số; biên lai của người thuê KHÔNG gửi ra ngoài (chỉ Amazon Nova)
+- [ ] **DeepSeek API (V4.1 Flash)**: ảnh chủ trọ gửi trong chat (đồng hồ điện nước) được gửi tới máy chủ DeepSeek để đọc chỉ số
 
 ---
 
 ## 12. Kế hoạch demo
 
-**Tài khoản demo cho giám khảo:** nhà trọ mẫu 6 phòng, dữ liệu 2–3 tháng, có sẵn ảnh đồng hồ và biên lai mẫu (trong đó có 1 biên lai giả). Có nút **"Giả lập tiền về"** gồm 3 kiểu: khớp đúng mã, nội dung lộn xộn (để AI khớp), trả thiếu.
+**Tài khoản demo cho giám khảo:** nhà trọ mẫu 6 phòng, dữ liệu 2–3 tháng, có sẵn ảnh đồng hồ mẫu. Có nút **"Giả lập tiền về"** gồm 4 kiểu: đúng mã, trả thiếu, trả gộp 2 tháng (cần lập hóa đơn tháng này trước), quên ghi nội dung (để chủ trọ khớp tay).
 
 **Kịch bản video (tối đa 3:00):**
 | Thời gian | Nội dung |
@@ -401,7 +397,7 @@ Mọi tool ghi dữ liệu đều **tạo bản nháp**, chủ trọ duyệt qua
 | 0:00–0:20 | Vấn đề: cuối tháng của chủ trọ |
 | 0:20–1:00 | Tạo nhà trọ bằng một câu chat; gửi 3 ảnh đồng hồ kèm tên phòng; AI hỏi lại một ảnh mờ |
 | 1:00–1:40 | Sửa hóa đơn bằng câu nói; gửi link QR |
-| 1:40–2:30 | Chuyển tiền thật vài nghìn đồng, SePay báo về và hóa đơn tự "Đã thu"; AI khớp một khoản có nội dung lộn xộn; một biên lai không có tiền về bị gắn cờ nghi giả |
+| 1:40–2:30 | Chuyển tiền thật vài nghìn đồng, SePay báo về và hóa đơn tự "Đã thu"; trả gộp 2 tháng được chia đúng; một khoản quên ghi nội dung được chủ trọ khớp tay |
 | 2:30–3:00 | *"Ai còn nợ?"*; cảnh báo bất thường; hướng phát triển |
 
 **Slide (tối đa 10 trang):** vấn đề → người dùng → giải pháp → demo (ảnh chụp) → AI hoạt động thế nào → kiến trúc → an toàn và human-in-the-loop → tác động và khả năng mở rộng → lộ trình → đội ngũ.
@@ -456,6 +452,7 @@ Việc đang mở:
 | 28/11/2026 | VietQR: dùng ảnh QR từ `img.vietqr.io` (T4) | Nhanh nhất; cần kiểm tra điều khoản sử dụng trước khi nộp |
 | 28/11/2026 | Tên tạm trên giao diện: **"Trọ Nhàn"** (T5 vẫn mở) | Cần một tên để hiển thị; đổi được ở `web/app/layout.tsx` và `web/app/page.tsx` |
 | 28/11/2026 | Dùng SePay để xác nhận tiền về. Code khớp trước, AI xử lý ca khó; biên lai được đối chiếu với giao dịch thật; có nút giả lập cho giám khảo | Có nguồn xác nhận tiền thật, cảnh báo biên lai giả đáng tin hơn, AI vẫn giữ vai trò cốt lõi |
+| 29/11/2026 | **Khớp tiền về chỉ bằng code; bỏ AI khớp và bỏ biên lai.** Nhiều mã → chia từ kỳ cũ trước; không có mã → chủ trọ khớp tay hoặc bỏ qua | VietQR điền sẵn mã hóa đơn nên code khớp gần hết; SePay báo tiền thật nên biên lai thừa. Webhook không còn gọi AI (đáp ứng giới hạn 30 giây). Đánh đổi: mất tính năng cảnh báo biên lai giả (chủ đề Chống lừa đảo) |
 
 ---
 
@@ -500,7 +497,6 @@ Việc đang mở:
 
 **Những phần CHƯA từng được kiểm thử trên AWS thật** (chỉ có test bằng mô hình/S3 giả):
 - Đăng ký / đăng nhập tài khoản thật (`/api/dang-ky`, `/api/dang-nhap`).
-- Người thuê tải biên lai lên qua trang `/hoa-don?t=` (upload S3 từ trình duyệt + đọc biên lai bằng Nova).
 - Webhook SePay thật (chưa đăng ký SePay — việc T7). Mới chỉ thử nút "Giả lập tiền về".
 - Quét mã VietQR bằng app ngân hàng thật (mã tự tạo theo chuẩn EMVCo, CRC đã kiểm đúng giá trị chuẩn, nhưng chưa quét thử).
 - Chạy agent trong Lambda khi AgentCore lỗi (đường dự phòng), kể cả Pillow đóng gói cho Lambda.

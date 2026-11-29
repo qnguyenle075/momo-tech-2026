@@ -6,7 +6,6 @@ Nhắc nhanh các quy tắc quan trọng nhất:
 - AI không tự tính tiền. Mọi phép tính tiền nằm trong `backend/billing/` (hàm thuần, số nguyên VND, có test).
 - Mọi thay đổi do AI đề xuất phải là bản nháp chờ chủ trọ duyệt.
 - Đọc ảnh đồng hồ: không gỡ các lớp kiểm tra (2 lần đọc + đối chiếu, kiểm tra với chỉ số kỳ trước, ảnh chưa chắc thì hỏi lại). Mô hình đọc sai mà vẫn tự tin là chuyện đã xảy ra thật.
-- Biên lai của người thuê chỉ đọc bằng Amazon Nova, không gửi ra API ngoài.
 - Không commit secret, không dùng dữ liệu cá nhân thật, không dùng dịch vụ AWS tính tiền theo giờ.
 - Sau 23:59:59 ngày 03/12/2026: không sửa code, không deploy.
 
