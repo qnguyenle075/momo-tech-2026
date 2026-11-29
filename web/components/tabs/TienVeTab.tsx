@@ -14,7 +14,7 @@ const GIA_LAP = [
   ["khong_ma", "Quên ghi nội dung"],
 ] as const;
 
-const NGUON = { sepay: "SePay", gia_lap: "giả lập", mau: "dữ liệu mẫu" } as Record<string, string>;
+const NGUON = { sepay: "SePay", gia_lap: "giả lập", mau: "dữ liệu mẫu", demo: "dữ liệu mẫu" } as Record<string, string>;
 
 function TrangThaiGD({ g }: { g: GiaoDich }) {
   if (g.trang_thai === "da_khop") return <Badge tone="green">{g.khop_boi === "chu_tro" ? "Đã khớp tay" : "Đã khớp"}</Badge>;

@@ -124,7 +124,14 @@ def tao_tai_khoan_thu(svc: Service, ten_dn: str, kich_ban: str) -> dict:
     if rec is None:
         mat_khau = tao_mat_khau()
         ct = svc.tao_tai_khoan(ten_dn, mat_khau, "")
-        dung_kich_ban(svc, ct, kich_ban)
+        try:
+            dung_kich_ban(svc, ct, kich_ban)
+        except Exception:
+            # Mật khẩu chưa kịp in ra: trả lại tên để chạy lại là tạo mới được.
+            xoa_du_lieu_nha_tro(svc, ct)
+            svc.s.delete(f"CT#{ct}", "PROFILE")
+            svc.s.delete(f"LOGIN#{ten_dn}", "-")
+            raise
         return {"ct": ct, "ten_dang_nhap": ten_dn, "mat_khau": mat_khau, "lam_moi": False}
     ct = rec["ct"]
     if not (svc.s.get(f"CT#{ct}", "PROFILE") or {}).get("thu_nghiem"):

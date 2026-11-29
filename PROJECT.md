@@ -3,7 +3,7 @@
 > Tài liệu gốc của dự án. **Mọi thành viên và mọi AI agent làm việc trên repo này phải đọc file này trước.**
 > Khi một quyết định thay đổi, cập nhật file này trước rồi mới viết code (xem mục 14 – Nhật ký quyết định).
 >
-> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 118 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file; bỏ demo, thêm tài khoản thử nghiệm), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
+> Cập nhật lần cuối: 29/11/2026 · Trạng thái: **Đã chạy trọn luồng trên AWS + Vercel, 121 test qua (29/11: tiền về khớp bằng code, bỏ biên lai; chia lại file; bỏ demo, thêm tài khoản thử nghiệm), nhưng CÒN NHIỀU LỖI (đội đã ghi nhận, chưa liệt kê hết). Đang BÀN GIAO cho người khác — đọc mục 17 trước tiên.**
 
 ---
 
@@ -281,7 +281,7 @@ Cảnh báo về Observability hay X-Ray khi deploy có thể bỏ qua.
   /app                  Lambda: handler (router), service (nghiệp vụ), agent (Nova + tool),
                         ai (gọi Bedrock + chặn ngân sách), payments (SePay, khớp bằng code),
                         seed (kịch bản tài khoản thử nghiệm), store (DynamoDB/bộ nhớ), files (S3), auth  ✅
-  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 118 test (conftest.py + một file mỗi mảng)
+  /tests                pytest, dùng Bedrock/S3 giả                         ✅ 121 test (conftest.py + một file mỗi mảng)
   /scripts              benchmark_models.py (T1), dev_server.py (chạy local), tai_khoan_thu.py (tạo tài khoản thử nghiệm) ✅
 /infra                  Script chạy trong CloudShell                        ✅ check_permissions.sh, deploy.sh
 /demo-data/benchmark    ảnh đồng hồ và biên lai để benchmark

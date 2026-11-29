@@ -191,7 +191,7 @@ class App:
         if not nh["so_tk"] or not nh["bin"].isdigit():
             raise LoiNghiepVu("Số tài khoản hoặc mã ngân hàng không hợp lệ")
         prof = self.svc.profile(ct)
-        if prof.get("thu_nghiem"):
+        if _du_lieu_gia(prof):
             raise LoiNghiepVu("Tài khoản thử nghiệm dùng tài khoản ngân hàng giả")
         prof["ngan_hang"] = nh
         self.svc.luu_profile(ct, prof)
@@ -231,7 +231,7 @@ class App:
         nh = prof.get("ngan_hang") or {}
         con_lai = hd["tong"] - hd["da_thu"]
         return {
-            "nha_tro": prof.get("ten"), "thu_nghiem": bool(prof.get("thu_nghiem")),
+            "nha_tro": prof.get("ten"), "thu_nghiem": _du_lieu_gia(prof),
             "hoa_don": {k: hd[k] for k in ("ma_hd", "ky", "phong", "ten_nguoi_thue", "dong", "tong", "da_thu", "trang_thai")},
             "con_lai": con_lai,
             "thanh_toan": {
@@ -255,6 +255,11 @@ class App:
             return {"success": True, "ghi_chu": "Tài khoản không thuộc nhà trọ nào"}
         payments.nhan_tien(self.svc, ref["ct"], gd)
         return {"success": True}
+
+
+def _du_lieu_gia(prof: dict) -> bool:
+    """Nhà trọ chứa dữ liệu giả: tài khoản thử nghiệm, hoặc nhà trọ demo cũ (trước 29/11, còn phiên tối đa 14 ngày)."""
+    return bool(prof.get("thu_nghiem") or prof.get("demo"))
 
 
 def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:

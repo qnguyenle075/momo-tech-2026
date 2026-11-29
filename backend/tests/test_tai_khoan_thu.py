@@ -102,3 +102,20 @@ def test_mat_khau_de_go_tay():
     for _ in range(50):
         mk = tao_mat_khau()
         assert len(mk) == 12 and re.fullmatch(r"[abcdefghjkmnpqrstuvwxyz23456789]+", mk)
+
+
+def test_tao_moi_loi_giua_chung_thi_tra_lai_ten(ctx, monkeypatch):
+    from app import seed
+
+    app, _ = ctx
+
+    def hong(svc, ct):
+        svc.luu_phong(ct, {"ma": "P1", "so_nguoi": 1})
+        raise RuntimeError("DynamoDB throttled")
+
+    monkeypatch.setitem(seed.KICH_BAN, "co_du_lieu", hong)
+    with pytest.raises(RuntimeError):
+        tao_tai_khoan_thu(app.svc, "giamkhao6", "co_du_lieu")
+    assert app.svc.tai_khoan("giamkhao6") is None  # tên được trả lại, chạy lại là tạo mới
+    monkeypatch.undo()
+    assert tao_tai_khoan_thu(app.svc, "giamkhao6", "co_du_lieu")["mat_khau"]
