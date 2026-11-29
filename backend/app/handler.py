@@ -25,16 +25,14 @@ import base64
 import json
 import re
 import traceback
-import unicodedata
 import uuid
 from typing import Any, Callable
 
 from . import auth, config, files, payments
-from . import ky as K
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
-from .seed import tao_demo
-from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
+from .seed import tao_demo, tao_giao_dich_gia_lap
+from .service import LoiNghiepVu, Service
 from .store import DynamoStore, MemoryStore, Store
 
 
@@ -42,11 +40,6 @@ class HttpLoi(Exception):
     def __init__(self, status: int, msg: str) -> None:
         super().__init__(msg)
         self.status = status
-
-
-def _bo_dau(s: str) -> str:
-    s = unicodedata.normalize("NFD", s).replace("đ", "d").replace("Đ", "D")
-    return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
 class App:
@@ -239,36 +232,7 @@ class App:
         ct, svc = req["ct"], self.svc
         if not svc.profile(ct).get("demo"):
             raise HttpLoi(403, "Chỉ nhà trọ demo mới giả lập được tiền về")
-        kieu = req["body"].get("kieu", "dung_ma")
-        if kieu not in ("dung_ma", "thieu", "gop", "khong_ma"):
-            raise LoiNghiepVu("Kiểu giả lập không hợp lệ")
-        no = svc.cong_no(ct)["chi_tiet"]
-        if req["body"].get("phong"):
-            ma_phong = chuan_hoa_ma_phong(req["body"]["phong"])
-            no = [x for x in no if x["phong"] == ma_phong]
-        if not no:
-            raise LoiNghiepVu("Không còn hóa đơn nào đang nợ để giả lập. Hãy lập hóa đơn kỳ mới trước.")
-        x = sorted(no, key=lambda x: (x["ky"], x["phong"]), reverse=True)[0]
-        ten = _bo_dau(x["ten"] or "").upper()
-        if kieu == "gop":
-            theo_phong: dict[str, list[dict]] = {}
-            for h in no:
-                theo_phong.setdefault(h["phong"], []).append(h)
-            nhieu = sorted((ds for ds in theo_phong.values() if len(ds) >= 2), key=lambda ds: ds[0]["phong"])
-            if not nhieu:
-                raise LoiNghiepVu("Chưa có phòng nào nợ từ 2 kỳ trở lên. Hãy lập hóa đơn tháng này trước, rồi giả lập trả gộp.")
-            ds = sorted(nhieu[0], key=lambda h: h["ky"])[:2]
-            ten = _bo_dau(ds[0]["ten"] or "").upper()
-            noi_dung, so_tien = f"{ds[0]['ma_hd']} {ds[1]['ma_hd']} {ten} chuyen khoan", ds[0]["con_no"] + ds[1]["con_no"]
-        elif kieu == "khong_ma":
-            noi_dung, so_tien = f"{ten} chuyen tien phong", x["con_no"]
-        elif kieu == "thieu":
-            noi_dung, so_tien = f"{x['ma_hd']} {ten} chuyen khoan", max(10_000, x["con_no"] - 200_000)
-        else:
-            noi_dung, so_tien = f"{x['ma_hd']} {ten} chuyen khoan", x["con_no"]
-        gd = {"id": f"gialap-{uuid.uuid4().hex[:10]}", "nguon": "gia_lap", "ngan_hang": "MB Bank",
-              "so_tk": "0000000000", "thoi_gian": K.now_vn().strftime("%Y-%m-%d %H:%M:%S"),
-              "so_tien": so_tien, "noi_dung": noi_dung, "ma_tham_chieu": None}
+        gd = tao_giao_dich_gia_lap(svc, ct, req["body"].get("kieu", "dung_ma"), req["body"].get("phong"))
         return payments.nhan_tien(svc, ct, gd)
 
     def chi_phi(self, req):
