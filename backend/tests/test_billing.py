@@ -12,6 +12,7 @@ from billing import (
     PhiCoDinh,
     kiem_tra_chi_so,
     lam_tron,
+    phan_bo_tien,
     tao_ma_hoa_don,
     tim_ma_trong_noi_dung,
     tinh_hoa_don,
@@ -124,3 +125,28 @@ def test_ma_hoa_don():
     # ngân hàng chèn dấu cách / chữ thường
     assert tim_ma_trong_noi_dung(f"ck {ma[:4].lower()} {ma[4:]}") == [ma]
     assert tim_ma_trong_noi_dung("ck tien phong a tuan") == []
+
+
+def test_phan_bo_du_tien_hai_hoa_don():
+    assert phan_bo_tien(5_000_000, [("TRA", 2_000_000), ("TRB", 3_000_000)]) == (
+        [("TRA", 2_000_000), ("TRB", 3_000_000)], 0)
+
+
+def test_phan_bo_thieu_tra_cu_truoc():
+    assert phan_bo_tien(2_500_000, [("TRA", 2_000_000), ("TRB", 3_000_000)]) == (
+        [("TRA", 2_000_000), ("TRB", 500_000)], 0)
+
+
+def test_phan_bo_thua():
+    assert phan_bo_tien(3_100_000, [("TRA", 3_000_000)]) == ([("TRA", 3_000_000)], 100_000)
+
+
+def test_phan_bo_bo_qua_hoa_don_het_no():
+    assert phan_bo_tien(100_000, [("TRA", 0), ("TRB", 50_000)]) == ([("TRB", 50_000)], 50_000)
+
+
+def test_phan_bo_so_am_bao_loi():
+    with pytest.raises(BillingError):
+        phan_bo_tien(-1, [("TRA", 10)])
+    with pytest.raises(BillingError):
+        phan_bo_tien(10, [("TRA", -1)])
