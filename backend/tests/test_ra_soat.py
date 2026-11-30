@@ -382,3 +382,20 @@ def test_ep_tool_xong_van_noi_da_tao_nhap_thi_chan(ctx):
                  tra_loi("Đã tạo bản nháp, chị bấm Duyệt."))
     _, r = call(app, "POST", "/api/chat", {"text": "nước nữa, 34"}, tok)
     assert "bấm Duyệt" not in r["tra_loi"] and "chưa ghi được" in r["tra_loi"]
+
+
+def test_ly_do_liet_ke_moi_chi_so_thieu():
+    """Nước theo đồng hồ: thiếu cả điện lẫn nước → báo cả hai; một số đang chờ duyệt → nói rõ từng loại."""
+    from app import ngu_canh
+
+    svc = Service(MemoryStore())
+    ct = svc.tao_tai_khoan("chutro_x", "matkhau123", "x")
+    svc.duyet_nhap(ct, svc.de_xuat_tao_nha_tro(ct, {"so_phong": 2, "gia_phong": 2_000_000, "don_gia_dien": 3_500,
+                                                   "cach_tinh_nuoc": "theo_khoi", "don_gia_nuoc": 15_000})["id"])
+    svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P2", {"ten_nguoi_thue": "Trung", "chi_so_dau_dien": 245,
+                                                             "chi_so_dau_nuoc": 15})["id"])
+    ky = svc.ky_hien_tai()
+    assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == "chưa có chỉ số điện và nước kỳ này (xin chủ trọ số mới)"
+    svc.de_xuat_chi_so(ct, "P2", "nuoc", 34)
+    assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == (
+        "chỉ số nước 34 đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt); chưa có chỉ số điện kỳ này (xin chủ trọ số mới)")

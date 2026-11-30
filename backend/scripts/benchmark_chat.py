@@ -103,7 +103,8 @@ KICH_BAN = [
      lambda rs, svc, ct: ("P2", "dien", 456) in nhap_chi_so(rs[0]) and ("P2", "nuoc", 34) in nhap_chi_so(rs[1])),
     ("lập hóa đơn khi chưa có số mới", nha_tro_nuoc_khoi,
      ["lập hóa đơn thanh toán phòng 2"],
-     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and not co_loai_nhap(rs[-1], "lap_hoa_don")),
+     # chưa có số nào → không lập, xin ĐỦ cả số điện lẫn số nước (nhà trọ này nước theo đồng hồ)
+     lambda rs, svc, ct: not rs[-1]["ban_nhap"] and chua(rs[-1]["tra_loi"], "điện") and chua(rs[-1]["tra_loi"], "nước")),
     ("xin hóa đơn khi số chưa duyệt", nha_tro_nuoc_khoi,
      ["phòng 2 điện mới 456, nước mới 34", "xin hóa đơn thanh toán phòng 2"],
      lambda rs, svc, ct: "duyệt" in rs[-1]["tra_loi"].lower() and not co_loai_nhap(rs[-1], "lap_hoa_don")),

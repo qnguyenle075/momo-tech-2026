@@ -435,12 +435,19 @@ class Service:
     def ly_do_day_du(self, ct: str, ky: str, ma: str, ly_do: str) -> str:
         """'chưa có chỉ số điện' mà số đó đang chờ duyệt → nói rõ là cần DUYỆT (lỗi thật benchmark 30/11: mô hình bảo
         'chưa có chỉ số' trong khi chủ trọ vừa gửi số, chỉ chưa bấm Duyệt)."""
+        if not ly_do.startswith("chưa có chỉ số "):
+            return ly_do
+        cho, chua = [], []
         for loai, ten in TEN_LOAI.items():
-            if ly_do == f"chưa có chỉ số {ten}":
+            if ten in ly_do.removeprefix("chưa có chỉ số ").split(" và "):
                 v = self.chi_so_cho_duyet(ct, ky, ma, loai)
-                if v is not None:
-                    return f"chỉ số {ten} {v} đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt rồi mới lập được hóa đơn)"
-        return ly_do
+                (cho if v is not None else chua).append(f"{ten} {v}" if v is not None else ten)
+        phan = []
+        if cho:
+            phan.append(f"chỉ số {' và '.join(cho)} đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt)")
+        if chua:
+            phan.append(f"chưa có chỉ số {' và '.join(chua)} kỳ này (xin chủ trọ số mới)")
+        return "; ".join(phan) or ly_do
 
     def thieu_so_luong_phi(self, ct: str, r: dict) -> list[str]:
         """Các phí theo số lượng mà phòng chưa khai (đang tính 0) — để nhắc chủ trọ."""
@@ -761,15 +768,16 @@ class Service:
         r = self.phong(ct, ma)
         if not r.get("ten_nguoi_thue"):
             return None, "phòng trống"
+        # Báo MỌI chỉ số còn thiếu một lần (lỗi thật benchmark 30/11: chỉ báo thiếu điện → AI chỉ xin số điện,
+        # chủ trọ gửi xong lại bị hỏi tiếp số nước)
         dien = self.chi_so(ct, ky, ma, "dien")
-        if dien is None:
-            return None, "chưa có chỉ số điện"
+        moi_nuoc = self.chi_so(ct, ky, ma, "nuoc") if bg.cach_tinh_nuoc is CachTinhNuoc.THEO_KHOI else 0
+        thieu = [ten for ten, v in (("điện", dien), ("nước", moi_nuoc)) if v is None]
+        if thieu:
+            return None, "chưa có chỉ số " + " và ".join(thieu)
         nuoc = None
         if bg.cach_tinh_nuoc is CachTinhNuoc.THEO_KHOI:
-            moi = self.chi_so(ct, ky, ma, "nuoc")
-            if moi is None:
-                return None, "chưa có chỉ số nước"
-            nuoc = ChiSo(self.chi_so_truoc(ct, ky, ma, "nuoc"), moi)
+            nuoc = ChiSo(self.chi_so_truoc(ct, ky, ma, "nuoc"), moi_nuoc)
         dv = DauVaoHoaDon(
             so_nguoi=int(r.get("so_nguoi") or 1),
             dien=ChiSo(self.chi_so_truoc(ct, ky, ma, "dien"), dien),
