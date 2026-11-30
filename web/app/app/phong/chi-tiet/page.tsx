@@ -41,6 +41,12 @@ function ChiTiet() {
           <h1 className="font-bien text-4xl font-semibold leading-none">{p.ten_nguoi_thue || "Phòng trống"}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-stone-600">
             {p.ten_nguoi_thue && <span>{p.so_nguoi} người</span>}
+            {p.ten_nguoi_thue &&
+              Object.entries(p.so_luong_phi || {}).map(([ten, n]) => (
+                <span key={ten}>
+                  {ten}: {n}
+                </span>
+              ))}
             {giaPhong != null && <span>{vnd(giaPhong)}/tháng{p.gia_phong ? " (giá riêng)" : ""}</span>}
             {p.sdt && (
               <a href={`tel:${p.sdt}`} className="inline-flex items-center gap-1 text-bien-700 underline">

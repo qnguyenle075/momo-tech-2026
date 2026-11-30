@@ -29,6 +29,7 @@ NGUOI_THUE = [  # tên và SĐT giả
 # Chỉnh để KHỚP ảnh đồng hồ mẫu (web/public/mau): kỳ trước của P2/P3/P4 = 12180/11630/10020,
 # nên ảnh mẫu 12268/11718/10111 cho mức dùng hợp lý (+88/+88/+91 số).
 DIEN_DAU = [1200, 12062, 11318, 9841, 640, 1980]
+SO_XE = [2, 0, 1, 2, 1, 1]  # phí gửi xe theo số chiếc; P2 không có xe (giữ số nợ mẫu 2.873.000đ)
 DIEN_DUNG = [[95, 102], [60, 58], [150, 162], [88, 91], [45, 47], [120, 118]]  # 2 kỳ trước
 
 BANG_GIA = {
@@ -39,6 +40,7 @@ BANG_GIA = {
     "phi_co_dinh": [
         {"ten": "Wifi", "so_tien": 50_000, "theo_nguoi": False},
         {"ten": "Rác", "so_tien": 20_000, "theo_nguoi": True},
+        {"ten": "Gửi xe", "so_tien": 100_000, "tinh_theo": "so_luong", "don_vi": "chiếc"},
     ],
     "lam_tron_boi_so": 1000,
     "kieu_lam_tron": "gan_nhat",
@@ -65,7 +67,8 @@ def _co_du_lieu(svc: Service, ct: str) -> None:
     k2 = K.ky_truoc(k1)
     for i, ((ten, sdt, n), dau) in enumerate(zip(NGUOI_THUE, DIEN_DAU), start=1):
         svc.luu_phong(ct, {"ma": f"P{i}", "so_nguoi": n, "ten_nguoi_thue": ten, "sdt": sdt,
-                           "gia_phong": 2_800_000 if i == 3 else None, "chi_so_dau": {"dien": dau, "nuoc": 0}})
+                           "gia_phong": 2_800_000 if i == 3 else None, "chi_so_dau": {"dien": dau, "nuoc": 0},
+                           "so_luong_phi": {"Gửi xe": SO_XE[i - 1]}})
         so = dau
         for ky, dung in zip((k2, k1), DIEN_DUNG[i - 1]):
             so += dung

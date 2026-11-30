@@ -27,6 +27,8 @@ export type Phong = {
   ten_nguoi_thue: string | null;
   sdt: string | null;
   gia_phong: number | null;
+  /** Số lượng cho phí tính theo số lượng (vd {"Gửi xe": 2}); thiếu = chưa khai, đang tính 0. */
+  so_luong_phi?: Record<string, number>;
   chi_so: { dien: number | null; nuoc: number | null };
   /** Mốc kỳ trước (hoặc chỉ số đầu). null = phòng chưa có chỉ số đầu, KHÔNG phải 0. */
   chi_so_truoc: { dien: number | null; nuoc: number | null };

@@ -40,7 +40,8 @@ def test_anh_dong_ho_den_hoa_don_den_tien_ve(ctx):
     ky = s["ky_hien_tai"]
     hd_p1 = next(h for h in s["hoa_don"] if h["ky"] == ky and h["phong"] == "P1")
     # P1: 2 người, điện 100 số
-    assert hd_p1["tong"] == 2_500_000 + 100 * 3_500 + 2 * 100_000 + 50_000 + 2 * 20_000
+    assert hd_p1["tong"] == 2_500_000 + 100 * 3_500 + 2 * 100_000 + 50_000 + 2 * 20_000 + 2 * 100_000  # + 2 xe máy
+    assert any(d["mo_ta"] == "Gửi xe (2 chiếc)" and d["thanh_tien"] == 200_000 for d in hd_p1["dong"])
 
     # 4. Trừ tiền sau khi đã lập → hóa đơn tự tính lại
     bedrock.them(goi_tool("them_dieu_chinh", {"phong": "P1", "mo_ta": "Sửa vòi", "so_tien": -200000}), tra_loi("ok"))

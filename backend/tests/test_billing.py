@@ -167,3 +167,28 @@ def test_chia_tien_ve_thua():
 def test_chia_tien_ve_hoa_don_da_thu_du():
     kq = chia_tien_ve(500_000, [("TRA", 3_000_000, 3_000_000)])
     assert kq.phan_bo == [] and kq.tong_no == 0 and kq.du == 500_000
+
+
+# ---------- phí theo số lượng (vd gửi xe máy theo số chiếc) ----------
+
+BG_XE = BangGia(
+    2_500_000, 3_500, CachTinhNuoc.THEO_NGUOI, 100_000,
+    phi_co_dinh=(PhiCoDinh("Wifi", 50_000), PhiCoDinh("Gửi xe", 100_000, theo_so_luong=True)),
+)
+
+
+def test_phi_theo_so_luong_nhan_so_chiec():
+    hd = tinh_hoa_don(BG_XE, DauVaoHoaDon(1, ChiSo(100, 200), so_luong_phi=(("Gửi xe", 3),)))
+    xe = _dong(hd, "PHI_2")
+    assert (xe.so_luong, xe.don_gia, xe.thanh_tien, xe.mo_ta) == (3, 100_000, 300_000, "Gửi xe (3 chiếc)")
+    assert hd.tong == sum(d.thanh_tien for d in hd.dong)
+
+
+def test_phi_theo_so_luong_khong_co_xe_thi_khong_co_dong():
+    hd = tinh_hoa_don(BG_XE, DauVaoHoaDon(1, ChiSo(100, 200)))
+    assert all(d.ma != "PHI_2" for d in hd.dong)
+
+
+def test_phi_theo_so_luong_am_bao_loi():
+    with pytest.raises(BillingError):
+        tinh_hoa_don(BG_XE, DauVaoHoaDon(1, ChiSo(100, 200), so_luong_phi=(("Gửi xe", -1),)))

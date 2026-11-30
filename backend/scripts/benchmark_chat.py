@@ -46,6 +46,30 @@ def nha_tro_co_du_lieu(svc: Service) -> str:
     return tao_tai_khoan_thu(svc, "thu_bench", "co_du_lieu")["ct"]
 
 
+def nha_tro_hai_loai_xe(svc: Service) -> str:
+    """Nhà trọ có dữ liệu, bảng giá có 2 phí đếm xe riêng (xe máy, xe đạp) — để thử khớp đúng khoản."""
+    ct = nha_tro_co_du_lieu(svc)
+    svc.duyet_nhap(ct, svc.de_xuat_sua_bang_gia(ct, {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Gửi xe máy", "so_tien": 100_000, "don_vi": "chiếc"},
+        {"ten": "Gửi xe đạp", "so_tien": 50_000, "don_vi": "chiếc"}]})["id"])
+    return ct
+
+
+def phi_trong_nhap(r: dict) -> dict[str, tuple]:
+    """Các khoản phí trong bản nháp sửa/tạo bảng giá: {tên không dấu gọn: (cách tính, số tiền, tên)}."""
+    import re
+
+    from app.service import _TU_CHUNG, bo_dau
+
+    out = {}
+    for n in r["ban_nhap"]:
+        if n["loai"] in ("bang_gia", "tao_nha_tro"):
+            for f in n["payload"]["bang_gia"]["phi_co_dinh"]:
+                khoa = "".join(t for t in re.findall(r"[a-z0-9]+", bo_dau(f["ten"]).lower()) if t not in _TU_CHUNG)
+                out[khoa] = (f["tinh_theo"], f["so_tien"], f["ten"])
+    return out
+
+
 def duyet_het(svc: Service, ct: str) -> None:
     for n in svc.nhaps(ct):
         svc.duyet_nhap(ct, n["id"])
@@ -86,6 +110,30 @@ KICH_BAN = [
     ("xin hóa đơn khi đã duyệt", nha_tro_nuoc_khoi,
      ["phòng 2 điện mới 456, nước mới 34", "@duyet", "xin hóa đơn thanh toán phòng 2"],
      lambda rs, svc, ct: co_loai_nhap(rs[-1], "lap_hoa_don")),
+    ("thêm phí gửi xe theo số chiếc", nha_tro_nuoc_khoi,
+     ["thêm tiền gửi xe máy 100k mỗi chiếc"],
+     lambda rs, svc, ct: phi_trong_nhap(rs[-1]) .get("xemay", ("", 0))[:2] == ("so_luong", 100_000)),
+    ("hiểu đơn vị nhiều loại phí", nha_tro_nuoc_khoi,
+     ["thêm các khoản: wifi 100k mỗi phòng, rác 15k một người, xe máy 100k/chiếc, xe đạp thì 50k một chiếc"],
+     lambda rs, svc, ct: {k: v[:2] for k, v in phi_trong_nhap(rs[-1]).items()} == {
+         "wifi": ("phong", 100_000), "rac": ("nguoi", 15_000), "xemay": ("so_luong", 100_000), "xedap": ("so_luong", 50_000)}),
+    ("phí không rõ đơn vị thì hỏi lại", nha_tro_nuoc_khoi,
+     ["thêm tiền wifi 100k"],
+     lambda rs, svc, ct: not rs[-1]["ban_nhap"] and chua(rs[-1]["tra_loi"], "phòng") and chua(rs[-1]["tra_loi"], "người")),
+    ("khai nhiều loại xe cho một phòng", nha_tro_hai_loai_xe,
+     ["phòng 3 có 1 xe máy với 2 xe đạp"],
+     lambda rs, svc, ct: any(n["loai"] == "cap_nhat_phong" and n["payload"].get("so_luong_phi") == {"Gửi xe máy": 1, "Gửi xe đạp": 2}
+                             for n in rs[-1]["ban_nhap"])
+                         or sum(1 for n in rs[-1]["ban_nhap"] if n["loai"] == "cap_nhat_phong") == 2
+                         and {k: v for n in rs[-1]["ban_nhap"] for k, v in (n["payload"].get("so_luong_phi") or {}).items()}
+                         == {"Gửi xe máy": 1, "Gửi xe đạp": 2}),
+    ("khoản một lần không phải phí hằng tháng", nha_tro_co_du_lieu,
+     ["tháng này phòng 2 sửa khóa cửa hết 50k, tính vào tiền phòng"],
+     lambda rs, svc, ct: co_loai_nhap(rs[-1], "dieu_chinh") and not co_loai_nhap(rs[-1], "bang_gia")),
+    ("khai số xe của phòng", nha_tro_co_du_lieu,
+     ["phòng 2 mới mua 2 chiếc xe máy"],
+     lambda rs, svc, ct: any(n["loai"] == "cap_nhat_phong" and (n["payload"].get("so_luong_phi") or {}).get("Gửi xe") == 2
+                             for n in rs[-1]["ban_nhap"])),
     ("hỏi dữ liệu: chốt số chưa", nha_tro_co_du_lieu,
      ["phòng 3 chốt số điện tháng này chưa?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and not rs[-1]["ban_nhap"]),

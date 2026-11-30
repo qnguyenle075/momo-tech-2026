@@ -222,3 +222,88 @@ def test_bi_bo_loc_chan_thi_dung_tin_mau_cua_code(ctx):
     _, r = call(app, "POST", "/api/chat", {"text": "soạn tin nhắc phòng 5 đóng tiền"}, tok)
     assert "blocked" not in r["tra_loi"] and "500.000đ" in r["tra_loi"] and "/hoa-don?t=" in r["tra_loi"]
     assert "bộ lọc" in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]  # có thử lại 1 lần
+
+
+# ---------- phí theo số lượng (gửi xe theo số chiếc) ----------
+
+def test_them_phi_gui_xe_va_khai_so_xe(svc):
+    from billing import tinh_hoa_don  # noqa: F401  (tiền vẫn do billing tính)
+
+    svc.duyet_nhap("ct1", svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["gửi xe"]})["id"])
+    d = svc.de_xuat_sua_bang_gia("ct1", {"phi": [{"ten": "Xe máy", "so_tien": 120_000, "tinh_theo": "so_luong"}]})
+    assert "thêm phí Xe máy 120.000đ/chiếc" in d["mo_ta"] and d["canh_bao"][0]["ma"] == "KHAI_SO_LUONG"
+    svc.duyet_nhap("ct1", d["id"])
+    with pytest.raises(LoiNghiepVu, match="chưa có khoản phí"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P2", {"so_luong_phi": [{"ten": "điều hòa", "so_luong": 1}]})
+    svc.duyet_nhap("ct1", svc.de_xuat_cap_nhat_phong("ct1", "P2", {"so_luong_phi": [{"ten": "xe may", "so_luong": 3}]})["id"])
+    assert svc.phong("ct1", "P2")["so_luong_phi"]["Xe máy"] == 3
+    hd = _chot_va_lap(svc, "P2")
+    assert any(x["mo_ta"] == "Xe máy (3 chiếc)" and x["thanh_tien"] == 360_000 for x in hd["dong"])
+
+
+def test_lap_hoa_don_nhac_phong_chua_khai_so_xe(svc):
+    phong = svc.phong("ct1", "P2")
+    phong.pop("so_luong_phi", None)
+    svc.luu_phong("ct1", phong)
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P2", "dien", _moc(svc, "P2") + 80)["id"])
+    d = svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
+    assert any(c["ma"] == "CHUA_KHAI_SO_LUONG" and "Gửi xe" in c["thong_diep"] for c in d["canh_bao"])
+
+
+def test_sua_gia_phi_giu_so_luong_da_khai(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_sua_bang_gia("ct1", {"phi": [{"ten": "gửi xe", "so_tien": 150_000, "tinh_theo": "so_luong"}]})["id"])
+    phi = [f for f in svc.profile("ct1")["bang_gia"]["phi_co_dinh"] if f["tinh_theo"] == "so_luong"]
+    assert phi == [{"ten": "Gửi xe", "so_tien": 150_000, "tinh_theo": "so_luong", "theo_nguoi": False, "don_vi": "chiếc"}]
+    hd = _chot_va_lap(svc, "P1")
+    assert any(x["mo_ta"] == "Gửi xe (2 chiếc)" and x["thanh_tien"] == 300_000 for x in hd["dong"])
+
+
+def test_so_tro_cho_ai_thay_so_xe(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "phòng 1 mấy xe"}, tok)
+    sp = bedrock.calls[-1]["system"][0]["text"]
+    assert "Gửi xe 100.000đ/chiếc (nhân số lượng khai riêng từng phòng)" in sp and "Gửi xe: 2 chiếc" in sp
+
+
+# ---------- đơn vị phí do chủ trọ tự đặt: code suy cách tính từ ĐƠN VỊ, không tin tinh_theo mô hình điền ----------
+
+@pytest.mark.parametrize("don_vi, tinh_theo, theo_moi, dv_luu", [
+    ("người", None, "nguoi", None),
+    ("mỗi người/tháng", "phong", "nguoi", None),   # mô hình điền nhầm tinh_theo → đơn vị thắng
+    ("đầu người", None, "nguoi", None),
+    ("phòng", "so_luong", "phong", None),
+    ("tháng", None, "phong", None),
+    ("chiếc", "phong", "so_luong", "chiếc"),        # lỗi hay gặp: gửi xe bị tính cố định theo phòng
+    ("mỗi xe", None, "so_luong", "xe"),
+    ("cái", None, "so_luong", "cái"),
+    ("con", None, "so_luong", "con"),
+    (None, "nguoi", "nguoi", None),                 # không có đơn vị → theo tinh_theo
+    (None, None, "phong", None),
+])
+def test_don_vi_quyet_dinh_cach_tinh(don_vi, tinh_theo, theo_moi, dv_luu):
+    from app.service import chuan_hoa_phi
+
+    f = chuan_hoa_phi({"ten": "X", "so_tien": 1000, "don_vi": don_vi, "tinh_theo": tinh_theo})
+    assert (f["tinh_theo"], f["don_vi"]) == (theo_moi, dv_luu)
+
+
+def test_khop_ten_phi_theo_tu_khong_nham_xe_dap(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Gửi xe máy", "so_tien": 100_000, "don_vi": "chiếc"},
+        {"ten": "Gửi xe đạp", "so_tien": 50_000, "don_vi": "chiếc"},
+        {"ten": "Máy lạnh", "so_tien": 200_000, "don_vi": "cái"}]})["id"])
+    assert svc._phi_theo_so_luong("ct1", "xe máy")["ten"] == "Gửi xe máy"
+    assert svc._phi_theo_so_luong("ct1", "XE DAP")["ten"] == "Gửi xe đạp"
+    assert svc._phi_theo_so_luong("ct1", "điều hòa máy lạnh")["ten"] == "Máy lạnh"
+    with pytest.raises(LoiNghiepVu, match="khớp nhiều"):
+        svc._phi_theo_so_luong("ct1", "xe")  # mơ hồ → hỏi lại, không đoán
+    d = svc.de_xuat_cap_nhat_phong("ct1", "P3", {"so_luong_phi": [{"ten": "xe máy", "so_luong": 1}, {"ten": "xe đạp", "so_luong": 2}]})
+    svc.duyet_nhap("ct1", d["id"])
+    hd = _chot_va_lap(svc, "P3")
+    dong = {x["mo_ta"]: x["thanh_tien"] for x in hd["dong"]}
+    assert dong["Gửi xe máy (1 chiếc)"] == 100_000 and dong["Gửi xe đạp (2 chiếc)"] == 100_000
+    assert not any(k.startswith("Máy lạnh") for k in dong)  # chưa khai = 0 → không có dòng

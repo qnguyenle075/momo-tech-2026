@@ -113,11 +113,20 @@ def tinh_hoa_don(bang_gia: BangGia, dau_vao: DauVaoHoaDon) -> HoaDonTinh:
             )
         )
 
-    # Phí cố định
+    # Phí cố định: theo phòng (1), theo người (số người), hoặc theo số lượng khai riêng từng phòng (vd số xe máy)
+    so_luong = dict(dv.so_luong_phi)
     for i, phi in enumerate(bg.phi_co_dinh, start=1):
         _kiem_tra_khong_am(**{f"phí {phi.ten}": phi.so_tien})
-        sl = dv.so_nguoi if phi.theo_nguoi else 1
-        mo_ta = f"{phi.ten} ({sl} người)" if phi.theo_nguoi else phi.ten
+        if phi.theo_so_luong:
+            sl = so_luong.get(phi.ten, 0)
+            _kiem_tra_khong_am(**{f"số lượng {phi.ten}": sl})
+            if sl == 0:
+                continue  # phòng không dùng (vd không có xe) → không có dòng này
+            mo_ta = f"{phi.ten} ({sl} {phi.don_vi})"
+        elif phi.theo_nguoi:
+            sl, mo_ta = dv.so_nguoi, f"{phi.ten} ({dv.so_nguoi} người)"
+        else:
+            sl, mo_ta = 1, phi.ten
         dong.append(DongTien(f"PHI_{i}", mo_ta, sl, phi.so_tien, sl * phi.so_tien))
 
     # Điều chỉnh đã được chủ trọ duyệt

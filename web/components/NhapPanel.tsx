@@ -15,6 +15,7 @@ const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
   dieu_chinh: { ten: "Cộng / trừ tiền", icon: Banknote },
   lap_hoa_don: { ten: "Lập hóa đơn", icon: Receipt },
   ngan_hang: { ten: "Tài khoản nhận tiền", icon: Banknote },
+  bang_gia: { ten: "Bảng giá", icon: Building2 },
 };
 
 export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong: () => Promise<void> }) {

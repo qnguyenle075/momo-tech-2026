@@ -59,15 +59,80 @@ def _pk(ct: str) -> str:
     return f"CT#{ct}"
 
 
+TINH_THEO = ("phong", "nguoi", "so_luong")
+
+
+def _khoa(ten) -> str:
+    """Tên phí để so khớp: bỏ dấu, chữ thường, bỏ khoảng trắng ("Gửi xe" == "gui xe" == "GửiXe")."""
+    return re.sub(r"\s+", "", bo_dau(str(ten or ""))).lower()
+
+
+# Đơn vị chủ trọ nói → cách tính. Mọi đơn vị khác (chiếc, xe, cái, con, bình...) = nhân số lượng khai riêng từng phòng.
+_DV_NGUOI = {"nguoi", "dau nguoi", "dau", "ng", "khau", "nhan khau"}
+_DV_PHONG = {"phong", "can", "can ho", "thang", "phong/thang", "ho"}
+
+
+def _dv_chuan(dv) -> str:
+    """'mỗi người/tháng' → 'nguoi'; '1 chiếc' → 'chiec'; 'tháng' → 'thang' (= mỗi phòng mỗi tháng)."""
+    tu = [t for t in re.findall(r"[a-z]+", bo_dau(str(dv or "")).lower()) if t not in ("moi", "mot", "tren", "cho")]
+    if len(tu) > 1 and tu[-1] == "thang":
+        tu = tu[:-1]
+    return " ".join(tu)
+
+
+def chuan_hoa_phi(f: dict) -> dict:
+    """
+    Một khoản phí cố định trong bảng giá (ngoài điện, nước), chủ trọ tự đặt tùy ý. Cách tính:
+    phong (mỗi phòng 1 lần) | nguoi (× số người) | so_luong (× số lượng khai riêng từng phòng: xe, máy lạnh, thú cưng...).
+    ĐƠN VỊ chủ trọ nói quyết định cách tính (mô hình hay điền nhầm tinh_theo): "người" → nguoi, "phòng" → phong,
+    đơn vị khác ("chiếc", "xe", "cái") → so_luong. Không có đơn vị thì theo tinh_theo; dữ liệu cũ chỉ có theo_nguoi vẫn đọc được.
+    """
+    ten = re.sub(r"\s+", " ", str(f.get("ten") or "")).strip()[:40]
+    if not ten:
+        raise LoiNghiepVu("Khoản phí thiếu tên")
+    dv = _dv_chuan(f.get("don_vi"))
+    if dv in _DV_NGUOI:
+        theo = "nguoi"
+    elif dv in _DV_PHONG:
+        theo = "phong"
+    elif dv:
+        theo = "so_luong"
+    else:
+        theo = f.get("tinh_theo") or ("nguoi" if f.get("theo_nguoi") else "phong")
+    if theo not in TINH_THEO:
+        raise LoiNghiepVu(f"Phí {ten}: cách tính phải là theo phòng, theo người hoặc theo số lượng")
+    so_tien = int(f["so_tien"])
+    if so_tien < 0:
+        raise LoiNghiepVu(f"Phí {ten} không được âm")
+    don_vi = None
+    if theo == "so_luong":
+        don_vi = re.sub(r"^(mỗi|một|1)\s+", "", str(f.get("don_vi") or "chiếc").strip(), flags=re.I)[:12] or "chiếc"
+    return {"ten": ten, "so_tien": so_tien, "tinh_theo": theo, "theo_nguoi": theo == "nguoi", "don_vi": don_vi}
+
+
+_TU_CHUNG = {"gui", "phi", "tien", "giu", "su", "dung", "thue", "moi", "mot"}
+
+
+def _tu_khoa(ten) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", bo_dau(str(ten or "")).lower())) - _TU_CHUNG
+
+
+def mo_ta_phi(f: dict) -> str:
+    f = chuan_hoa_phi(f)
+    don_vi = {"phong": "phòng", "nguoi": "người", "so_luong": f["don_vi"]}[f["tinh_theo"]]
+    return f"{f['ten']} {vnd(f['so_tien'])}/{don_vi}"
+
+
 def bang_gia_tu_dict(d: dict) -> BangGia:
+    phi = [chuan_hoa_phi(p) for p in d.get("phi_co_dinh") or []]
     return BangGia(
         gia_phong=int(d["gia_phong"]),
         don_gia_dien=int(d["don_gia_dien"]),
         cach_tinh_nuoc=CachTinhNuoc(d["cach_tinh_nuoc"]),
         don_gia_nuoc=int(d["don_gia_nuoc"]),
         phi_co_dinh=tuple(
-            PhiCoDinh(p["ten"], int(p["so_tien"]), bool(p.get("theo_nguoi", False)))
-            for p in d.get("phi_co_dinh", [])
+            PhiCoDinh(p["ten"], p["so_tien"], p["tinh_theo"] == "nguoi", p["tinh_theo"] == "so_luong", p["don_vi"] or "chiếc")
+            for p in phi
         ),
         lam_tron_boi_so=int(d.get("lam_tron_boi_so", 1)),
         kieu_lam_tron=KieuLamTron(d.get("kieu_lam_tron", "gan_nhat")),
@@ -277,6 +342,7 @@ class Service:
             "cap_nhat_phong": self._ap_cap_nhat_phong,
             "dieu_chinh": self._ap_dieu_chinh,
             "lap_hoa_don": self._ap_lap_hoa_don,
+            "bang_gia": self._ap_bang_gia,
             "ngan_hang": self._ap_ngan_hang,
         }.get(d["loai"])
         if fn is None:
@@ -324,23 +390,93 @@ class Service:
             "don_gia_dien": int(p["don_gia_dien"]),
             "cach_tinh_nuoc": p["cach_tinh_nuoc"],
             "don_gia_nuoc": int(p["don_gia_nuoc"]),
-            "phi_co_dinh": [
-                {"ten": f["ten"], "so_tien": int(f["so_tien"]), "theo_nguoi": bool(f.get("theo_nguoi", False))}
-                for f in p.get("phi_co_dinh") or []
-            ],
+            "phi_co_dinh": [chuan_hoa_phi(f) for f in p.get("phi_co_dinh") or []],
             "lam_tron_boi_so": int(p.get("lam_tron_boi_so") or 1),
             "kieu_lam_tron": p.get("kieu_lam_tron") or "gan_nhat",
         }
         bang_gia_tu_dict(bg)  # kiểm tra hợp lệ
-        phi = ", ".join(
-            f"{f['ten']} {vnd(f['so_tien'])}{'/người' if f['theo_nguoi'] else ''}" for f in bg["phi_co_dinh"]
-        )
+        phi = ", ".join(mo_ta_phi(f) for f in bg["phi_co_dinh"])
         nuoc = "khối" if bg["cach_tinh_nuoc"] == "theo_khoi" else "người"
         mo_ta = (
             f"Tạo {so_phong} phòng, giá {vnd(bg['gia_phong'])}/tháng, điện {vnd(bg['don_gia_dien'])}/số, "
             f"nước {vnd(bg['don_gia_nuoc'])}/{nuoc}" + (f", {phi}" if phi else "")
         )
         return self.tao_nhap(ct, "tao_nha_tro", {"so_phong": so_phong, "bang_gia": bg}, mo_ta)
+
+    def _phi_theo_so_luong(self, ct: str, ten) -> dict:
+        """Tìm khoản phí theo số lượng trong bảng giá theo tên chủ trọ nói (không phân biệt hoa thường / dấu / cách)."""
+        bg = self.profile(ct).get("bang_gia") or {}
+        phis = [f for f in map(chuan_hoa_phi, bg.get("phi_co_dinh") or []) if f["tinh_theo"] == "so_luong"]
+        co = ", ".join(f"{f['ten']} ({f['don_vi']})" for f in phis)
+        k = _khoa(ten)
+        khop = [f for f in phis if k and _khoa(f["ten"]) == k]
+        if not khop:
+            # Khớp theo từ: "xe máy" → "Gửi xe máy" (không nhầm sang "Gửi xe đạp"); bỏ các từ chung như gửi/phí/tiền
+            tu = _tu_khoa(ten)
+            diem = [(len(tu & _tu_khoa(f["ten"])), f) for f in phis]
+            cao = max((d for d, _ in diem), default=0)
+            khop = [f for d, f in diem if cao and d == cao]
+        if len(khop) == 1:
+            return khop[0]
+        if len(khop) > 1:
+            raise LoiNghiepVu(f"'{ten}' khớp nhiều khoản phí ({', '.join(f['ten'] for f in khop)}). Hỏi chủ trọ là khoản nào.")
+        raise LoiNghiepVu(f"Bảng giá chưa có khoản phí tính theo số lượng nào khớp '{ten}'"
+                          + (f" (đang có: {co})." if co else ". Thêm phí bằng sửa bảng giá trước, vd Gửi xe 100.000đ/chiếc."))
+
+    def thieu_so_luong_phi(self, ct: str, r: dict) -> list[str]:
+        """Các phí theo số lượng mà phòng chưa khai (đang tính 0) — để nhắc chủ trọ."""
+        bg = self.profile(ct).get("bang_gia") or {}
+        da = r.get("so_luong_phi") or {}
+        return [f["ten"] for f in map(chuan_hoa_phi, bg.get("phi_co_dinh") or [])
+                if f["tinh_theo"] == "so_luong" and f["ten"] not in da]
+
+    def de_xuat_sua_bang_gia(self, ct: str, p: dict) -> dict:
+        """Sửa một phần bảng giá: ô nào có giá trị thì đổi; `phi` thêm hoặc sửa khoản phí theo tên; `bo_phi` bỏ khoản phí."""
+        cu = self.profile(ct).get("bang_gia")
+        if not cu:
+            raise LoiNghiepVu("Nhà trọ chưa thiết lập bảng giá, dùng tao_nha_tro trước")
+        moi = {**cu, "phi_co_dinh": [chuan_hoa_phi(f) for f in cu.get("phi_co_dinh") or []]}
+        phan = []
+        for k, ten in (("gia_phong", "giá phòng"), ("don_gia_dien", "giá điện"), ("don_gia_nuoc", "giá nước"),
+                       ("lam_tron_boi_so", "làm tròn")):
+            if p.get(k) is not None and int(p[k]) != int(moi.get(k) or 0):
+                phan.append(f"{ten} {vnd(int(moi.get(k) or 0))} → {vnd(int(p[k]))}")
+                moi[k] = int(p[k])
+        if p.get("cach_tinh_nuoc") and p["cach_tinh_nuoc"] != moi["cach_tinh_nuoc"]:
+            moi["cach_tinh_nuoc"] = p["cach_tinh_nuoc"]
+            phan.append("nước tính " + ("theo khối (đồng hồ)" if p["cach_tinh_nuoc"] == "theo_khoi" else "theo người"))
+        bo = {_khoa(x) for x in p.get("bo_phi") or []}
+        if bo:
+            truoc = len(moi["phi_co_dinh"])
+            moi["phi_co_dinh"] = [f for f in moi["phi_co_dinh"] if _khoa(f["ten"]) not in bo]
+            if len(moi["phi_co_dinh"]) == truoc:
+                raise LoiNghiepVu("Không tìm thấy khoản phí cần bỏ: " + ", ".join(map(str, p["bo_phi"])))
+            phan.append("bỏ phí " + ", ".join(map(str, p["bo_phi"])))
+        for f in p.get("phi") or []:
+            f = chuan_hoa_phi(f)
+            i = next((i for i, g in enumerate(moi["phi_co_dinh"]) if _khoa(g["ten"]) == _khoa(f["ten"])), None)
+            if i is None:
+                moi["phi_co_dinh"].append(f)
+                phan.append(f"thêm phí {mo_ta_phi(f)}")
+            else:
+                moi["phi_co_dinh"][i] = {**f, "ten": moi["phi_co_dinh"][i]["ten"]}  # giữ tên cũ: số lượng đã khai vẫn khớp
+                phan.append(f"phí {mo_ta_phi(moi['phi_co_dinh'][i])}")
+        if not phan:
+            raise LoiNghiepVu("Bảng giá không có gì thay đổi")
+        bang_gia_tu_dict(moi)  # kiểm tra hợp lệ
+        canh_bao = []
+        if any(f["tinh_theo"] == "so_luong" for f in moi["phi_co_dinh"]):
+            canh_bao.append({"ma": "KHAI_SO_LUONG", "muc": "canh_bao", "thong_diep":
+                             "Phí theo số lượng: khai số lượng cho từng phòng (vd phòng 2 có 2 xe); phòng chưa khai tính 0."})
+        return self.tao_nhap(ct, "bang_gia", {"bang_gia": moi}, "Sửa bảng giá: " + "; ".join(phan), canh_bao)
+
+    def _ap_bang_gia(self, ct: str, p: dict) -> str:
+        prof = self.profile(ct)
+        prof["bang_gia"] = p["bang_gia"]
+        self.luu_profile(ct, prof)
+        ky = self.ky_hien_tai()
+        bao = "".join(self._tinh_lai_bao(ct, ky, r["ma"]) for r in self.phongs(ct) if self.hoa_don(ct, ky, r["ma"]))
+        return "Đã lưu bảng giá mới" + bao
 
     def de_xuat_chi_so(
         self, ct: str, ma, loai: str, gia_tri: int, ky: str | None = None,
@@ -428,6 +564,13 @@ class Service:
         if thay_doi.get("gia_phong") is not None:
             p["gia_phong"] = int(thay_doi["gia_phong"])
             phan.append(f"giá phòng riêng {vnd(p['gia_phong'])}")
+        for x in thay_doi.get("so_luong_phi") or []:
+            phi = self._phi_theo_so_luong(ct, x.get("ten"))
+            n = int(x.get("so_luong"))
+            if not 0 <= n <= 20:
+                raise LoiNghiepVu(f"Số {phi['don_vi']} {phi['ten']} phải từ 0 đến 20")
+            p.setdefault("so_luong_phi", {})[phi["ten"]] = n
+            phan.append(f"{phi['ten']} {(r.get('so_luong_phi') or {}).get(phi['ten'], 'chưa khai')} → {n} {phi['don_vi']}")
         for loai in LOAI_CHI_SO:
             v = thay_doi.get(f"chi_so_dau_{loai}")
             if v is not None:
@@ -507,6 +650,11 @@ class Service:
         phan = ([f"lập {len(moi)} hóa đơn"] if moi else []) + ([f"cập nhật {len(sua)} hóa đơn ({', '.join(x['ma'] for x in sua)})"] if sua else [])
         mo_ta = f"{', '.join(phan).capitalize()} {K.ten_ky(ky)}" + (f" ({', '.join(x['ma'] for x in duoc)})" if chon else "") + f", tổng {vnd(tong)}"
         canh_bao = [{"ma": "THIEU_DU_LIEU", "muc": "canh_bao", "thong_diep": f"{x['ma']} chưa lập được: {x['ly_do']}"} for x in thieu]
+        for x in duoc:
+            chua_khai = self.thieu_so_luong_phi(ct, self.phong(ct, x["ma"]))
+            if chua_khai:
+                canh_bao.append({"ma": "CHUA_KHAI_SO_LUONG", "muc": "canh_bao",
+                                 "thong_diep": f"{x['ma']} chưa khai số lượng {', '.join(chua_khai)} nên đang tính 0"})
         return self.tao_nhap(ct, "lap_hoa_don", {"ky": ky, "xem_truoc": duoc}, mo_ta, canh_bao)
 
     # ---------- áp dụng bản nháp ----------
@@ -554,6 +702,8 @@ class Service:
                 r[k] = p[k]
         if "chi_so_dau" in p:
             r["chi_so_dau"] = {**(r.get("chi_so_dau") or {}), **p["chi_so_dau"]}
+        if "so_luong_phi" in p:
+            r["so_luong_phi"] = {**(r.get("so_luong_phi") or {}), **p["so_luong_phi"]}
         self.luu_phong(ct, r)
         return f"Đã cập nhật {r['ma']}" + self._tinh_lai_bao(ct, self.ky_hien_tai(), r["ma"])
 
@@ -605,6 +755,7 @@ class Service:
             dien=ChiSo(self.chi_so_truoc(ct, ky, ma, "dien"), dien),
             nuoc=nuoc,
             gia_phong=r.get("gia_phong"),
+            so_luong_phi=tuple(sorted((k, int(v)) for k, v in (r.get("so_luong_phi") or {}).items())),
             dieu_chinh=tuple(DieuChinh(d["mo_ta"], int(d["so_tien"])) for d in self.dieu_chinhs(ct, ky, ma)),
         )
         try:

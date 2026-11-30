@@ -26,6 +26,8 @@ class PhiCoDinh:
     ten: str
     so_tien: int
     theo_nguoi: bool = False  # True: nhân với số người ở
+    theo_so_luong: bool = False  # True: nhân với số lượng khai riêng cho từng phòng (vd số xe máy)
+    don_vi: str = "chiếc"  # đơn vị khi theo_so_luong (chiếc, cái...)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class DauVaoHoaDon:
     dien: ChiSo
     nuoc: ChiSo | None = None      # bắt buộc khi nước tính theo khối
     gia_phong: int | None = None   # ghi đè giá mặc định của bảng giá
+    so_luong_phi: tuple[tuple[str, int], ...] = ()  # (tên phí, số lượng) cho phí theo_so_luong; thiếu = 0
     dieu_chinh: tuple[DieuChinh, ...] = ()
     ky_o: KyO | None = None
 

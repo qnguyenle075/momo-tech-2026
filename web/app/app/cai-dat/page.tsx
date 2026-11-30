@@ -14,7 +14,7 @@ type BangGia = {
   don_gia_dien: number;
   cach_tinh_nuoc: "theo_khoi" | "theo_nguoi";
   don_gia_nuoc: number;
-  phi_co_dinh?: { ten: string; so_tien: number; theo_nguoi?: boolean }[];
+  phi_co_dinh?: { ten: string; so_tien: number; theo_nguoi?: boolean; tinh_theo?: "phong" | "nguoi" | "so_luong"; don_vi?: string | null }[];
   lam_tron_boi_so?: number;
 };
 type ChiPhi = { usd_uoc_tinh: number; so_lan_goi: number; nguong_usd: number };
@@ -50,7 +50,11 @@ export default function CaiDat() {
         ["Tiền phòng", `${vnd(bg.gia_phong)}/tháng`],
         ["Điện", `${vnd(bg.don_gia_dien)}/số`],
         ["Nước", `${vnd(bg.don_gia_nuoc)}/${bg.cach_tinh_nuoc === "theo_khoi" ? "khối" : "người"}`],
-        ...(bg.phi_co_dinh || []).map((f) => [f.ten, `${vnd(f.so_tien)}${f.theo_nguoi ? "/người" : "/phòng"}`]),
+        ...(bg.phi_co_dinh || []).map((f) => {
+          const theo = f.tinh_theo ?? (f.theo_nguoi ? "nguoi" : "phong");
+          const donVi = theo === "so_luong" ? `${f.don_vi || "chiếc"} (theo số lượng từng phòng)` : theo === "nguoi" ? "người" : "phòng";
+          return [f.ten, `${vnd(f.so_tien)}/${donVi}`];
+        }),
         ["Làm tròn", bg.lam_tron_boi_so && bg.lam_tron_boi_so > 1 ? `đến ${vnd(bg.lam_tron_boi_so)}` : "không"],
       ]
     : [];

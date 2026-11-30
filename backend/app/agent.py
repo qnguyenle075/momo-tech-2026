@@ -33,7 +33,7 @@ _NOI_DA_LAM = re.compile(
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
-    r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
+    r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo)\b", re.I
 )
 # Đoạn ghi chú nội bộ mô hình hay chép lại từ lịch sử / lời nhắc hệ thống → cắt bỏ hẳn
 # "(Việc đã làm lượt này: …)" luôn nằm cuối tin và có thể chứa ngoặc bên trong → cắt tới hết tin.
@@ -74,6 +74,16 @@ def _tool(name: str, desc: str, props: dict, required: list[str]) -> dict:
 PHONG = {"type": "string", "description": "Mã phòng, ví dụ P3"}
 KY = {"type": "string", "description": "Kỳ YYYY-MM; bỏ trống = kỳ hiện tại"}
 
+PHI_ITEM = {"type": "object", "properties": {
+            "ten": {"type": "string", "description": "Tên khoản phí như chủ trọ gọi, vd Wifi, Rác, Gửi xe máy, Máy giặt"},
+            "so_tien": {"type": "integer", "description": "VND cho MỘT đơn vị"},
+            "don_vi": {"type": "string", "description": "Đơn vị tính ĐÚNG như chủ trọ nói: 'phòng' (mỗi phòng 1 lần), "
+                                                       "'người' (nhân số người), hoặc đơn vị đếm như 'chiếc', 'xe', 'cái', 'con' "
+                                                       "(nhân số lượng khai riêng từng phòng)"},
+            "tinh_theo": {"type": "string", "enum": ["phong", "nguoi", "so_luong"],
+                          "description": "Chỉ dùng khi không có don_vi"}},
+            "required": ["ten", "so_tien", "don_vi"]}
+
 TOOLS = [
     _tool("tao_nha_tro", "Thiết lập nhà trọ: số phòng và bảng giá. Tạo bản nháp chờ duyệt.", {
         "so_phong": {"type": "integer"},
@@ -81,10 +91,7 @@ TOOLS = [
         "don_gia_dien": {"type": "integer", "description": "VND/số (kWh)"},
         "cach_tinh_nuoc": {"type": "string", "enum": ["theo_khoi", "theo_nguoi"]},
         "don_gia_nuoc": {"type": "integer", "description": "VND/khối hoặc VND/người"},
-        "phi_co_dinh": {"type": "array", "items": {"type": "object", "properties": {
-            "ten": {"type": "string"}, "so_tien": {"type": "integer"},
-            "theo_nguoi": {"type": "boolean", "description": "true nếu tính theo đầu người"}},
-            "required": ["ten", "so_tien"]}},
+        "phi_co_dinh": {"type": "array", "items": PHI_ITEM},
         "lam_tron_boi_so": {"type": "integer", "description": "vd 1000 = làm tròn đến nghìn; bỏ trống = không làm tròn"},
     }, ["so_phong", "gia_phong", "don_gia_dien", "cach_tinh_nuoc", "don_gia_nuoc"]),
     _tool("ghi_chi_so", "Ghi chỉ số đồng hồ điện hoặc nước của một phòng. Tạo bản nháp chờ duyệt.", {
@@ -98,7 +105,18 @@ TOOLS = [
         "sdt": {"type": "string"}, "gia_phong": {"type": "integer"},
         "chi_so_dau_dien": {"type": "integer", "description": "Chỉ số điện lúc bắt đầu (hoặc chỉ số điện tháng trước)"},
         "chi_so_dau_nuoc": {"type": "integer", "description": "Chỉ số nước lúc bắt đầu (hoặc chỉ số nước tháng trước)"},
+        "so_luong_phi": {"type": "array", "description": "Số lượng cho phí tính theo số lượng, vd [{ten: 'Gửi xe', so_luong: 2}]",
+                         "items": {"type": "object", "properties": {"ten": {"type": "string"}, "so_luong": {"type": "integer"}},
+                                   "required": ["ten", "so_luong"]}},
     }, ["phong"]),
+    _tool("sua_bang_gia", "Sửa MỘT PHẦN bảng giá của nhà trọ đã thiết lập: đổi giá phòng/điện/nước, thêm hoặc sửa khoản phí "
+          "(vd thêm Gửi xe 100k/chiếc), bỏ khoản phí. Chỉ điền ô cần đổi. Tạo bản nháp.", {
+        "gia_phong": {"type": "integer"}, "don_gia_dien": {"type": "integer"},
+        "cach_tinh_nuoc": {"type": "string", "enum": ["theo_khoi", "theo_nguoi"]}, "don_gia_nuoc": {"type": "integer"},
+        "lam_tron_boi_so": {"type": "integer"},
+        "phi": {"type": "array", "items": PHI_ITEM, "description": "Khoản phí thêm mới hoặc sửa (trùng tên = sửa)"},
+        "bo_phi": {"type": "array", "items": {"type": "string"}, "description": "Tên các khoản phí bỏ đi"},
+    }, []),
     _tool("cai_tai_khoan_ngan_hang", "Cài tài khoản ngân hàng nhận tiền phòng (để hóa đơn có mã VietQR). Tạo bản nháp.", {
         "ngan_hang": {"type": "string", "description": "Tên ngân hàng chủ trọ nói, vd Vietcombank, MB, Techcombank"},
         "so_tk": {"type": "string", "description": "Số tài khoản"},
@@ -181,6 +199,19 @@ QUY TẮC BẮT BUỘC:
    hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay (chủ trọ nói phòng nào thì chỉ lập phòng đó).
    Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link thanh toán.
 17. Không bao giờ điền ky khi chủ trọ không nói rõ tháng nào (bỏ trống = kỳ hiện tại).
+18. Điện tính theo số (kWh); nước theo khối (đồng hồ) hoặc theo người. MỌI khoản phí khác do chủ trọ tự đặt, tên và
+   đơn vị tùy ý. Ghi don_vi ĐÚNG như chủ trọ nói, hiểu theo ngữ cảnh:
+   - "mỗi phòng", "/phòng", "1 phòng", "phòng nào cũng" → don_vi "phòng" (vd wifi 100k/phòng)
+   - "mỗi người", "/người", "đầu người", "nhân khẩu" → don_vi "người" (vd rác 20k/người)
+   - đếm đồ vật / xe / thú nuôi: "mỗi chiếc", "/xe", "1 cái", "con" → don_vi là chính đơn vị đó (vd xe máy 100k/chiếc,
+     xe đạp 50k/chiếc, máy lạnh 200k/cái, chó mèo 100k/con); mỗi phòng khai số lượng riêng.
+   - Phí gửi xe luôn đếm theo số xe, KHÔNG tính cố định theo phòng. Xe máy và xe đạp giá khác nhau là 2 khoản phí riêng.
+   - Chủ trọ không nói đơn vị và ngữ cảnh không rõ (vd "wifi 100k") thì HỎI LẠI "100k mỗi phòng hay mỗi người?", không đoán.
+   Thêm/sửa/bỏ phí hoặc đổi giá khi nhà trọ đã thiết lập: gọi sua_bang_gia (không gọi lại tao_nha_tro).
+   Số lượng của từng phòng (vd "phòng 2 có 2 xe máy") → cap_nhat_phong với so_luong_phi, ten là tên khoản phí trong
+   bảng giá. Số lượng là số cố định hằng tháng; khoản phát sinh MỘT LẦN (vd tháng này sửa khóa 50k) dùng them_dieu_chinh.
+   Phòng chưa khai số lượng thì đang tính 0: khi vừa thêm phí đếm số lượng hoặc khi lập hóa đơn, nhắc chủ trọ cho biết
+   số lượng của từng phòng.
 
 {ngu_canh.anh_chup(svc, ct)}"""
 
@@ -219,6 +250,8 @@ class Agent:
                                        anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
             elif name == "cap_nhat_phong":
                 d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+            elif name == "sua_bang_gia":
+                d = svc.de_xuat_sua_bang_gia(ct, a)
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
             elif name == "them_dieu_chinh":

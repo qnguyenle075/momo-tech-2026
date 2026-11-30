@@ -14,7 +14,7 @@ Tất cả chỉ ĐỌC; tiền do `billing` tính (qua service.tinh_cho_phong),
 from __future__ import annotations
 
 from . import ky as K
-from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
+from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong, chuan_hoa_phi, mo_ta_phi
 
 MAX_PHONG = 40
 MAX_NHAP = 10
@@ -36,7 +36,8 @@ def bang_gia_de_doc(bg: dict | None) -> str:
         return "chưa thiết lập"
     nuoc = (f"nước {_vnd(bg['don_gia_nuoc'])}/khối (theo đồng hồ, cần chốt số nước)" if bg.get("cach_tinh_nuoc") == "theo_khoi"
             else f"nước {_vnd(bg['don_gia_nuoc'])}/người (không cần đồng hồ nước)")
-    phi = [f"{p['ten']} {_vnd(p['so_tien'])}/{'người' if p.get('theo_nguoi') else 'phòng'}" for p in bg.get("phi_co_dinh") or []]
+    phi = [mo_ta_phi(p) + (" (nhân số lượng khai riêng từng phòng)" if chuan_hoa_phi(p)["tinh_theo"] == "so_luong" else "")
+           for p in bg.get("phi_co_dinh") or []]
     lam_tron = bg.get("lam_tron_boi_so") or 1
     return "; ".join([f"phòng {_vnd(bg['gia_phong'])}/tháng", f"điện {_vnd(bg['don_gia_dien'])}/số", nuoc, *phi]
                      + ([f"làm tròn đến {_vnd(lam_tron)}"] if lam_tron > 1 else []))
@@ -87,6 +88,8 @@ def anh_chup(svc: Service, ct: str) -> str:
 
     dong = []
     phongs = svc.phongs(ct)
+    phi_sl = [f for f in map(chuan_hoa_phi, (svc.profile(ct).get("bang_gia") or {}).get("phi_co_dinh") or [])
+              if f["tinh_theo"] == "so_luong"]
     for r in phongs[:MAX_PHONG]:
         ma = r["ma"]
         if not r.get("ten_nguoi_thue"):
@@ -95,6 +98,9 @@ def anh_chup(svc: Service, ct: str) -> str:
         phan = [f"{r['ten_nguoi_thue']}, {r.get('so_nguoi', 1)} người"]
         if r.get("gia_phong"):
             phan.append(f"giá phòng riêng {_vnd(r['gia_phong'])}")
+        for f in phi_sl:
+            n = (r.get("so_luong_phi") or {}).get(f["ten"])
+            phan.append(f"{f['ten']}: {n} {f['don_vi']}" if n is not None else f"{f['ten']}: CHƯA KHAI số {f['don_vi']} (đang tính 0)")
         phan.append(_dong_chi_so(svc, ct, ky, ma, "dien"))
         if co_nuoc:
             phan.append(_dong_chi_so(svc, ct, ky, ma, "nuoc"))
@@ -159,6 +165,8 @@ def xem_phong(svc: Service, ct: str, phong) -> dict:
         "phong": ma,
         "ten_nguoi_thue": r.get("ten_nguoi_thue"), "sdt": r.get("sdt"), "so_nguoi": r.get("so_nguoi"),
         "gia_phong_rieng": r.get("gia_phong"),
+        "so_luong_phi": r.get("so_luong_phi") or {},
+        "phi_chua_khai_so_luong": svc.thieu_so_luong_phi(ct, r),
         "chi_so_dau_da_nhap": {"dien": dau.get("dien"), "nuoc": dau.get("nuoc"),
                                "ghi_chu": "null = chưa nhập (chưa duyệt bản nháp nào đặt chỉ số đầu)"},
         "moc_ky_truoc": {"dien": svc.moc_truoc(ct, ky, ma, "dien"), "nuoc": svc.moc_truoc(ct, ky, ma, "nuoc")},
@@ -210,7 +218,7 @@ TEN_VIEC = {
     "cai_tai_khoan_ngan_hang": "cài tài khoản ngân hàng", "them_dieu_chinh": "thêm khoản cộng/trừ",
     "lap_hoa_don": "lập hóa đơn", "tra_cuu_cong_no": "tra công nợ", "tra_cuu_doanh_thu": "tra doanh thu",
     "xem_phong": "xem phòng", "xem_ban_nhap": "xem bản nháp", "xem_giao_dich": "xem tiền về",
-    "xem_hoa_don_ky": "xem hóa đơn cả kỳ", "xem_hoa_don": "xem hóa đơn",
+    "xem_hoa_don_ky": "xem hóa đơn cả kỳ", "xem_hoa_don": "xem hóa đơn", "sua_bang_gia": "sửa bảng giá",
 }
 
 
