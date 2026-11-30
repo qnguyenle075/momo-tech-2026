@@ -35,6 +35,14 @@ _LO_NOI_BO = re.compile(
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
 )
+# Đoạn ghi chú nội bộ mô hình hay chép lại từ lịch sử / lời nhắc hệ thống → cắt bỏ hẳn
+# "(Việc đã làm lượt này: …)" luôn nằm cuối tin và có thể chứa ngoặc bên trong → cắt tới hết tin.
+_GHI_CHU_NOI_BO = re.compile(r"\(?\s*Việc đã làm lượt này\s*:.*\Z|\(\s*Hệ thống\b[^)]*\)?", re.I | re.S)
+VIET_LAI = (
+    "Viết lại tin nhắn dưới đây gửi chủ nhà trọ, tiếng Việt, ngắn gọn, giữ NGUYÊN mọi con số, phòng, số tiền và ý chính. "
+    "Bỏ hết tên hàm, tên biến kỹ thuật (dạng chu_thuong_noi_gach), chữ 'tool', 'công cụ', 'hệ thống' và ghi chú nội bộ. "
+    "Chỉ trả về tin nhắn đã viết lại."
+)
 NHAC_CHUA_GOI_TOOL = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã làm hoặc SẼ làm "
     "một thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Gọi đúng tool NGAY BÂY GIỜ, dùng mọi con số chủ trọ đã "
@@ -249,6 +257,33 @@ class Agent:
         except LoiNghiepVu:  # phòng chủ trọ nói không tồn tại → giữ nguyên gợi ý
             return goi_y
 
+    def _lam_sach(self, ct: str, tra_loi: str, co_nhap: bool) -> str:
+        """
+        Không để lộ tên tool / ghi chú nội bộ cho chủ trọ, nhưng cũng KHÔNG vứt cả câu trả lời đúng (lỗi thật 30/11:
+        mô hình chép đuôi "(Việc đã làm lượt này: …)" từ lịch sử → cả câu bị thay bằng "Em chưa làm được yêu cầu này").
+        1) cắt các đoạn ghi chú nội bộ; 2) còn lộ → nhờ mô hình viết lại 1 lần (không tool); 3) vẫn lộ → câu dự phòng.
+        """
+        t = _GHI_CHU_NOI_BO.sub("", tra_loi).strip()
+        if t and not _LO_NOI_BO.search(t):
+            return t
+        if t:
+            try:
+                r = self.ai.converse(
+                    ct, config.MODEL_CHAT,
+                    system=[{"text": VIET_LAI}], messages=[{"role": "user", "content": [{"text": t}]}],
+                    inferenceConfig={"maxTokens": 600, "temperature": 0},
+                )
+                t2 = bo_the_suy_nghi("".join(c.get("text", "") for c in r["output"]["message"]["content"]))
+                t2 = _GHI_CHU_NOI_BO.sub("", doi_ma_anh(t2)).strip()
+                if t2 and not _LO_NOI_BO.search(t2):
+                    return t2
+            except Exception:  # noqa: BLE001 — viết lại hỏng thì dùng câu dự phòng
+                pass
+        return (
+            "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if co_nhap else
+            "Em chưa làm được yêu cầu này. Anh/chị nói rõ hơn giúp em: phòng nào, việc gì, số tiền bao nhiêu nhé?"
+        )
+
     # ---------- vòng lặp ----------
 
     def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
@@ -337,12 +372,7 @@ class Agent:
 
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
-        tra_loi = doi_ma_anh(tra_loi)
-        if _LO_NOI_BO.search(tra_loi):  # không để lộ tên tool / thông báo hệ thống cho chủ trọ
-            tra_loi = (
-                "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else
-                "Em chưa làm được yêu cầu này. Anh/chị nói rõ hơn giúp em: phòng nào, việc gì, số tiền bao nhiêu nhé?"
-            )
+        tra_loi = self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi))
 
         # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {})}

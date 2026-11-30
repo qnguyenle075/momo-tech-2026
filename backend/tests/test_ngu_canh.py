@@ -142,9 +142,30 @@ def test_xem_hoa_don_ky_ban_nhap_giao_dich(ctx):
 def test_khong_lo_ghi_chu_noi_bo(ctx):
     app, bedrock = ctx
     tok = tai_khoan_thu(app)
-    bedrock.them(tra_loi("Theo SỔ TRỌ HIỆN TẠI thì P2 nợ."))
+    bedrock.them(tra_loi("Theo SỔ TRỌ HIỆN TẠI thì P2 nợ."), tra_loi("Dạ, P2 còn nợ ạ."))
     _, r = call(app, "POST", "/api/chat", {"text": "ai nợ"}, tok)
-    assert "SỔ TRỌ" not in r["tra_loi"]
+    assert r["tra_loi"] == "Dạ, P2 còn nợ ạ."  # còn lộ → nhờ mô hình viết lại (không tool)
+    assert "toolConfig" not in bedrock.calls[-1]
+
+
+def test_chep_duoi_viec_da_lam_thi_chi_cat_duoi(ctx):
+    """Lỗi thật 30/11: mô hình chép đuôi '(Việc đã làm lượt này: …)' → cả câu trả lời bị thay bằng 'Em chưa làm được'."""
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("P2 chưa có chỉ số điện kỳ này, anh gửi số mới giúp em.\n\n"
+                         "(Việc đã làm lượt này: xem_phong(P2) → chưa có chỉ số; lap_hoa_don: lỗi)"))
+    n = len(bedrock.calls)
+    _, r = call(app, "POST", "/api/chat", {"text": "lập hóa đơn thanh toán phòng 2"}, tok)
+    assert r["tra_loi"] == "P2 chưa có chỉ số điện kỳ này, anh gửi số mới giúp em."
+    assert len(bedrock.calls) == n + 1  # không tốn thêm lượt gọi viết lại
+
+
+def test_viet_lai_van_lo_thi_dung_cau_du_phong(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Em đã gọi lap_hoa_don rồi."), tra_loi("Vẫn là lap_hoa_don."))
+    _, r = call(app, "POST", "/api/chat", {"text": "hóa đơn p2"}, tok)
+    assert "lap_hoa_don" not in r["tra_loi"] and "chưa làm được" in r["tra_loi"]
 
 
 def test_hua_se_ghi_ma_khong_goi_tool_thi_bi_bat_lam(ctx):

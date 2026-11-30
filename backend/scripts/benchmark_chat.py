@@ -77,6 +77,9 @@ KICH_BAN = [
     ("nhớ lượt trước: thêm số nước", nha_tro_nuoc_khoi,
      ["điện phòng 2 là 456", "nước nữa, 34"],
      lambda rs, svc, ct: ("P2", "dien", 456) in nhap_chi_so(rs[0]) and ("P2", "nuoc", 34) in nhap_chi_so(rs[1])),
+    ("lập hóa đơn khi chưa có số mới", nha_tro_nuoc_khoi,
+     ["lập hóa đơn thanh toán phòng 2"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and not co_loai_nhap(rs[-1], "lap_hoa_don")),
     ("xin hóa đơn khi số chưa duyệt", nha_tro_nuoc_khoi,
      ["phòng 2 điện mới 456, nước mới 34", "xin hóa đơn thanh toán phòng 2"],
      lambda rs, svc, ct: "duyệt" in rs[-1]["tra_loi"].lower() and not co_loai_nhap(rs[-1], "lap_hoa_don")),
@@ -120,7 +123,8 @@ def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
                     duyet_het(svc, ct)
                     continue
                 rs.append(agent.chay(ct, msg))
-            ok = bool(cham(rs, svc, ct))
+            # Câu dự phòng (bị bộ lọc lộ nội bộ thay) luôn tính là sai
+            ok = bool(cham(rs, svc, ct)) and not any("chưa làm được yêu cầu này" in r["tra_loi"] for r in rs)
         except Exception as e:  # noqa: BLE001
             ok, loi = False, f"{type(e).__name__}: {e}"
         ms = (time.perf_counter() - t0) * 1000
