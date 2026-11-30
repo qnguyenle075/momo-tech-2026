@@ -105,19 +105,12 @@ TOOLS = [
 def _system(svc: Service, ct: str) -> str:
     prof = svc.profile(ct)
     ky = svc.ky_hien_tai()
-    phongs = svc.phongs(ct)
-    ds = "; ".join(
-        f"{r['ma']}: {r.get('ten_nguoi_thue') or 'trống'}, {r.get('so_nguoi', 1)} người" for r in phongs
-    ) or "chưa có phòng nào"
-    bg = prof.get("bang_gia")
-    gia = json.dumps(bg, ensure_ascii=False) if bg else "chưa thiết lập"
     nh = prof.get("ngan_hang")
     tk = f"{nh['ten_ngan_hang']} {nh['so_tk']} ({nh['ten_tk']})" if nh else "chưa cài (hóa đơn chưa có mã VietQR)"
     return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền.
 LUÔN trả lời HOÀN TOÀN bằng tiếng Việt (kể cả khi báo lỗi), không dùng tiếng Anh. Ngắn gọn, thân thiện, gọi người dùng là "anh/chị".
 Hôm nay: {svc.now():%d/%m/%Y}. Kỳ hiện tại: {ky}.
-Nhà trọ: {prof.get('ten', '')}. Các phòng: {ds}.
-Bảng giá: {gia}.
+Nhà trọ: {prof.get('ten', '')}.
 Tài khoản nhận tiền: {tk}.
 
 QUY TẮC BẮT BUỘC:
@@ -146,6 +139,11 @@ QUY TẮC BẮT BUỘC:
    cần chi tiết hơn thì gọi tool xem_*/tra_cuu_*. Không có trong dữ liệu thì nói là chưa có, TUYỆT ĐỐI không đoán số.
 13. Dòng "(Việc đã làm lượt này: …)" trong lịch sử là ghi chú nội bộ để bạn nhớ; dùng nó nhưng không nhắc lại nguyên văn.
    Bản nháp nhắc trong lịch sử có thể đã được duyệt hoặc bỏ; trạng thái đúng là SỔ TRỌ HIỆN TẠI.
+14. Chủ trọ nói thông tin đã có ("có rồi mà", "nhập rồi"…): KHÔNG lặp lại câu cũ. Gọi xem_phong để kiểm tra, rồi nói rõ
+   hệ thống đang có gì và thiếu gì. Nếu thứ đó đang nằm trong bản nháp CHƯA duyệt thì nhắc chủ trọ vào Chờ duyệt bấm Duyệt.
+   Nếu thật sự chưa có thì xin lại đúng con số còn thiếu (vd "chỉ số nước lúc bắt đầu của P2") và tạo bản nháp ngay khi được cho.
+15. Một tin nhắn có nhiều số (vd "điện mới 456, nước mới 34") thì gọi tool cho TỪNG số. Thiếu chỉ số đầu của loại nào thì
+   vẫn ghi các loại khác, chỉ hỏi phần thiếu. Chủ trọ cho cả chỉ số đầu và chỉ số mới thì tạo cả hai bản nháp.
 
 {ngu_canh.anh_chup(svc, ct)}"""
 

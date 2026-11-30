@@ -1,38 +1,77 @@
 """
-Ngữ cảnh dữ liệu cho agent.
+Ngữ cảnh dữ liệu cho agent (và hóa đơn dự kiến cho giao diện).
 
-Trước đây agent chỉ biết tên phòng + bảng giá nên không trả lời được "phòng 3 chốt số chưa?",
-"còn gì chưa duyệt?", "có tiền về chưa?" và hay đoán. Module này cung cấp:
-- `anh_chup`: bản tóm tắt sổ trọ MỚI NHẤT đưa vào system prompt mỗi lượt (ngắn, giới hạn số dòng).
-- Các hàm tra cứu chi tiết cho tool: `xem_phong`, `xem_ban_nhap`, `xem_giao_dich`, `xem_hoa_don_ky`.
-Tất cả chỉ ĐỌC dữ liệu; số tiền lấy nguyên từ DB, không tính lại.
+Trước đây agent chỉ biết tên phòng + bảng giá dạng JSON, không thấy nước, chỉ số đầu, phí, bản nháp đang chờ…
+nên hỏi đi hỏi lại thứ đã có hoặc đoán. Module này cung cấp:
+- `anh_chup`: bản tóm tắt sổ trọ MỚI NHẤT đưa vào system prompt mỗi lượt: từng phòng có ĐIỆN và NƯỚC
+  (mốc kỳ trước / chỉ số đầu, kỳ này), khoản cộng trừ, hóa đơn dự kiến hoặc lý do chưa tính được, nợ;
+  bản nháp đang chờ (kể cả nháp nhập chỉ số đầu); tiền về chưa khớp.
+- `bang_gia_de_doc`, `du_kien_hoa_don`: dùng chung cho agent và API /api/state.
+- Hàm tra cứu chi tiết cho tool: `xem_phong`, `xem_ban_nhap`, `xem_giao_dich`, `xem_hoa_don_ky`.
+Tất cả chỉ ĐỌC; tiền do `billing` tính (qua service.tinh_cho_phong), không tính lại ở đây.
 """
 
 from __future__ import annotations
 
 from . import ky as K
-from .service import Service, chuan_hoa_ma_phong
+from .service import LoiNghiepVu, Service, chuan_hoa_ma_phong
 
 MAX_PHONG = 40
 MAX_NHAP = 10
 MAX_GD = 5
+TEN_LOAI = {"dien": "điện", "nuoc": "nước"}
 
 
 def _vnd(n: int) -> str:
     return f"{int(n):,}".replace(",", ".") + "đ"
 
 
-def _no_theo_phong(svc: Service, ct: str) -> dict[str, int]:
-    no: dict[str, int] = {}
-    for h in svc.hoa_dons(ct):
-        if h["tong"] > h["da_thu"]:
-            no[h["phong"]] = no.get(h["phong"], 0) + h["tong"] - h["da_thu"]
-    return no
+def nuoc_theo_khoi(svc: Service, ct: str) -> bool:
+    bg = svc.profile(ct).get("bang_gia") or {}
+    return bg.get("cach_tinh_nuoc") == "theo_khoi"
+
+
+def bang_gia_de_doc(bg: dict | None) -> str:
+    if not bg:
+        return "chưa thiết lập"
+    nuoc = (f"nước {_vnd(bg['don_gia_nuoc'])}/khối (theo đồng hồ, cần chốt số nước)" if bg.get("cach_tinh_nuoc") == "theo_khoi"
+            else f"nước {_vnd(bg['don_gia_nuoc'])}/người (không cần đồng hồ nước)")
+    phi = [f"{p['ten']} {_vnd(p['so_tien'])}/{'người' if p.get('theo_nguoi') else 'phòng'}" for p in bg.get("phi_co_dinh") or []]
+    lam_tron = bg.get("lam_tron_boi_so") or 1
+    return "; ".join([f"phòng {_vnd(bg['gia_phong'])}/tháng", f"điện {_vnd(bg['don_gia_dien'])}/số", nuoc, *phi]
+                     + ([f"làm tròn đến {_vnd(lam_tron)}"] if lam_tron > 1 else []))
+
+
+def du_kien_hoa_don(svc: Service, ct: str, ky: str, ma: str) -> dict:
+    """Hóa đơn kỳ `ky` của phòng nếu tính được ngay bây giờ (đã có đủ chỉ số), hoặc lý do chưa tính được."""
+    try:
+        hd, ly_do = svc.tinh_cho_phong(ct, ky, ma)
+    except LoiNghiepVu as e:
+        return {"tinh_duoc": False, "ly_do": str(e)}
+    if hd is None:
+        return {"tinh_duoc": False, "ly_do": ly_do}
+    return {"tinh_duoc": True, "tong": hd.tong, "dong": [{"mo_ta": d.mo_ta, "thanh_tien": d.thanh_tien} for d in hd.dong]}
+
+
+def _dong_chi_so(svc: Service, ct: str, ky: str, ma: str, loai: str) -> str:
+    moc = svc.moc_truoc(ct, ky, ma, loai)
+    nay = svc.chi_so(ct, ky, ma, loai)
+    ten = TEN_LOAI[loai]
+    moc_s = f"{moc}" if moc is not None else "CHƯA CÓ chỉ số đầu"
+    if nay is None:
+        return f"{ten} kỳ trước {moc_s}, kỳ này chưa chốt"
+    return f"{ten} kỳ trước {moc_s}, kỳ này {nay}" + (f" (dùng {nay - moc})" if moc is not None else "")
 
 
 def anh_chup(svc: Service, ct: str) -> str:
     ky = svc.ky_hien_tai()
-    no = _no_theo_phong(svc, ct)
+    co_nuoc = nuoc_theo_khoi(svc, ct)
+    no: dict[str, int] = {}
+    for h in svc.hoa_dons(ct):
+        if h["tong"] > h["da_thu"]:
+            no[h["phong"]] = no.get(h["phong"], 0) + h["tong"] - h["da_thu"]
+    hd_ky_nay = {h["phong"] for h in svc.hoa_dons(ct, ky)}
+
     dong = []
     phongs = svc.phongs(ct)
     for r in phongs[:MAX_PHONG]:
@@ -40,13 +79,22 @@ def anh_chup(svc: Service, ct: str) -> str:
         if not r.get("ten_nguoi_thue"):
             dong.append(f"- {ma}: trống")
             continue
-        truoc = svc.moc_truoc(ct, ky, ma, "dien")
-        nay = svc.chi_so(ct, ky, ma, "dien")
-        dien = (f"điện kỳ trước {truoc if truoc is not None else 'CHƯA CÓ chỉ số đầu'}, "
-                + (f"kỳ này {nay} (đã chốt, dùng {nay - truoc} số)" if nay is not None and truoc is not None
-                   else f"kỳ này {nay} (đã chốt)" if nay is not None else "kỳ này CHƯA chốt"))
-        dong.append(f"- {ma}: {r['ten_nguoi_thue']}, {r.get('so_nguoi', 1)} người; {dien}"
-                    + (f"; còn nợ {_vnd(no[ma])}" if no.get(ma) else "; không nợ"))
+        phan = [f"{r['ten_nguoi_thue']}, {r.get('so_nguoi', 1)} người"]
+        if r.get("gia_phong"):
+            phan.append(f"giá phòng riêng {_vnd(r['gia_phong'])}")
+        phan.append(_dong_chi_so(svc, ct, ky, ma, "dien"))
+        if co_nuoc:
+            phan.append(_dong_chi_so(svc, ct, ky, ma, "nuoc"))
+        dcs = svc.dieu_chinhs(ct, ky, ma)
+        if dcs:
+            phan.append("cộng/trừ kỳ này: " + ", ".join(f"{d['mo_ta']} {'+' if d['so_tien'] > 0 else ''}{_vnd(d['so_tien'])}" for d in dcs))
+        if ma in hd_ky_nay:
+            phan.append("đã lập hóa đơn kỳ này")
+        else:
+            dk = du_kien_hoa_don(svc, ct, ky, ma)
+            phan.append(f"hóa đơn kỳ này nếu lập bây giờ: {_vnd(dk['tong'])}" if dk["tinh_duoc"] else f"chưa lập được hóa đơn kỳ này: {dk['ly_do']}")
+        phan.append(f"còn nợ {_vnd(no[ma])}" if no.get(ma) else "không nợ")
+        dong.append(f"- {ma}: " + "; ".join(phan))
     if len(phongs) > MAX_PHONG:
         dong.append(f"- … và {len(phongs) - MAX_PHONG} phòng nữa (dùng xem_phong để tra)")
 
@@ -66,9 +114,10 @@ def anh_chup(svc: Service, ct: str) -> str:
         thu = "chưa lập hóa đơn nào"
 
     return (
-        f"SỔ TRỌ HIỆN TẠI (dữ liệu thật, cập nhật đến lúc này; kỳ hiện tại {ky}):\n"
+        f"SỔ TRỌ HIỆN TẠI (dữ liệu thật trong hệ thống, cập nhật đến lúc này; kỳ hiện tại {ky}):\n"
+        f"Bảng giá: {bang_gia_de_doc(svc.profile(ct).get('bang_gia'))}.\n"
         + ("\n".join(dong) if dong else "- chưa có phòng nào")
-        + f"\nBản nháp đang chờ chủ trọ duyệt ({len(nhaps)}):\n" + "\n".join(ds_nhap)
+        + f"\nBản nháp đang chờ chủ trọ duyệt, CHƯA có hiệu lực ({len(nhaps)}):\n" + "\n".join(ds_nhap)
         + f"\nTiền về chưa khớp được hóa đơn ({len(gd_cho)}):\n" + "\n".join(ds_gd)
         + f"\nHóa đơn kỳ gần nhất: {thu}."
     )
@@ -89,14 +138,20 @@ def xem_phong(svc: Service, ct: str, phong) -> dict:
             lich_su.append({"ky": k, "dien": d, "nuoc": n})
         k = K.ky_truoc(k)
     hds = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma), key=lambda h: h["ky"], reverse=True)
+    dau = r.get("chi_so_dau") or {}
     return {
         "phong": ma,
         "ten_nguoi_thue": r.get("ten_nguoi_thue"), "sdt": r.get("sdt"), "so_nguoi": r.get("so_nguoi"),
         "gia_phong_rieng": r.get("gia_phong"),
-        "chi_so_dien_ky_truoc": svc.moc_truoc(ct, ky, ma, "dien"),
-        "chi_so_dien_ky_nay": svc.chi_so(ct, ky, ma, "dien"),
+        "chi_so_dau_da_nhap": {"dien": dau.get("dien"), "nuoc": dau.get("nuoc"),
+                               "ghi_chu": "null = chưa nhập (chưa duyệt bản nháp nào đặt chỉ số đầu)"},
+        "moc_ky_truoc": {"dien": svc.moc_truoc(ct, ky, ma, "dien"), "nuoc": svc.moc_truoc(ct, ky, ma, "nuoc")},
+        "chi_so_ky_nay": {"dien": svc.chi_so(ct, ky, ma, "dien"), "nuoc": svc.chi_so(ct, ky, ma, "nuoc")},
+        "nuoc_tinh_theo": "khoi (cần đồng hồ nước)" if nuoc_theo_khoi(svc, ct) else "nguoi (không cần đồng hồ nước)",
         "lich_su_chi_so_da_duyet": lich_su,
         "cong_tru_ky_nay": [{"mo_ta": d["mo_ta"], "so_tien": d["so_tien"]} for d in svc.dieu_chinhs(ct, ky, ma)],
+        "hoa_don_du_kien_ky_nay": du_kien_hoa_don(svc, ct, ky, ma),
+        "ban_nhap_dang_cho_cua_phong": [n["mo_ta"] for n in svc.nhaps(ct) if (n.get("payload") or {}).get("ma") == ma],
         "hoa_don": [{"ky": h["ky"], "tong": h["tong"], "da_thu": h["da_thu"], "con_lai": h["tong"] - h["da_thu"],
                      "trang_thai": h["trang_thai"]} for h in hds[:6]],
     }
@@ -143,7 +198,8 @@ def tom_tat_ket_qua(name: str, out: dict) -> str:
     if name == "xem_hoa_don":
         return f"xem hóa đơn {out.get('phong')} {out.get('ky')}: tổng {out.get('tong')}, còn {out.get('con_lai')}"
     if name == "xem_phong":
-        return f"xem phòng {out.get('phong')}: điện kỳ trước {out.get('chi_so_dien_ky_truoc')}, kỳ này {out.get('chi_so_dien_ky_nay')}"
+        return (f"xem phòng {out.get('phong')}: mốc kỳ trước {out.get('moc_ky_truoc')}, kỳ này {out.get('chi_so_ky_nay')}, "
+                f"chỉ số đầu {out.get('chi_so_dau_da_nhap', {}).get('dien')}/{out.get('chi_so_dau_da_nhap', {}).get('nuoc')}")
     if name == "xem_hoa_don_ky":
         return f"xem hóa đơn {out.get('ky')}: đã thu {out.get('tong_da_thu')}/{out.get('tong_phai_thu')}"
     return name

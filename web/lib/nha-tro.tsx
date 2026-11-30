@@ -5,7 +5,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiLoi, api, token } from "./api";
-import type { State } from "./types";
+import type { LoaiChiSo, State } from "./types";
 
 type NhaTroCtx = { state: State; taiLai: () => Promise<void>; thoat: () => void };
 
@@ -15,6 +15,16 @@ export function useNhaTro(): NhaTroCtx {
   const v = useContext(Ctx);
   if (!v) throw new Error("useNhaTro phải nằm trong NhaTroProvider");
   return v;
+}
+
+/** Các loại chỉ số phải chốt mỗi tháng: luôn có điện; có nước nếu nước tính theo khối (đồng hồ nước). */
+export function loaiCanChot(s: State): LoaiChiSo[] {
+  return (s.nha_tro.bang_gia as { cach_tinh_nuoc?: string } | null)?.cach_tinh_nuoc === "theo_khoi" ? ["dien", "nuoc"] : ["dien"];
+}
+
+/** Phòng đã chốt đủ mọi chỉ số cần chốt của kỳ này. */
+export function daChotDu(s: State, p: State["phong"][number]) {
+  return loaiCanChot(s).every((l) => p.chi_so[l] != null);
 }
 
 /** Số liệu tổng hợp dùng ở Tổng quan, thanh điều hướng. */
@@ -28,8 +38,8 @@ export function tongHop(s: State) {
     daThu: hdKy.reduce((t, h) => t + h.da_thu, 0),
     conNo: no.reduce((t, h) => t + h.tong - h.da_thu, 0),
     phongNo: new Set(no.map((h) => h.phong)).size,
-    chuaChot: s.phong.filter((p) => p.ten_nguoi_thue && p.chi_so.dien == null).length,
-    daChot: s.phong.filter((p) => p.chi_so.dien != null).length,
+    chuaChot: s.phong.filter((p) => p.ten_nguoi_thue && !daChotDu(s, p)).length,
+    daChot: s.phong.filter((p) => p.ten_nguoi_thue && daChotDu(s, p)).length,
     soNhap: s.ban_nhap.length,
     gdChuaKhop: s.giao_dich.filter((g) => g.trang_thai === "chua_khop").length,
   };

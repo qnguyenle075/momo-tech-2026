@@ -27,7 +27,7 @@ import traceback
 import uuid
 from typing import Any, Callable
 
-from . import auth, config, files, payments
+from . import auth, config, files, ngu_canh, payments
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
 from .ngan_hang import danh_sach as danh_sach_ngan_hang
@@ -133,7 +133,9 @@ class App:
                         "ngan_hang": prof.get("ngan_hang"), "bang_gia": prof.get("bang_gia")},
             "phong": [
                 {**r, "chi_so": {l: svc.chi_so(ct, ky, r["ma"], l) for l in ("dien", "nuoc")},
-                 "chi_so_truoc": {l: svc.chi_so_truoc(ct, ky, r["ma"], l) for l in ("dien", "nuoc")}}
+                 # null = chưa có mốc (phòng mới chưa nhập chỉ số đầu), KHÔNG phải 0
+                 "chi_so_truoc": {l: svc.moc_truoc(ct, ky, r["ma"], l) for l in ("dien", "nuoc")},
+                 "du_kien": ngu_canh.du_kien_hoa_don(svc, ct, ky, r["ma"])}
                 for r in svc.phongs(ct)
             ],
             "ban_nhap": svc.nhaps(ct),

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { vnd } from "@/lib/format";
+import { daChotDu } from "@/lib/nha-tro";
 import type { State } from "@/lib/types";
 import { CongTo, PhongTag, cn } from "./ui";
 
@@ -31,10 +32,14 @@ export default function DayPhong({ state }: { state: State }) {
               {/* Chưa chốt: hiện số kỳ trước, mờ đi, để biết sắp tới cần đọc quanh số nào */}
               {!trong && <CongTo so={p.chi_so.dien ?? p.chi_so_truoc.dien} nho className={p.chi_so.dien == null ? "opacity-35" : ""} />}
               {!trong &&
-                (p.chi_so.dien == null ? (
-                  <span className="text-xs font-medium text-amber-800">chưa chốt · kỳ trước</span>
+                (!daChotDu(state, p) ? (
+                  <span className="text-xs font-medium text-amber-800">
+                    {p.chi_so.dien == null ? "chưa chốt · kỳ trước" : "còn thiếu số nước"}
+                  </span>
+                ) : p.du_kien?.tinh_duoc ? (
+                  <span className="text-xs text-stone-600">dự kiến {vnd(p.du_kien.tong!)}</span>
                 ) : (
-                  <span className="text-xs text-stone-600">đã chốt +{p.chi_so.dien - p.chi_so_truoc.dien} số</span>
+                  <span className="text-xs text-stone-600">đã chốt đủ</span>
                 ))}
               {n > 0 && <span className="font-bien text-lg font-bold leading-none text-dau">nợ {vnd(n)}</span>}
             </div>

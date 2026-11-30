@@ -1,11 +1,15 @@
 """Agent thấy dữ liệu thật (sổ trọ trong system prompt + tool tra cứu) và nhớ việc đã làm giữa các lượt."""
 
 from tests.fakes import goi_tool, tra_loi
-from tests.tro_giup import call, tai_khoan_thu
+from tests.tro_giup import call, duyet_het, tai_khoan_thu
 
 
 def _system(bedrock, i=-1):
     return bedrock.calls[i]["system"][0]["text"]
+
+
+def _tool_kq(bedrock, i=-1):
+    return bedrock.calls[i]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
 
 
 def test_system_prompt_co_so_tro_hien_tai(ctx):
@@ -15,9 +19,11 @@ def test_system_prompt_co_so_tro_hien_tai(ctx):
     call(app, "POST", "/api/chat", {"text": "phòng 2 chốt số chưa"}, tok)
     sp = _system(bedrock)
     assert "SỔ TRỌ HIỆN TẠI" in sp
-    assert "P2: Trần Thị Bình" in sp and "kỳ trước 12180" in sp and "kỳ này CHƯA chốt" in sp
+    assert "P2: Trần Thị Bình" in sp and "điện kỳ trước 12180, kỳ này chưa chốt" in sp
     assert "còn nợ 2.873.000đ" in sp  # nợ từng phòng, không bắt mô hình tự cộng
-    assert "Bản nháp đang chờ chủ trọ duyệt (0)" in sp
+    assert "Bảng giá: phòng 2.500.000đ/tháng; điện 3.500đ/số; nước 100.000đ/người" in sp and "Wifi 50.000đ/phòng" in sp
+    assert "chưa lập được hóa đơn kỳ này: chưa có chỉ số điện" in sp  # biết vì sao chưa lập được
+    assert "Bản nháp đang chờ chủ trọ duyệt, CHƯA có hiệu lực (0)" in sp
 
 
 def test_so_tro_cap_nhat_theo_ban_nhap_moi(ctx):
@@ -29,7 +35,74 @@ def test_so_tro_cap_nhat_theo_ban_nhap_moi(ctx):
     call(app, "POST", "/api/chat", {"text": "trừ phòng 4 150k tiền bóng đèn"}, tok)
     call(app, "POST", "/api/chat", {"text": "còn gì chưa duyệt không"}, tok)
     sp = _system(bedrock)
-    assert "Bản nháp đang chờ chủ trọ duyệt (1)" in sp and "P4" in sp and "150.000đ" in sp
+    assert "CHƯA có hiệu lực (1)" in sp and "P4" in sp and "150.000đ" in sp
+    # duyệt xong thì khoản trừ hiện trong dòng của P4
+    duyet_het(app, tok)
+    bedrock.them(tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "phòng 4 sao rồi"}, tok)
+    assert "cộng/trừ kỳ này: Bóng đèn -150.000đ" in _system(bedrock)
+
+
+def _nha_tro_nuoc_theo_khoi(app, bedrock):
+    """Lỗi thật 30/11: P2 có chỉ số đầu điện 245, CHƯA có chỉ số đầu nước → agent hỏi lặp lại mãi."""
+    _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro_nuoc", "mat_khau": "matkhau123"})
+    tok = d["token"]
+    bedrock.them(
+        goi_tool("tao_nha_tro", {"so_phong": 2, "gia_phong": 2000000, "don_gia_dien": 3500,
+                                 "cach_tinh_nuoc": "theo_khoi", "don_gia_nuoc": 15000}),
+        tra_loi("ok"),
+        goi_tool("cap_nhat_phong", {"phong": "P2", "ten_nguoi_thue": "Trung", "so_nguoi": 1, "chi_so_dau_dien": 245}),
+        tra_loi("ok"),
+    )
+    call(app, "POST", "/api/chat", {"text": "2 phòng 2tr, điện 3k5, nước 15k/khối"}, tok)
+    duyet_het(app, tok)
+    call(app, "POST", "/api/chat", {"text": "phòng 2 anh Trung, điện đầu 245"}, tok)
+    duyet_het(app, tok)
+    return tok
+
+
+def test_thay_ca_nuoc_va_chi_so_dau_con_thieu(ctx):
+    app, bedrock = ctx
+    tok = _nha_tro_nuoc_theo_khoi(app, bedrock)
+    bedrock.them(goi_tool("xem_phong", {"phong": "P2"}), tra_loi("P2 đã có chỉ số đầu điện 245, còn thiếu chỉ số đầu nước."))
+    call(app, "POST", "/api/chat", {"text": "có rồi mà"}, tok)
+    sp = _system(bedrock, -2)
+    assert "điện kỳ trước 245, kỳ này chưa chốt" in sp and "nước kỳ trước CHƯA CÓ chỉ số đầu" in sp
+    assert "nước 15.000đ/khối (theo đồng hồ" in sp
+    kq = _tool_kq(bedrock)
+    assert kq["chi_so_dau_da_nhap"]["dien"] == 245 and kq["chi_so_dau_da_nhap"]["nuoc"] is None
+    assert kq["moc_ky_truoc"] == {"dien": 245, "nuoc": None} and kq["nuoc_tinh_theo"].startswith("khoi")
+    assert kq["hoa_don_du_kien_ky_nay"]["tinh_duoc"] is False
+
+
+def test_xem_phong_thay_ban_nhap_chi_so_dau_chua_duyet(ctx):
+    """Chủ trọ đã nhắn chỉ số đầu nước nhưng chưa duyệt → agent phải thấy và nhắc duyệt, không hỏi lại."""
+    app, bedrock = ctx
+    tok = _nha_tro_nuoc_theo_khoi(app, bedrock)
+    bedrock.them(goi_tool("cap_nhat_phong", {"phong": "P2", "chi_so_dau_nuoc": 20}), tra_loi("Đã tạo bản nháp."))
+    call(app, "POST", "/api/chat", {"text": "nước đầu phòng 2 là 20"}, tok)
+    bedrock.them(goi_tool("xem_phong", {"phong": "P2"}), tra_loi("Chỉ số đầu nước 20 đang chờ duyệt."))
+    call(app, "POST", "/api/chat", {"text": "có rồi mà"}, tok)
+    kq = _tool_kq(bedrock)
+    assert any("P2" in m for m in kq["ban_nhap_dang_cho_cua_phong"])
+    assert "CHƯA có hiệu lực (1)" in _system(bedrock, -2)
+
+
+def test_state_tra_moc_null_va_hoa_don_du_kien(ctx):
+    app, bedrock = ctx
+    tok = _nha_tro_nuoc_theo_khoi(app, bedrock)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    p2 = next(p for p in s["phong"] if p["ma"] == "P2")
+    assert p2["chi_so_truoc"] == {"dien": 245, "nuoc": None}  # null = chưa có, KHÔNG phải 0
+    assert p2["du_kien"]["tinh_duoc"] is False and p2["du_kien"]["ly_do"]
+    # nhà trọ có dữ liệu: đủ chỉ số thì có hóa đơn dự kiến đầy đủ các khoản
+    tok2 = tai_khoan_thu(app)
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 1450}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "điện phòng 1 là 1450"}, tok2)
+    duyet_het(app, tok2)
+    _, s = call(app, "GET", "/api/state", token=tok2)
+    dk = next(p for p in s["phong"] if p["ma"] == "P1")["du_kien"]
+    assert dk["tinh_duoc"] and [x["mo_ta"].split(" (")[0] for x in dk["dong"]][:4] == ["Tiền phòng", "Điện", "Nước", "Wifi"]
 
 
 def test_nho_viec_da_lam_luot_truoc(ctx):
@@ -41,9 +114,8 @@ def test_nho_viec_da_lam_luot_truoc(ctx):
     msgs = bedrock.calls[-1]["messages"]
     tl_truoc = msgs[-2]["content"][0]["text"]  # câu trả lời lượt trước, gửi lại kèm ghi chú
     assert tl_truoc.startswith("P2 và P5 còn nợ.") and "Việc đã làm lượt này: tra công nợ: 2 khoản" in tl_truoc
-    # giao diện không thấy ghi chú nội bộ
     _, s = call(app, "GET", "/api/state", token=tok)
-    assert all("Việc đã làm" not in t["text"] for t in s["chat"])
+    assert all("Việc đã làm" not in t["text"] for t in s["chat"])  # giao diện không thấy ghi chú nội bộ
 
 
 def test_xem_phong_tra_ve_lich_su_va_hoa_don(ctx):
@@ -51,9 +123,9 @@ def test_xem_phong_tra_ve_lich_su_va_hoa_don(ctx):
     tok = tai_khoan_thu(app)
     bedrock.them(goi_tool("xem_phong", {"phong": "P5"}), tra_loi("P5 còn thiếu 500.000đ."))
     call(app, "POST", "/api/chat", {"text": "phòng 5 thế nào"}, tok)
-    kq = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    kq = _tool_kq(bedrock)
     assert kq["ten_nguoi_thue"] == "Võ Thị Em" and len(kq["lich_su_chi_so_da_duyet"]) == 2
-    assert kq["hoa_don"][0]["con_lai"] == 500_000 and kq["chi_so_dien_ky_nay"] is None
+    assert kq["hoa_don"][0]["con_lai"] == 500_000 and kq["chi_so_ky_nay"]["dien"] is None
 
 
 def test_xem_hoa_don_ky_ban_nhap_giao_dich(ctx):
@@ -62,8 +134,7 @@ def test_xem_hoa_don_ky_ban_nhap_giao_dich(ctx):
     bedrock.them(goi_tool("xem_hoa_don_ky", {"ky": "2099-01"}), goi_tool("xem_ban_nhap", {}),
                  goi_tool("xem_giao_dich", {"chi_chua_khop": True}), tra_loi("ok"))
     call(app, "POST", "/api/chat", {"text": "tổng hợp giúp"}, tok)
-    kqs = [c["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"] for c in bedrock.calls[1:]]
-    hd, nhap, gd = kqs
+    hd, nhap, gd = [c["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"] for c in bedrock.calls[1:]]
     assert hd["ky"] == hd["cac_ky_co_hoa_don"][-1] and len(hd["hoa_don"]) == 6  # kỳ chưa có → kỳ gần nhất
     assert nhap["so_ban_nhap"] == 0 and gd["so_giao_dich"] == 0
 

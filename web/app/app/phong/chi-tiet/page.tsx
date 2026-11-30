@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ConDau, CongTo, PhongTag } from "@/components/ui";
 import { tenKy, vnd } from "@/lib/format";
-import { useNhaTro } from "@/lib/nha-tro";
+import { daChotDu, loaiCanChot, useNhaTro } from "@/lib/nha-tro";
 
 function ChiTiet() {
   const ma = (useSearchParams().get("ma") || "").toUpperCase();
@@ -54,34 +54,71 @@ function ChiTiet() {
 
       <div className="mt-6 grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="font-bien text-2xl font-semibold">Công tơ điện</h2>
-          <div className="mt-3 flex flex-wrap items-end gap-6">
-            <div>
-              <p className="mb-1 text-sm text-stone-600">Kỳ trước</p>
-              <CongTo so={p.chi_so_truoc.dien} />
-            </div>
-            <div>
-              <p className="mb-1 text-sm text-stone-600">{tenKy(state.ky_hien_tai)}</p>
-              <CongTo so={p.chi_so.dien} />
-            </div>
-          </div>
-          {p.chi_so.dien == null && p.ten_nguoi_thue && (
+          <h2 className="font-bien text-2xl font-semibold">Công tơ</h2>
+          <table className="mt-2 w-full text-[15px]">
+            <thead className="text-left text-sm text-stone-600">
+              <tr>
+                <th className="py-1 font-medium" />
+                <th className="py-1 font-medium">Kỳ trước</th>
+                <th className="py-1 font-medium">{tenKy(state.ky_hien_tai)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loaiCanChot(state).map((l) => (
+                <tr key={l} className="border-t border-dashed border-stone-300">
+                  <td className="py-2 pr-3 font-semibold">{l === "dien" ? "Điện" : "Nước"}</td>
+                  <td className="py-2 pr-3">
+                    {p.chi_so_truoc[l] == null ? <span className="text-sm font-medium text-dau">chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
+                  </td>
+                  <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-amber-800">chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {loaiCanChot(state).length === 1 && <p className="mt-1 text-sm text-stone-600">Nước tính theo người, không cần đồng hồ nước.</p>}
+          {p.ten_nguoi_thue && !daChotDu(state, p) && (
             <Link href="/app/chot-so" className="mt-3 inline-block font-medium text-bien-700 underline">
               Chốt số kỳ này
             </Link>
           )}
-          {dien.length > 0 && (
-            <table className="mt-5 w-full text-[15px]">
+
+          <h2 className="mt-8 font-bien text-2xl font-semibold">Các khoản {tenKy(state.ky_hien_tai).toLowerCase()}</h2>
+          {p.du_kien?.tinh_duoc ? (
+            <table className="mt-2 w-full text-[15px]">
               <tbody>
-                {dien.map((x) => (
-                  <tr key={x.ky} className="border-b border-dashed border-stone-300">
-                    <td className="py-2">{tenKy(x.ky)}</td>
-                    <td className="py-2 text-stone-600">{x.dong!.mo_ta.replace(/^Điện\s*/, "")}</td>
-                    <td className="whitespace-nowrap py-2 text-right tabular-nums">{x.dong!.so_luong} số</td>
+                {p.du_kien.dong!.map((d) => (
+                  <tr key={d.mo_ta} className="border-b border-dashed border-stone-300">
+                    <td className="py-1.5 pr-3">{d.mo_ta}</td>
+                    <td className="whitespace-nowrap py-1.5 text-right tabular-nums">{vnd(d.thanh_tien)}</td>
                   </tr>
                 ))}
+                <tr>
+                  <td className="pt-2 font-bien text-xl font-semibold">Dự kiến</td>
+                  <td className="pt-2 text-right font-bien text-xl font-semibold tabular-nums">{vnd(p.du_kien.tong!)}</td>
+                </tr>
               </tbody>
             </table>
+          ) : (
+            <p className="mt-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[15px]">
+              Chưa tính được hóa đơn kỳ này: {p.du_kien?.ly_do || "thiếu dữ liệu"}.
+            </p>
+          )}
+
+          {dien.length > 0 && (
+            <>
+              <h2 className="mt-8 font-bien text-2xl font-semibold">Điện các kỳ trước</h2>
+              <table className="mt-2 w-full text-[15px]">
+                <tbody>
+                  {dien.map((x) => (
+                    <tr key={x.ky} className="border-b border-dashed border-stone-300">
+                      <td className="py-2">{tenKy(x.ky)}</td>
+                      <td className="py-2 text-stone-600">{x.dong!.mo_ta.replace(/^Điện\s*/, "")}</td>
+                      <td className="whitespace-nowrap py-2 text-right tabular-nums">{x.dong!.so_luong} số</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </section>
 

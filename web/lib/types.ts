@@ -28,8 +28,12 @@ export type Phong = {
   sdt: string | null;
   gia_phong: number | null;
   chi_so: { dien: number | null; nuoc: number | null };
-  chi_so_truoc: { dien: number; nuoc: number };
+  /** Mốc kỳ trước (hoặc chỉ số đầu). null = phòng chưa có chỉ số đầu, KHÔNG phải 0. */
+  chi_so_truoc: { dien: number | null; nuoc: number | null };
+  /** Hóa đơn kỳ hiện tại nếu lập ngay bây giờ (đủ các khoản), hoặc lý do chưa tính được. */
+  du_kien?: { tinh_duoc: boolean; tong?: number; dong?: { mo_ta: string; thanh_tien: number }[]; ly_do?: string };
 };
+export type LoaiChiSo = "dien" | "nuoc";
 export type GiaoDich = {
   id: string;
   nguon: string;
