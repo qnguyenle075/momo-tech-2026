@@ -186,3 +186,39 @@ def _ct(tok):
     from app import auth
 
     return auth.doc_token(tok)
+
+
+# ---------- lỗi benchmark Bedrock thật 30/11 (vòng 2) ----------
+
+def test_bao_mo_hinh_ban_nhap_da_duyet(ctx):
+    """Chủ trọ duyệt trên giao diện giữa 2 lượt → tin nhắn mới phải báo 'ĐÃ DUYỆT', mô hình không bảo 'duyệt trước đi'."""
+    from tests.fakes import goi_tool, tra_loi
+    from tests.tro_giup import duyet_het
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    moc = s["phong"][1]["chi_so_truoc"]["dien"]
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": moc + 50}), tra_loi("Đã tạo bản nháp."))
+    call(app, "POST", "/api/chat", {"text": f"điện phòng 2 mới {moc + 50}"}, tok)
+    duyet_het(app, tok)
+    bedrock.them(tra_loi("ok"), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "xin hóa đơn phòng 2"}, tok)
+    gui = bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
+    assert "ĐÃ DUYỆT Điện P2" in gui and gui.endswith("xin hóa đơn phòng 2")
+    call(app, "POST", "/api/chat", {"text": "cảm ơn"}, tok)  # chỉ báo một lần
+    assert "ĐÃ DUYỆT" not in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
+    lich_su = app.store.get(f"CT#{_ct(tok)}", "CHAT")["tin"]
+    assert not any("Cập nhật từ lượt trước" in t["text"] for t in lich_su)  # không lưu ghi chú vào lịch sử
+
+
+def test_bi_bo_loc_chan_thi_dung_tin_mau_cua_code(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    chan = "The generated text has been blocked by our content filters."
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P5"}), tra_loi(chan), tra_loi(chan))
+    _, r = call(app, "POST", "/api/chat", {"text": "soạn tin nhắc phòng 5 đóng tiền"}, tok)
+    assert "blocked" not in r["tra_loi"] and "500.000đ" in r["tra_loi"] and "/hoa-don?t=" in r["tra_loi"]
+    assert "bộ lọc" in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]  # có thử lại 1 lần

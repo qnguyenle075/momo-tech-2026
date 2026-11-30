@@ -31,18 +31,31 @@ _NOI_DA_LAM = re.compile(
     r"(đã|vừa|sẽ|để\s+(em|tôi|mình))\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
 )
 _LO_NOI_BO = re.compile(
-    r"\btool\b|\(Hệ thống|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
+    r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
 )
 # Đoạn ghi chú nội bộ mô hình hay chép lại từ lịch sử / lời nhắc hệ thống → cắt bỏ hẳn
 # "(Việc đã làm lượt này: …)" luôn nằm cuối tin và có thể chứa ngoặc bên trong → cắt tới hết tin.
-_GHI_CHU_NOI_BO = re.compile(r"\(?\s*Việc đã làm lượt này\s*:.*\Z|\(\s*Hệ thống\b[^)]*\)?", re.I | re.S)
+_GHI_CHU_NOI_BO = re.compile(
+    r"\(?\s*Việc đã làm lượt này\s*:.*\Z|\(\s*(Hệ thống|Cập nhật từ lượt trước)\b[^)]*\)?", re.I | re.S)
 VIET_LAI = (
     "Viết lại tin nhắn dưới đây gửi chủ nhà trọ, tiếng Việt, ngắn gọn, giữ NGUYÊN mọi con số, phòng, số tiền và ý chính. "
     "Bỏ hết tên hàm, tên biến kỹ thuật (dạng chu_thuong_noi_gach), chữ 'tool', 'công cụ', 'hệ thống' và ghi chú nội bộ. "
     "Chỉ trả về tin nhắn đã viết lại."
 )
+NHAC_BI_LOC = (
+    "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại với chủ trọ) Câu trả lời vừa rồi bị bộ lọc nội dung chặn. Viết lại thật "
+    "trung tính, lịch sự, không đe dọa, không dùng từ nặng nề. Nếu đang soạn tin nhắc đóng tiền: gọi xem_hoa_don rồi dùng "
+    "nguyên văn tin_nhan_mau trong kết quả."
+)
+
+
+def _bi_loc(r: dict, text: str) -> bool:
+    """Bedrock chặn câu trả lời (stopReason content_filtered / guardrail, hoặc trả câu tiếng Anh báo bị chặn)."""
+    return r.get("stopReason") in ("content_filtered", "guardrail_intervened") or "blocked by our content filters" in text
+
+
 NHAC_CHUA_GOI_TOOL = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã làm hoặc SẼ làm "
     "một thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Nếu chủ trọ đang nhờ thay đổi dữ liệu: gọi đúng tool NGAY "
@@ -139,9 +152,10 @@ QUY TẮC BẮT BUỘC:
    "có phải X không?" để chủ trọ gõ lại số đúng; hoặc nhờ chụp lại (gần, thẳng, đủ sáng, rõ các chữ số trắng).
    Ảnh khác trong cùng tin nhắn vẫn xử lý bình thường. Khi chủ trọ gõ số bằng tay thì ghi theo số đó (không cần ảnh).
    Chỉ số có vẻ bất thường thì vẫn tạo nháp nhưng nhắc chủ trọ kiểm tra.
-6. Khi soạn tin nhắn gửi người thuê: gọi xem_hoa_don (bỏ trống ky để lấy hóa đơn còn nợ gần nhất), rồi viết tin nhắn
-   VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), xưng "anh/chị" và gọi người thuê là "bạn" hoặc "em", 3-5 câu,
-   ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong khung để chủ trọ sao chép.
+6. Khi soạn tin nhắn gửi người thuê: LUÔN gọi xem_hoa_don (kể cả khi lượt trước đã xem; bỏ trống ky để lấy hóa đơn
+   còn nợ gần nhất), rồi dựa vào tin_nhan_mau để viết tin nhắn VỚI TƯ CÁCH CHỦ TRỌ (không nhắc tới AI), giọng nhẹ nhàng,
+   lịch sự, gọi người thuê là "bạn", 2-4 câu, ghi rõ tháng, số tiền còn lại và link thanh toán. Đặt tin nhắn trong
+   khung trích dẫn (dòng bắt đầu bằng >) để chủ trọ sao chép.
 7. Câu hỏi không liên quan đến quản lý nhà trọ: trả lời ngắn, không gọi tool.
 8. Khoản cộng/trừ nhắc tới THÁNG TRƯỚC (vd hoàn tiền tính dư): tạo điều chỉnh vào KỲ HIỆN TẠI ({ky}) và ghi rõ
    lý do trong mo_ta (vd "Hoàn tiền rác tính dư tháng 10"), vì hóa đơn tháng trước có thể đã thu xong.
@@ -248,6 +262,7 @@ class Agent:
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
                     "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],
                     "link_thanh_toan": f"{config.PUBLIC_WEB_URL}/hoa-don?t={hd['token']}",
+                    "tin_nhan_mau": tin_nhac_dong_tien(hd),
                 }
             else:
                 return {"loi": f"Không có tool {name}"}
@@ -258,6 +273,18 @@ class Agent:
         nhap_moi.append(d)
         return {"da_tao_ban_nhap": d["mo_ta"], "trang_thai": "CHƯA áp dụng — chờ chủ trọ bấm Duyệt",
                 "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
+
+    def _nhap_da_xu_ly(self, ct: str, lich_su: list[dict], da_bao: set[str]) -> list[tuple[str, str]]:
+        """Bản nháp tạo ở các lượt trước, nay không còn chờ: (id, 'ĐÃ DUYỆT: …' / 'đã BỎ: …'), chưa báo lần nào."""
+        cho = {n["id"] for n in self.svc.nhaps(ct)}
+        out = []
+        for t in lich_su:
+            for n in t.get("nhap") or []:
+                if n["id"] in cho or n["id"] in da_bao:
+                    continue
+                duyet = self.svc.s.get(f"CT#{ct}", f"DUYET#{n['id']}") is not None
+                out.append((n["id"], f"chủ trọ ĐÃ DUYỆT {n['mo_ta']}" if duyet else f"chủ trọ đã BỎ bản nháp {n['mo_ta']}"))
+        return out[-10:]
 
     def _goi_y_hop_ly(self, ct: str, phong: str, loai_anh: str, goi_y: list[int]) -> list[int]:
         try:
@@ -337,14 +364,24 @@ class Agent:
         if not noi_dung:
             raise LoiNghiepVu("Tin nhắn trống")
 
-        lich_su = (self.svc.s.get(f"CT#{ct}", "CHAT") or {}).get("tin", [])
+        chat = self.svc.s.get(f"CT#{ct}", "CHAT") or {}
+        lich_su = chat.get("tin", [])
         messages = []
         for t in lich_su[-2 * MAX_LICH_SU:]:
             text_ls = t["text"]
             if t["role"] == "assistant" and t.get("viec"):  # nhớ lượt trước đã gọi gì, tạo nháp gì, tra ra gì
                 text_ls += "\n\n(Việc đã làm lượt này: " + "; ".join(t["viec"]) + ")"
             messages.append({"role": t["role"], "content": [{"text": text_ls}]})
-        messages.append({"role": "user", "content": [{"text": noi_dung}]})
+        # Bản nháp các lượt trước nay đã được duyệt / bỏ → báo NGAY trong tin nhắn mới (lỗi thật benchmark 30/11:
+        # chủ trọ đã duyệt mà mô hình tin lịch sử "đã tạo bản nháp" hơn sổ trọ, cứ bảo "duyệt trước đi")
+        da_bao = set(chat.get("da_bao") or [])
+        thay_doi = self._nhap_da_xu_ly(ct, lich_su, da_bao)
+        gui = noi_dung
+        if thay_doi:
+            gui = ("(Cập nhật từ lượt trước, KHÔNG nhắc lại nguyên văn: " + "; ".join(t for _, t in thay_doi)
+                   + ". Trạng thái đúng xem ở SỔ TRỌ HIỆN TẠI.)\n\n" + noi_dung)
+            da_bao |= {i for i, _ in thay_doi}
+        messages.append({"role": "user", "content": [{"text": gui}]})
 
         nhap_moi: list[dict] = []
         tool_da_goi: list[str] = []
@@ -352,6 +389,8 @@ class Agent:
         tra_loi = ""
         system = [{"text": _system(self.svc, ct)}]
         da_nhac = False
+        bi_chan = False
+        tin_mau = ""  # tin nhắc đóng tiền do CODE soạn (dự phòng khi bộ lọc của Bedrock chặn câu mô hình viết)
         for _ in range(MAX_VONG):
             r = self.ai.converse(
                 ct, config.MODEL_CHAT, system=system, messages=messages,
@@ -361,6 +400,16 @@ class Agent:
             messages.append(msg)
             uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
             text_out = bo_the_suy_nghi("".join(c.get("text", "") for c in msg["content"]))
+            if _bi_loc(r, text_out):
+                # Lỗi thật benchmark 30/11: bộ lọc an toàn của Bedrock chặn tin nhắc nợ, câu tiếng Anh lọt ra cho chủ trọ
+                messages.pop()
+                if not bi_chan:
+                    bi_chan = True
+                    messages.append({"role": "user", "content": [{"text": NHAC_BI_LOC}]})
+                    continue
+                tra_loi = (f"Tin nhắn anh/chị có thể gửi người thuê:\n\n> {tin_mau}" if tin_mau else
+                           "Em chưa soạn được câu này, anh/chị nói lại theo cách khác giúp em nhé.")
+                break
             if not uses:
                 # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
                 if not nhap_moi and not da_nhac and _NOI_DA_LAM.search(text_out):
@@ -373,6 +422,7 @@ class Agent:
             for u in uses:
                 tool_da_goi.append(u["name"])
                 out = self._chay_tool(ct, u["name"], u.get("input") or {}, anh_map, nhap_moi)
+                tin_mau = out.get("tin_nhan_mau") or tin_mau
                 viec.append(ngu_canh.tom_tat_ket_qua(u["name"], out))
                 results.append({"toolResult": {
                     "toolUseId": u["toolUseId"], "content": [{"json": out}],
@@ -387,11 +437,25 @@ class Agent:
         tra_loi = self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi))
 
         # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
-        moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {})}
+        moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),
+               **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {})}
         lich_su = (lich_su + [{"role": "user", "text": noi_dung}, moi])[-2 * MAX_LICH_SU:]
-        self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su})
+        con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
+        self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
+
+
+def tin_nhac_dong_tien(hd: dict) -> str:
+    """Tin nhắc đóng tiền lịch sự do CODE soạn (số tiền lấy từ hóa đơn, không qua mô hình)."""
+    from .service import vnd
+
+    con = hd["tong"] - hd["da_thu"]
+    link = f"{config.PUBLIC_WEB_URL}/hoa-don?t={hd['token']}"
+    if con <= 0:
+        return f"Chào bạn, tiền phòng {hd['phong']} {K.ten_ky(hd['ky'])} đã thanh toán đủ, cảm ơn bạn nhiều nhé!"
+    return (f"Chào bạn, tiền phòng {hd['phong']} {K.ten_ky(hd['ky'])} còn {vnd(con)}. Bạn xem chi tiết và chuyển khoản "
+            f"qua link này giúp mình nhé: {link} . Cảm ơn bạn!")
 
 
 _DS_PHONG = re.compile(r"(?:ph[oò]ng|\bp)\s*((?:\d{1,4}\s*(?:,|và|&|-|;|\s)\s*)*\d{1,4})", re.I)
