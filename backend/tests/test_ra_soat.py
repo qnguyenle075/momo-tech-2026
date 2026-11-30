@@ -450,3 +450,36 @@ def test_nhac_duyet_truoc_khi_lap_hoa_don_khong_bi_chan(ctx):
     bedrock.them(tra_loi(cau))
     _, r = call(app, "POST", "/api/chat", {"text": "xin hóa đơn thanh toán phòng 2"}, tok)
     assert r["tra_loi"] == cau and len(bedrock.calls) == 1
+
+
+# ---------- mã VietQR do code tạo, không để mô hình tự chế link ngân hàng ----------
+
+def test_bo_link_ngan_hang_mo_hinh_tu_che():
+    from app import config
+    from app.agent import bo_link_la
+
+    goc = config.PUBLIC_WEB_URL
+    t = bo_link_la(f"Chuyển khoản tại [đây](https://pay.tpbank.com/redirect?amount=1&content=P1) hoặc "
+                   f"https://pay.tpbank.com/x?a=1 . Link hóa đơn: {goc}/hoa-don?t=abc")
+    assert "tpbank" not in t and "Chuyển khoản tại đây" in t and "(xem mã QR bên dưới)" in t
+    assert f"{goc}/hoa-don?t=abc" in t
+
+
+def test_xem_hoa_don_tra_ma_de_hien_qr_va_luu_lich_su(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P5"}),
+                 tra_loi("Mã QR của P5 ở bên dưới: https://pay.tpbank.com/redirect?amount=500000"))
+    _, r = call(app, "POST", "/api/chat", {"text": "cho tôi mã QR phòng 5"}, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    ma = next(h["ma_hd"] for h in s["hoa_don"] if h["phong"] == "P5" and h["tong"] > h["da_thu"])
+    assert r["qr"] == [ma] and "tpbank" not in r["tra_loi"]
+    assert s["chat"][-1]["qr"] == [ma]  # tải lại trang vẫn thấy QR
+
+
+def test_duyet_lap_hoa_don_tra_ve_cac_hoa_don_vua_lap(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P2", "dien", _moc(svc, "P2") + 80)["id"])
+    kq = svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])["id"])
+    assert kq["hoa_don"] == [svc.hoa_don("ct1", svc.ky_hien_tai(), "P2")["ma_hd"]]

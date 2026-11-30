@@ -214,7 +214,10 @@ QUY TẮC BẮT BUỘC:
    hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay (chủ trọ nói phòng nào thì chỉ lập phòng đó).
    Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link thanh toán.
 17. Không bao giờ điền ky khi chủ trọ không nói rõ tháng nào (bỏ trống = kỳ hiện tại).
-18. Điện tính theo số (kWh); nước theo khối (đồng hồ) hoặc theo người. MỌI khoản phí khác do chủ trọ tự đặt, tên và
+18. Mã QR chuyển khoản: KHÔNG BAO GIỜ tự viết link ngân hàng / link chuyển khoản. Chủ trọ xin QR / mã thanh toán của
+   phòng nào thì gọi xem_hoa_don cho phòng đó: hệ thống TỰ hiện mã VietQR (đúng số tiền, nội dung là mã hóa đơn để
+   tiền về tự khớp) ngay dưới câu trả lời; chỉ cần nói ngắn "Mã QR của P1 ở bên dưới". Hóa đơn chưa lập thì lập trước.
+19. Điện tính theo số (kWh); nước theo khối (đồng hồ) hoặc theo người. MỌI khoản phí khác do chủ trọ tự đặt, tên và
    đơn vị tùy ý. Ghi don_vi ĐÚNG như chủ trọ nói, hiểu theo ngữ cảnh:
    - "mỗi phòng", "/phòng", "1 phòng", "phòng nào cũng" → don_vi "phòng" (vd wifi 100k/phòng)
    - "mỗi người", "/người", "đầu người", "nhân khẩu" → don_vi "người" (vd rác 20k/người)
@@ -314,7 +317,7 @@ class Agent:
                 if hd is None:
                     return {"loi": f"Phòng {ma} chưa có hóa đơn nào"}
                 return {
-                    "phong": hd["phong"], "ky": hd["ky"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
+                    "phong": hd["phong"], "ky": hd["ky"], "ma_hd": hd["ma_hd"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
                     "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],
                     "link_thanh_toan": f"{config.PUBLIC_WEB_URL}/hoa-don?t={hd['token']}",
@@ -464,6 +467,7 @@ class Agent:
         ep_tool = False  # sau lời nhắc: BẮT mô hình gọi tool (toolChoice any), không cho nói suông lần nữa
         da_hoi_trong = False
         bi_chan = False
+        qr: list[str] = []  # mã hóa đơn mà lượt này đã xem → hiện thẻ VietQR dưới câu trả lời
         tin_mau = ""  # tin nhắc đóng tiền do CODE soạn (dự phòng khi bộ lọc của Bedrock chặn câu mô hình viết)
         for _ in range(MAX_VONG):
             r = self._goi(ct, system, messages, ep_tool)
@@ -509,6 +513,8 @@ class Agent:
                 tool_da_goi.append(u["name"])
                 out = self._chay_tool(ct, u["name"], u.get("input") or {}, anh_map, nhap_moi)
                 tin_mau = out.get("tin_nhan_mau") or tin_mau
+                if u["name"] == "xem_hoa_don" and out.get("ma_hd") and out["ma_hd"] not in qr:
+                    qr.append(out["ma_hd"])  # giao diện tự vẽ mã VietQR cho hóa đơn này (code tạo, không qua mô hình)
                 viec.append(ngu_canh.tom_tat_ket_qua(u["name"], out))
                 results.append({"toolResult": {
                     "toolUseId": u["toolUseId"], "content": [{"json": out}],
@@ -520,15 +526,16 @@ class Agent:
 
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
-        tra_loi = self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi))
+        tra_loi = bo_link_la(self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi)))
 
         # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),
-               **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {})}
+               **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {}),
+               **({"qr": qr} if qr else {})}
         lich_su = (lich_su + [{"role": "user", "text": noi_dung}, moi])[-2 * MAX_LICH_SU:]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
-        return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
+        return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
 
 
@@ -565,6 +572,25 @@ def phi_thieu_don_vi(phis: list[dict], cau: list[str]) -> list[str]:
             if co_ten:
                 thieu.append(str(f.get("ten")))
     return thieu
+
+
+_LINK_MD = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
+_LINK = re.compile(r"https?://[^\s)\]>]+")
+
+
+def bo_link_la(text: str) -> str:
+    """
+    Chỉ giữ link về chính trang web của hệ thống (link hóa đơn cho người thuê). Link khác do mô hình TỰ CHẾ —
+    lỗi thật 30/11: mô hình ghép link chuyển khoản pay.tpbank.com với nội dung "P1 2026-11" (không phải mã hóa đơn
+    → tiền về không tự khớp được). Mã QR thanh toán do code tạo, hiện bên dưới câu trả lời.
+    """
+    goc = config.PUBLIC_WEB_URL
+
+    def md(m: re.Match) -> str:
+        return m.group(0) if m.group(2).startswith(goc) else m.group(1)
+
+    text = _LINK_MD.sub(md, text)
+    return _LINK.sub(lambda m: m.group(0) if m.group(0).startswith(goc) else "(xem mã QR bên dưới)", text)
 
 
 def tin_nhac_dong_tien(hd: dict) -> str:

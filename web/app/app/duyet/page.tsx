@@ -11,7 +11,8 @@ export default function Duyet() {
   return (
     <>
       <TieuDe ten="Chờ duyệt" mo_ta="Trợ lý chỉ soạn sẵn. Không có gì thay đổi cho tới khi bạn bấm Duyệt." />
-      {state.ban_nhap.length === 0 ? (
+      <NhapPanel nhaps={state.ban_nhap} onXong={taiLai} />
+      {state.ban_nhap.length === 0 && (
         <Empty icon={<ClipboardCheck className="h-6 w-6" />} title="Không có gì cần duyệt">
           Chụp công tơ ở{" "}
           <Link href="/app/chot-so" className="font-medium text-bien-700 underline">
@@ -23,8 +24,6 @@ export default function Duyet() {
           </Link>
           , bản nháp sẽ hiện ở đây.
         </Empty>
-      ) : (
-        <NhapPanel nhaps={state.ban_nhap} onXong={taiLai} />
       )}
     </>
   );

@@ -48,7 +48,7 @@ export type GiaoDich = {
   khop_boi?: "ma_hoa_don" | "chu_tro";
   phan_bo?: { ma_hd: string; so_tien: number }[];
 };
-export type TinNhan = { role: "user" | "assistant"; text: string };
+export type TinNhan = { role: "user" | "assistant"; text: string; /** mã hóa đơn cần hiện VietQR */ qr?: string[] };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
 export type State = {
   ky_hien_tai: string;
@@ -65,6 +65,7 @@ export type ChatKetQua = {
   tra_loi: string;
   ban_nhap: BanNhap[];
   tool: string[];
+  qr?: string[];
   anh: Record<
     string,
     { loai?: string; chi_so?: number | null; so_tien?: number | null; do_tin_cay?: number; can_chup_lai?: boolean; goi_y?: number[]; anh_cat_key?: string }

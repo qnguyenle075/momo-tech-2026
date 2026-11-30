@@ -357,7 +357,12 @@ class Service:
         except Exception:
             self.s.delete(_pk(ct), khoa)  # áp dụng hỏng → cho duyệt lại sau khi sửa
             raise
-        return {"ok": True, "ket_qua": ket_qua}
+        kq: dict = {"ok": True, "ket_qua": ket_qua}
+        if d["loai"] == "lap_hoa_don":  # giao diện hiện mã VietQR của các hóa đơn vừa lập ngay sau khi duyệt
+            ky = d["payload"]["ky"]
+            hds = [self.hoa_don(ct, ky, x["ma"]) for x in d["payload"].get("xem_truoc") or []]
+            kq["hoa_don"] = [h["ma_hd"] for h in hds if h]
+        return kq
 
     # ---------- đề xuất (tạo nháp, có kiểm tra) ----------
 

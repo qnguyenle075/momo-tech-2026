@@ -1,11 +1,24 @@
 "use client";
 
-import { Banknote, Building2, Check, ClipboardCheck, Gauge, Image as ImageIcon, LoaderCircle, Receipt, TriangleAlert, Users, X } from "lucide-react";
+import {
+  Banknote,
+  Building2,
+  Check,
+  ClipboardCheck,
+  Gauge,
+  Image as ImageIcon,
+  LoaderCircle,
+  Receipt,
+  TriangleAlert,
+  Users,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { vnd } from "@/lib/format";
 import type { BanNhap } from "@/lib/types";
 import AnhS3 from "./AnhS3";
+import TheQR from "./TheQR";
 import { Button, Card, cn } from "./ui";
 
 const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
@@ -18,16 +31,30 @@ const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
   bang_gia: { ten: "Bảng giá", icon: Building2 },
 };
 
-export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong: () => Promise<void> }) {
+export default function NhapPanel({
+  nhaps,
+  onXong,
+}: {
+  nhaps: BanNhap[];
+  onXong: () => Promise<void>;
+}) {
   const [dangXuLy, setDangXuLy] = useState<string | null>(null);
   const [loi, setLoi] = useState("");
   const [anhMo, setAnhMo] = useState<string | null>(null);
+  const [vuaLap, setVuaLap] = useState<string[]>([]); // hóa đơn vừa lập → hiện mã VietQR ngay
 
   async function lam(id: string, viec: "duyet" | "huy", taiLai = true) {
     setDangXuLy(id);
     setLoi("");
     try {
-      await api(`/api/nhap/${id}/${viec}`, { body: {} });
+      const r = await api<{ hoa_don?: string[] }>(`/api/nhap/${id}/${viec}`, {
+        body: {},
+      });
+      if (r.hoa_don?.length)
+        setVuaLap((v) => [
+          ...r.hoa_don!,
+          ...v.filter((m) => !r.hoa_don!.includes(m)),
+        ]);
       if (taiLai) await onXong();
     } catch (e) {
       setLoi((e as Error).message);
@@ -45,92 +72,168 @@ export default function NhapPanel({ nhaps, onXong }: { nhaps: BanNhap[]; onXong:
   }
 
   async function xemAnh(key: string) {
-    const { url } = await api<{ url: string }>(`/api/anh?key=${encodeURIComponent(key)}`);
+    const { url } = await api<{ url: string }>(
+      `/api/anh?key=${encodeURIComponent(key)}`,
+    );
     setAnhMo(url);
   }
 
-  if (nhaps.length === 0) return null;
+  const theQR =
+    vuaLap.length > 0 ? (
+      <div className="mb-4 rounded-lg border-l-4 border-emerald-600 bg-emerald-50/60 p-3">
+        <p className="font-semibold text-emerald-900">
+          Đã lập {vuaLap.length} hóa đơn · mã QR để gửi người thuê
+        </p>
+        <div className="grid gap-x-3 sm:grid-cols-2">
+          {vuaLap.map((m) => (
+            <TheQR key={m} maHd={m} />
+          ))}
+        </div>
+      </div>
+    ) : null;
+
+  if (nhaps.length === 0) return theQR;
 
   return (
-    <Card className="overflow-hidden ring-amber-300/70">
-      <div className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2.5">
-        <ClipboardCheck className="h-4.5 w-4.5 text-amber-700" />
-        <p className="flex-1 font-semibold text-amber-900">Chờ bạn duyệt · {nhaps.length}</p>
-        {nhaps.length > 1 && (
-          <Button size="sm" variant="secondary" onClick={duyetHet} disabled={!!dangXuLy}>
-            <Check className="h-4 w-4" /> Duyệt tất cả
-          </Button>
-        )}
-      </div>
-      <ul className="divide-y divide-stone-100">
-        {nhaps.map((n) => {
-          const loai = LOAI[n.loai] || { ten: n.loai, icon: ClipboardCheck };
-          const anhKey = (n.payload as { anh_key?: string }).anh_key;
-          const anhCatKey = (n.payload as { anh_cat_key?: string }).anh_cat_key;
-          const xemTruoc = (n.payload as { xem_truoc?: { ma: string; tong: number }[] }).xem_truoc;
-          const coLoi = n.canh_bao.some((c) => c.muc === "loi");
-          return (
-            <li key={n.id} className="flex gap-3 px-4 py-3">
-              <span className={cn("mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl", coLoi ? "bg-red-50 text-red-600" : "bg-stone-100 text-stone-600")}>
-                <loai.icon className="h-4.5 w-4.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{loai.ten}</p>
-                <p className="mt-0.5 font-medium leading-snug">{n.mo_ta}</p>
-                {anhCatKey && (
-                  <div className="mt-2">
-                    <AnhS3 s3Key={anhCatKey} alt="Dải số đã phóng to" className="h-16 w-full max-w-sm ring-1 ring-stone-900/10" onClick={setAnhMo} />
-                    <p className="mt-0.5 text-xs text-stone-500">Dải số AI đã cắt và phóng to — đối chiếu nhanh trước khi duyệt</p>
-                  </div>
-                )}
-                {xemTruoc && (
-                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-stone-50 p-2.5 text-sm sm:grid-cols-3">
-                    {xemTruoc.map((x) => (
-                      <span key={x.ma} className="flex justify-between gap-2">
-                        <span className="text-stone-500">{x.ma}</span>
-                        <b className="tabular-nums">{vnd(x.tong)}</b>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {n.canh_bao.map((c) => (
-                  <p
-                    key={c.ma + c.thong_diep}
-                    className={cn(
-                      "mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-sm",
-                      c.muc === "loi" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800",
-                    )}
-                  >
-                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                    {c.thong_diep}
-                  </p>
-                ))}
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => lam(n.id, "duyet")} disabled={!!dangXuLy}>
-                    {dangXuLy === n.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                    Duyệt
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => lam(n.id, "huy")} disabled={!!dangXuLy}>
-                    <X className="h-4 w-4" /> Bỏ
-                  </Button>
-                  {anhKey && (
-                    <Button size="sm" variant="ghost" onClick={() => xemAnh(anhKey)}>
-                      <ImageIcon className="h-4 w-4" /> Ảnh gốc
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {loi && <p className="border-t border-stone-100 px-4 py-2 text-sm text-red-600">{loi}</p>}
-      {anhMo && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4" onClick={() => setAnhMo(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={anhMo} alt="Ảnh đồng hồ" className="max-h-[90vh] max-w-full rounded-2xl" />
+    <>
+      {theQR}
+      <Card className="overflow-hidden ring-amber-300/70">
+        <div className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2.5">
+          <ClipboardCheck className="h-4.5 w-4.5 text-amber-700" />
+          <p className="flex-1 font-semibold text-amber-900">
+            Chờ bạn duyệt · {nhaps.length}
+          </p>
+          {nhaps.length > 1 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={duyetHet}
+              disabled={!!dangXuLy}
+            >
+              <Check className="h-4 w-4" /> Duyệt tất cả
+            </Button>
+          )}
         </div>
-      )}
-    </Card>
+        <ul className="divide-y divide-stone-100">
+          {nhaps.map((n) => {
+            const loai = LOAI[n.loai] || { ten: n.loai, icon: ClipboardCheck };
+            const anhKey = (n.payload as { anh_key?: string }).anh_key;
+            const anhCatKey = (n.payload as { anh_cat_key?: string })
+              .anh_cat_key;
+            const xemTruoc = (
+              n.payload as { xem_truoc?: { ma: string; tong: number }[] }
+            ).xem_truoc;
+            const coLoi = n.canh_bao.some((c) => c.muc === "loi");
+            return (
+              <li key={n.id} className="flex gap-3 px-4 py-3">
+                <span
+                  className={cn(
+                    "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                    coLoi
+                      ? "bg-red-50 text-red-600"
+                      : "bg-stone-100 text-stone-600",
+                  )}
+                >
+                  <loai.icon className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
+                    {loai.ten}
+                  </p>
+                  <p className="mt-0.5 font-medium leading-snug">{n.mo_ta}</p>
+                  {anhCatKey && (
+                    <div className="mt-2">
+                      <AnhS3
+                        s3Key={anhCatKey}
+                        alt="Dải số đã phóng to"
+                        className="h-16 w-full max-w-sm ring-1 ring-stone-900/10"
+                        onClick={setAnhMo}
+                      />
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        Dải số AI đã cắt và phóng to — đối chiếu nhanh trước khi
+                        duyệt
+                      </p>
+                    </div>
+                  )}
+                  {xemTruoc && (
+                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-stone-50 p-2.5 text-sm sm:grid-cols-3">
+                      {xemTruoc.map((x) => (
+                        <span key={x.ma} className="flex justify-between gap-2">
+                          <span className="text-stone-500">{x.ma}</span>
+                          <b className="tabular-nums">{vnd(x.tong)}</b>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {n.canh_bao.map((c) => (
+                    <p
+                      key={c.ma + c.thong_diep}
+                      className={cn(
+                        "mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-sm",
+                        c.muc === "loi"
+                          ? "bg-red-50 text-red-700"
+                          : "bg-amber-50 text-amber-800",
+                      )}
+                    >
+                      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      {c.thong_diep}
+                    </p>
+                  ))}
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => lam(n.id, "duyet")}
+                      disabled={!!dangXuLy}
+                    >
+                      {dangXuLy === n.id ? (
+                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Check className="h-4 w-4" />
+                      )}
+                      Duyệt
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => lam(n.id, "huy")}
+                      disabled={!!dangXuLy}
+                    >
+                      <X className="h-4 w-4" /> Bỏ
+                    </Button>
+                    {anhKey && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => xemAnh(anhKey)}
+                      >
+                        <ImageIcon className="h-4 w-4" /> Ảnh gốc
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {loi && (
+          <p className="border-t border-stone-100 px-4 py-2 text-sm text-red-600">
+            {loi}
+          </p>
+        )}
+        {anhMo && (
+          <div
+            className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+            onClick={() => setAnhMo(null)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={anhMo}
+              alt="Ảnh đồng hồ"
+              className="max-h-[90vh] max-w-full rounded-2xl"
+            />
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

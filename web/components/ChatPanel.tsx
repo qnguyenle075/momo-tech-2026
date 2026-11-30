@@ -7,9 +7,10 @@ import { api, taiAnh } from "@/lib/api";
 import type { ChatKetQua, State } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import Markdown from "./Markdown";
+import TheQR from "./TheQR";
 import { Card, cn } from "./ui";
 
-type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean };
+type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
 
 // Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
 // nên chỉ hiện ảnh mẫu ở kịch bản đó.
@@ -56,7 +57,7 @@ export default function ChatPanel({
   soNhap: number;
   moDuyet: () => void;
 }) {
-  const [tins, setTins] = useState<Tin[]>(() => state.chat.map((t) => ({ role: t.role, text: t.text })));
+  const [tins, setTins] = useState<Tin[]>(() => state.chat.map((t) => ({ role: t.role, text: t.text, qr: t.qr })));
   const [text, setText] = useState("");
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
@@ -100,7 +101,7 @@ export default function ChatPanel({
               : `Ảnh ${i + 1}: không đọc được số`,
         )
         .join(" · ");
-      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length }]);
+      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length, qr: r.qr }]);
       await onXong();
     } catch (e) {
       setTins((t) => [...t, { role: "assistant", text: (e as Error).message, loi: true }]);
@@ -192,6 +193,7 @@ export default function ChatPanel({
                   <Markdown text={t.text} />
                   {t.ghiChu && <p className="mt-2 rounded-lg bg-stone-50 px-2 py-1 text-xs text-stone-500">{t.ghiChu}</p>}
                 </div>
+                {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
                 <div className="mt-1 flex items-center gap-1">
                   {!t.loi && <NutSaoChep text={t.text} />}
                   {!!t.soNhap && (
