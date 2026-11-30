@@ -244,7 +244,8 @@ def tom_tat_ket_qua(name: str, out: dict) -> str:
         loi = str(out["loi"]).split(". ")[0]  # câu đầu: lý do; phần sau là chỉ dẫn cho mô hình
         return f"{ten}: KHÔNG làm được ({loi[:120]})"
     if "da_tao_ban_nhap" in out:
-        return f"tạo bản nháp: {out['da_tao_ban_nhap']}"
+        nhap = out["da_tao_ban_nhap"]
+        return "tạo bản nháp: " + ("; ".join(nhap) if isinstance(nhap, list) else str(nhap))
     if name == "tra_cuu_cong_no":
         return f"tra công nợ: {out.get('so_phong_no')} khoản, tổng {_vnd(out.get('tong_no') or 0)}"
     if name == "xem_hoa_don":

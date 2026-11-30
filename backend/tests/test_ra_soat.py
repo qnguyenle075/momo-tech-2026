@@ -541,3 +541,70 @@ def test_them_xe_dap_khong_ghi_de_xe_may(svc):
     assert "Gửi xe máy" in ten and "xe đạp" in ten
     with pytest.raises(LoiNghiepVu, match="khớp nhiều"):
         svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["xe"]})
+
+
+# ---------- benchmark Bedrock thật 30/11 (vòng 7) ----------
+
+def test_chu_tro_noi_ro_don_vi_dem_thi_code_tu_doi_phi_va_khai_so(ctx):
+    """'tiền xe máy là 100k 1 xe, phòng 1 có 2 xe' → mô hình chỉ gọi cap_nhat_phong; code tự thêm nháp đổi bảng giá."""
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    ct = _ct(tok)
+    app.svc.duyet_nhap(ct, app.svc.de_xuat_sua_bang_gia(ct, {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Tiền xe máy", "so_tien": 100_000, "don_vi": "phòng"}]})["id"])
+    bedrock.them(goi_tool("cap_nhat_phong", {"phong": "P1", "so_luong_phi": [{"ten": "xe máy", "so_luong": 2}]}),
+                 tra_loi("Đã tạo 2 bản nháp, anh duyệt bảng giá trước rồi duyệt số xe."))
+    _, r = call(app, "POST", "/api/chat", {"text": "tiền xe máy là 100k 1 xe, phòng 1 có 2 xe"}, tok)
+    assert [n["loai"] for n in r["ban_nhap"]] == ["bang_gia", "cap_nhat_phong"]
+    assert "Tiền xe máy 100.000đ/xe" in r["ban_nhap"][0]["mo_ta"]
+    from tests.tro_giup import duyet_het
+    duyet_het(app, tok)
+    phi = next(f for f in app.svc.profile(ct)["bang_gia"]["phi_co_dinh"] if f["ten"] == "Tiền xe máy")
+    assert phi["tinh_theo"] == "so_luong" and app.svc.phong(ct, "P1")["so_luong_phi"]["Tiền xe máy"] == 2
+
+
+def test_khong_noi_don_vi_dem_thi_khong_tu_doi(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    ct = _ct(tok)
+    app.svc.duyet_nhap(ct, app.svc.de_xuat_sua_bang_gia(ct, {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Tiền xe máy", "so_tien": 100_000, "don_vi": "phòng"}]})["id"])
+    bedrock.them(goi_tool("cap_nhat_phong", {"phong": "P1", "so_luong_phi": [{"ten": "xe máy", "so_luong": 2}]}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "phòng 1 có 2 xe máy"}, tok)
+    assert r["ban_nhap"] == []  # không đủ căn cứ để đổi cách tính → để mô hình hỏi lại
+
+
+@pytest.mark.parametrize("cau, dv", [
+    ("tiền xe máy là 100k 1 xe", "xe"), ("xe máy 100k mỗi chiếc", "chiếc"), ("xe máy 100k/chiếc", "chiếc"),
+    ("xe máy 100k", None), ("phòng 1 có 2 xe máy", None),
+])
+def test_don_vi_dem_trong_cau(cau, dv):
+    from app.agent import don_vi_dem_trong_cau
+
+    assert don_vi_dem_trong_cau("Tiền xe máy", [cau]) == dv
+
+
+def test_json_lot_ra_chu_tro_thi_viet_lai(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi('Hãy đổi bảng giá:\n```\n[{"ten": "Tiền xe máy", "so_tien": 100000}]\n```'),
+                 tra_loi("Anh muốn đổi phí xe máy sang tính theo số xe không ạ?"))
+    _, r = call(app, "POST", "/api/chat", {"text": "x"}, tok)
+    assert r["tra_loi"] == "Anh muốn đổi phí xe máy sang tính theo số xe không ạ?"
+
+
+def test_chi_tiet_hoa_don_khong_dua_hoa_don_cu_da_thu_du(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P1"}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "chi tiết hóa đơn phòng 1"}, tok)
+    kq = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert "CHƯA LẬP" in kq["loi"] and "tong" not in kq and r["qr"] == []

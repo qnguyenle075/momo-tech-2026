@@ -19,7 +19,7 @@ from . import config
 from . import ky as K
 from . import ngu_canh
 from .ai import AI, HetLuot, HetNganSach, bo_the_suy_nghi
-from .service import LoiNghiepVu, Service
+from .service import LoiNghiepVu, PhiChuaTheoSoLuong, Service
 
 MAX_VONG = 6
 MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc đã làm mỗi lượt)
@@ -44,7 +44,10 @@ _NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", 
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
-    r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo)\b", re.I
+    r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
+    r"|so_tien|don_vi|phi_co_dinh|ma_hd)\b"
+    # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
+    r"|```\s*(json)?\s*[\[{]|\{\s*\"[a-z_]+\"\s*:", re.I
 )
 # Đoạn ghi chú nội bộ mô hình hay chép lại từ lịch sử / lời nhắc hệ thống → cắt bỏ hẳn
 # "(Việc đã làm lượt này: …)" luôn nằm cuối tin và có thể chứa ngoặc bên trong → cắt tới hết tin.
@@ -275,7 +278,21 @@ class Agent:
                                        do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None,
                                        anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
             elif name == "cap_nhat_phong":
-                d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+                try:
+                    d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+                except PhiChuaTheoSoLuong as e:
+                    # Lỗi thật benchmark 30/11: được hướng dẫn "đổi phí sang theo số xe rồi khai lại" nhưng mô hình
+                    # đẩy việc cho chủ trọ (kèm cả JSON). Chủ trọ đã nói rõ đơn vị đếm ("100k 1 xe") → code tự làm cả hai.
+                    don_vi = don_vi_dem_trong_cau(e.phi["ten"], self._cau_chu_tro)
+                    if not don_vi:
+                        raise
+                    bg = svc.de_xuat_sua_bang_gia(ct, {"phi": [{"ten": e.phi["ten"], "so_tien": e.phi["so_tien"], "don_vi": don_vi}]})
+                    nhap_moi.append(bg)
+                    d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+                    nhap_moi.append(d)
+                    return {"da_tao_ban_nhap": [bg["mo_ta"], d["mo_ta"]],
+                            "trang_thai": "CHƯA áp dụng — chủ trọ duyệt BẢNG GIÁ TRƯỚC, rồi duyệt số lượng",
+                            "canh_bao": [c["thong_diep"] for c in bg["canh_bao"] + d["canh_bao"]]}
             elif name == "sua_bang_gia":
                 thieu = phi_thieu_don_vi(a.get("phi") or [], self._cau_chu_tro)
                 if thieu:
@@ -325,6 +342,10 @@ class Agent:
                     chua_lap = (f"Phòng {ma} CHƯA LẬP hóa đơn {K.ten_ky(ky_nay)}"
                                 + (f" (dự kiến {dk['tong']} VND nếu lập bây giờ). Muốn gửi người thuê / có mã QR thì gọi "
                                    f"lap_hoa_don cho {ma} rồi nhắc chủ trọ duyệt." if dk["tinh_duoc"] else f": {dk['ly_do']}."))
+                if chua_lap and hd is not None and hd["tong"] <= hd["da_thu"]:
+                    # Kỳ này chưa lập và kỳ cũ đã thu đủ → KHÔNG đưa hóa đơn cũ ra (lỗi thật benchmark 30/11: mô hình
+                    # trình bày hóa đơn tháng trước đã thu đủ như "chi tiết hóa đơn phòng 1")
+                    hd = None
                 if hd is None:
                     return {"loi": chua_lap or f"Phòng {ma} chưa có hóa đơn nào"}
                 if chua_lap:
@@ -552,6 +573,27 @@ class Agent:
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
+
+
+_DEM = {"chiec": "chiếc", "xe": "xe", "cai": "cái", "con": "con", "bo": "bộ"}
+
+
+def don_vi_dem_trong_cau(ten_phi: str, cau: list[str]) -> str | None:
+    """Đơn vị ĐẾM chủ trọ nói ngay sau tên phí: "tiền xe máy là 100k 1 xe" → "xe"; không có → None (không đoán)."""
+    from .ngan_hang import bo_dau
+    from .service import _TU_CHUNG
+
+    tu = [t for t in re.findall(r"[a-z0-9]+", bo_dau(ten_phi).lower()) if t not in _TU_CHUNG]
+    for c in cau:
+        c = bo_dau(c).lower()
+        i = c.find(tu[0]) if tu else -1
+        if i < 0:
+            continue
+        doan = re.split(r"[,;\n]|\bva\b", c[i + len(tu[0]):], maxsplit=1)[0]
+        m = re.search(r"(?:/|\bmoi\b|\bmot\b|\b1\b)\s*(chiec|xe|cai|con|bo)\b", doan)
+        if m:
+            return _DEM[m.group(1)]
+    return None
 
 
 _TU_DON_VI = re.compile(r"phong|nguoi|dau|khau|chiec|cai|con|xe|thang|bo|may|\bmoi\b|/", re.I)

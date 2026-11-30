@@ -40,6 +40,14 @@ class LoiNghiepVu(Exception):
     """Lỗi hiển thị được cho người dùng."""
 
 
+class PhiChuaTheoSoLuong(LoiNghiepVu):
+    """Khai số lượng cho một khoản phí đang tính theo phòng/người. `phi` = khoản phí đó (để agent tự đề xuất đổi)."""
+
+    def __init__(self, msg: str, phi: dict) -> None:
+        super().__init__(msg)
+        self.phi = phi
+
+
 LOAI_CHI_SO = ("dien", "nuoc")
 TEN_LOAI = {"dien": "điện", "nuoc": "nước"}
 # Cảnh báo khiến số đọc TỪ ẢNH bị từ chối (thường do mô hình đọc sót hoặc thừa chữ số)
@@ -443,10 +451,10 @@ class Service:
             # Lỗi thật 30/11: phí "Tiền xe máy" tạo từ trước đang tính CỐ ĐỊNH theo phòng, mô hình cứ khai số xe
             f = khop[0]
             theo = "mỗi phòng (cố định)" if f["tinh_theo"] == "phong" else "theo số người"
-            raise LoiNghiepVu(
+            raise PhiChuaTheoSoLuong(
                 f"Phí '{f['ten']}' hiện tính {theo} ({mo_ta_phi(f)}), KHÔNG theo số lượng nên chưa khai số được. Nếu chủ trọ "
-                f"muốn tính theo số xe/chiếc: gọi sua_bang_gia với phi [{{ten: '{f['ten']}', so_tien: {f['so_tien']}, "
-                f"don_vi: 'chiếc'}}] RỒI gọi lại cap_nhat_phong (cả hai trong lượt này), báo chủ trọ duyệt bảng giá trước.")
+                f"muốn tính theo số xe/chiếc thì gọi sua_bang_gia đổi khoản '{f['ten']}' sang đơn vị 'chiếc' RỒI gọi lại "
+                "cap_nhat_phong (cả hai trong lượt này), báo chủ trọ duyệt bảng giá trước.", f)
         co = ", ".join(f"{f['ten']} ({f['don_vi']})" for f in tat_ca if f["tinh_theo"] == "so_luong")
         raise LoiNghiepVu(f"Bảng giá chưa có khoản phí nào khớp '{ten}'"
                           + (f" (phí theo số lượng đang có: {co})." if co else ". Thêm phí bằng sua_bang_gia trước, vd Gửi xe 100.000đ/chiếc."))
