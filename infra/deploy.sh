@@ -41,6 +41,10 @@ EOF
 fi
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+if [[ "${PUBLIC_WEB_URL:-}" == *localhost* ]]; then
+  echo "⚠️  PUBLIC_WEB_URL trong $ENV_FILE vẫn là $PUBLIC_WEB_URL → link hóa đơn AI gửi người thuê sẽ không mở được."
+  echo "   Sửa: sed -i 's|^PUBLIC_WEB_URL=.*|PUBLIC_WEB_URL=https://<tên-miền-vercel>|' $ENV_FILE  rồi chạy lại."
+fi
 
 # ---------- DynamoDB ----------
 say "DynamoDB: $TABLE"

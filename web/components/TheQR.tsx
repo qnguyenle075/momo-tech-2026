@@ -4,11 +4,12 @@
 // Chuỗi QR do code tạo (lib/vietqr.ts, chuẩn EMVCo/NAPAS), nội dung chuyển khoản = MÃ HÓA ĐƠN để tiền về tự khớp.
 // Mô hình AI không bao giờ tự viết link/QR thanh toán.
 
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Download, Send } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { tenKy, vnd } from "@/lib/format";
+import { guiChoNguoiThue } from "@/lib/gui-link";
 import { useNhaTro } from "@/lib/nha-tro";
 import { chuoiVietQR } from "@/lib/vietqr";
 import { PhongTag } from "./ui";
@@ -79,15 +80,22 @@ export default function TheQR({ maHd }: { maHd: string }) {
               <Download className="h-3.5 w-3.5" /> Tải ảnh QR
             </a>
           )}
-          <button
-            onClick={async () => {
-              await navigator.clipboard.writeText(state.link_hoa_don_goc + h.token);
-              setDaChep(true);
-            }}
-            className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-200"
+          {conLai > 0 && (
+            <button
+              onClick={async () => setDaChep((await guiChoNguoiThue(h)) === "da_chep")}
+              title="Link trang hóa đơn có mã QR để người thuê tự quét"
+              className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-200"
+            >
+              {daChep ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />} {daChep ? "Đã chép link + lời nhắn" : "Gửi cho người thuê"}
+            </button>
+          )}
+          <a
+            href={`/hoa-don?t=${h.token}`}
+            target="_blank"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-bien-700 underline"
           >
-            {daChep ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {daChep ? "Đã chép" : "Chép link hóa đơn"}
-          </button>
+            Trang người thuê
+          </a>
         </div>
       </div>
     </div>

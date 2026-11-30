@@ -8,6 +8,7 @@ import { Button, ConDau, PhongTag } from "@/components/ui";
 import VietQR from "@/components/VietQR";
 import { api } from "@/lib/api";
 import { tenKy, vnd } from "@/lib/format";
+import { guiChoNguoiThue } from "@/lib/gui-link";
 import { useNhaTro } from "@/lib/nha-tro";
 
 function ChiTiet() {
@@ -30,7 +31,6 @@ function ChiTiet() {
     );
 
   const conLai = h.tong - h.da_thu;
-  const link = state.link_hoa_don_goc + h.token;
   const nh = state.nha_tro.ngan_hang;
 
   async function thuTienMat() {
@@ -101,13 +101,10 @@ function ChiTiet() {
           {conLai > 0 && nh && <VietQR bin={nh.bin} soTk={nh.so_tk} soTien={conLai} noiDung={h.ma_hd} />}
           <Button
             className="w-full"
-            onClick={async () => {
-              await navigator.clipboard.writeText(link);
-              setDaChep(true);
-            }}
+            onClick={async () => setDaChep((await guiChoNguoiThue(h)) === "da_chep")}
           >
             {daChep ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            {daChep ? "Đã chép link" : "Chép link gửi người thuê"}
+            {daChep ? "Đã chép link + lời nhắn" : "Gửi link cho người thuê (có mã QR)"}
           </Button>
           <a href={`/hoa-don?t=${h.token}`} target="_blank" className="block">
             <Button variant="secondary" className="w-full">
