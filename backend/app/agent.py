@@ -46,6 +46,10 @@ VIET_LAI = (
     "Bỏ hết tên hàm, tên biến kỹ thuật (dạng chu_thuong_noi_gach), chữ 'tool', 'công cụ', 'hệ thống' và ghi chú nội bộ. "
     "Chỉ trả về tin nhắn đã viết lại."
 )
+NHAC_TRA_LOI_TRONG = (
+    "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại với chủ trọ) Bạn chưa trả lời gì. Dựa vào SỔ TRỌ HIỆN TẠI, trả lời ngay "
+    "tin nhắn vừa rồi của chủ trọ bằng tiếng Việt, ngắn gọn; cần thay đổi dữ liệu thì gọi tool; thiếu số nào thì xin đúng số đó."
+)
 NHAC_BI_LOC = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại với chủ trọ) Câu trả lời vừa rồi bị bộ lọc nội dung chặn. Viết lại thật "
     "trung tính, lịch sự, không đe dọa, không dùng từ nặng nề. Nếu đang soạn tin nhắc đóng tiền: gọi xem_hoa_don rồi dùng "
@@ -449,6 +453,7 @@ class Agent:
         system = [{"text": _system(self.svc, ct)}]
         da_nhac = False
         ep_tool = False  # sau lời nhắc: BẮT mô hình gọi tool (toolChoice any), không cho nói suông lần nữa
+        da_hoi_trong = False
         bi_chan = False
         tin_mau = ""  # tin nhắc đóng tiền do CODE soạn (dự phòng khi bộ lọc của Bedrock chặn câu mô hình viết)
         for _ in range(MAX_VONG):
@@ -468,6 +473,14 @@ class Agent:
                 tra_loi = (f"Tin nhắn anh/chị có thể gửi người thuê:\n\n> {tin_mau}" if tin_mau else
                            "Em chưa soạn được câu này, anh/chị nói lại theo cách khác giúp em nhé.")
                 break
+            if not uses and not text_out and not da_hoi_trong:
+                # Lỗi thật benchmark 30/11: mô hình chỉ "nghĩ" (<thinking>) rồi dừng, không có câu trả lời
+                # → nhắc trả lời lại MỘT lần thay vì đưa câu "Em chưa hiểu ý" cho chủ trọ.
+                da_hoi_trong = True
+                if not any((c.get("text") or "").strip() for c in msg["content"]):
+                    messages[-1] = {"role": "assistant", "content": [{"text": "(trống)"}]}  # Converse không nhận tin rỗng
+                messages.append({"role": "user", "content": [{"text": NHAC_TRA_LOI_TRONG}]})
+                continue
             if not uses:
                 # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
                 if not nhap_moi and _NOI_DA_LAM.search(text_out):

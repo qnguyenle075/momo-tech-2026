@@ -399,3 +399,29 @@ def test_ly_do_liet_ke_moi_chi_so_thieu():
     svc.de_xuat_chi_so(ct, "P2", "nuoc", 34)
     assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == (
         "chỉ số nước 34 đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt); chưa có chỉ số điện kỳ này (xin chủ trọ số mới)")
+
+
+def test_tra_loi_trong_thi_hoi_lai_mot_lan(ctx):
+    """Lỗi thật benchmark 30/11: mô hình chỉ có <thinking> rồi dừng → chủ trọ nhận 'Em chưa hiểu ý'."""
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("<thinking>phòng 2 chưa có chỉ số</thinking>"),
+                 tra_loi("Phòng 2 chưa có chỉ số điện kỳ này, anh/chị gửi số mới giúp em."))
+    _, r = call(app, "POST", "/api/chat", {"text": "lập hóa đơn thanh toán phòng 2"}, tok)
+    assert r["tra_loi"].startswith("Phòng 2 chưa có chỉ số điện")
+    assert "chưa trả lời gì" in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
+    assert bedrock.calls[-1]["messages"][-2]["role"] == "assistant"  # vẫn xen kẽ user/assistant
+
+
+def test_tin_assistant_rong_duoc_thay_truoc_khi_hoi_lai(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    rong = {"output": {"message": {"role": "assistant", "content": []}}, "usage": {"inputTokens": 1, "outputTokens": 0}}
+    bedrock.them(rong, tra_loi("Dạ ok ạ."))
+    _, r = call(app, "POST", "/api/chat", {"text": "alo"}, tok)
+    assert r["tra_loi"] == "Dạ ok ạ."
+    assert bedrock.calls[-1]["messages"][-2] == {"role": "assistant", "content": [{"text": "(trống)"}]}
