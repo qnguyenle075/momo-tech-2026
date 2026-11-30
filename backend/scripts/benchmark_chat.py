@@ -63,6 +63,14 @@ def nha_tro_xe_theo_phong(svc: Service) -> str:
     return ct
 
 
+def so_khoan_xe_may(r: dict) -> int:
+    """Số khoản phí có tên chứa "xe máy" trong bản nháp bảng giá (phải là 1: sửa khoản cũ, không nhân đôi)."""
+    from app.service import bo_dau
+
+    return max((sum(1 for f in n["payload"]["bang_gia"]["phi_co_dinh"] if "xe may" in bo_dau(f["ten"]).lower())
+                for n in r["ban_nhap"] if n["loai"] == "bang_gia"), default=0)
+
+
 def phi_trong_nhap(r: dict) -> dict[str, tuple]:
     """Các khoản phí trong bản nháp sửa/tạo bảng giá: {tên không dấu gọn: (cách tính, số tiền, tên)}."""
     import re
@@ -139,7 +147,7 @@ KICH_BAN = [
     ("đổi phí xe cố định sang theo số xe", nha_tro_xe_theo_phong,
      ["tiền xe máy là 100k 1 xe, phòng 1 có 2 xe"],
      lambda rs, svc, ct: phi_trong_nhap(rs[-1]).get("xemay", ("",))[0] == "so_luong"
-                         and len(phi_trong_nhap(rs[-1])) == 1  # sửa khoản cũ, không thêm khoản thứ hai
+                         and so_khoan_xe_may(rs[-1]) == 1  # sửa khoản cũ, không thêm khoản xe máy thứ hai
                          and any(n["loai"] == "cap_nhat_phong" and 2 in (n["payload"].get("so_luong_phi") or {}).values()
                                  for n in rs[-1]["ban_nhap"])),
     ("số dự kiến không phải hóa đơn", nha_tro_co_du_lieu,
