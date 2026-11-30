@@ -423,6 +423,25 @@ class Service:
         raise LoiNghiepVu(f"Bảng giá chưa có khoản phí tính theo số lượng nào khớp '{ten}'"
                           + (f" (đang có: {co})." if co else ". Thêm phí bằng sửa bảng giá trước, vd Gửi xe 100.000đ/chiếc."))
 
+    def chi_so_cho_duyet(self, ct: str, ky: str, ma: str, loai: str) -> int | None:
+        """Chỉ số kỳ `ky` đang nằm trong bản nháp CHƯA duyệt (bản mới nhất), nếu có."""
+        v = None
+        for n in self.nhaps(ct):
+            pl = n.get("payload") or {}
+            if n["loai"] == "ghi_chi_so" and (pl.get("ma"), pl.get("loai"), pl.get("ky")) == (ma, loai, ky):
+                v = int(pl["gia_tri"])
+        return v
+
+    def ly_do_day_du(self, ct: str, ky: str, ma: str, ly_do: str) -> str:
+        """'chưa có chỉ số điện' mà số đó đang chờ duyệt → nói rõ là cần DUYỆT (lỗi thật benchmark 30/11: mô hình bảo
+        'chưa có chỉ số' trong khi chủ trọ vừa gửi số, chỉ chưa bấm Duyệt)."""
+        for loai, ten in TEN_LOAI.items():
+            if ly_do == f"chưa có chỉ số {ten}":
+                v = self.chi_so_cho_duyet(ct, ky, ma, loai)
+                if v is not None:
+                    return f"chỉ số {ten} {v} đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt rồi mới lập được hóa đơn)"
+        return ly_do
+
     def thieu_so_luong_phi(self, ct: str, r: dict) -> list[str]:
         """Các phí theo số lượng mà phòng chưa khai (đang tính 0) — để nhắc chủ trọ."""
         bg = self.profile(ct).get("bang_gia") or {}
@@ -627,7 +646,8 @@ class Service:
                 if chon is None or chon <= cu:
                     raise LoiNghiepVu(f"Đang có bản nháp lập hóa đơn {K.ten_ky(ky)} chờ duyệt ({n['mo_ta']}). "
                                       "KHÔNG tạo thêm; nhắc chủ trọ vào Chờ duyệt bấm Duyệt.")
-        xem = [x for x in self.xem_truoc_hoa_don(ct, ky) if chon is None or x["ma"] in chon]
+        xem = [{**x, "ly_do": self.ly_do_day_du(ct, ky, x["ma"], x["ly_do"])}
+               for x in self.xem_truoc_hoa_don(ct, ky) if chon is None or x["ma"] in chon]
         duoc, thieu, da_co = [], [], []
         for x in xem:
             if x["tong"] is None:

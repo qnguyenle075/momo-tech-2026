@@ -50,7 +50,7 @@ def du_kien_hoa_don(svc: Service, ct: str, ky: str, ma: str) -> dict:
     except LoiNghiepVu as e:
         return {"tinh_duoc": False, "ly_do": str(e)}
     if hd is None:
-        return {"tinh_duoc": False, "ly_do": ly_do}
+        return {"tinh_duoc": False, "ly_do": svc.ly_do_day_du(ct, ky, ma, ly_do)}
     return {"tinh_duoc": True, "tong": hd.tong, "dong": [{"mo_ta": d.mo_ta, "thanh_tien": d.thanh_tien} for d in hd.dong]}
 
 
@@ -73,6 +73,9 @@ def _dong_chi_so(svc: Service, ct: str, ky: str, ma: str, loai: str) -> str:
     else:
         moc_s = f"mốc {moc} ({_nguon_moc(svc, ct, ky, ma, loai)}, đã đủ để tính)"
     if nay is None:
+        cho = svc.chi_so_cho_duyet(ct, ky, ma, loai)
+        if cho is not None:
+            return f"{ten}: {moc_s} → số mới kỳ này {cho} ĐANG CHỜ DUYỆT (chưa có hiệu lực)"
         return f"{ten}: {moc_s} → số mới kỳ này CHƯA CÓ"
     return f"{ten}: {moc_s} → số mới kỳ này {nay}" + (f" (dùng {nay - moc})" if moc is not None else "")
 
@@ -151,13 +154,20 @@ def xem_phong(svc: Service, ct: str, phong) -> dict:
     ma = chuan_hoa_ma_phong(phong)
     r = svc.phong(ct, ma)
     ky = svc.ky_hien_tai()
+    # Mỗi kỳ: CHỈ SỐ đồng hồ cuối kỳ và LƯỢNG ĐÃ DÙNG (lỗi thật benchmark 30/11: hỏi "tháng trước dùng bao nhiêu số"
+    # mà mô hình đọc chỉ số đồng hồ 12.180 thay vì lượng dùng 58)
     lich_su = []
     k = ky
     for _ in range(6):  # 6 kỳ gần nhất
-        d = svc.chi_so(ct, k, ma, "dien")
-        n = svc.chi_so(ct, k, ma, "nuoc")
-        if d is not None or n is not None:
-            lich_su.append({"ky": k, "dien": d, "nuoc": n})
+        ky_s = {"ky": k, "ten_ky": K.ten_ky(k)}
+        for loai in ("dien", "nuoc"):
+            v = svc.chi_so(ct, k, ma, loai)
+            if v is not None:
+                moc = svc.moc_truoc(ct, k, ma, loai)
+                ky_s[f"chi_so_dong_ho_{loai}"] = v
+                ky_s[f"so_{loai}_da_dung"] = v - moc if moc is not None else None
+        if len(ky_s) > 2:
+            lich_su.append(ky_s)
         k = K.ky_truoc(k)
     hds = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma), key=lambda h: h["ky"], reverse=True)
     dau = r.get("chi_so_dau") or {}
@@ -173,6 +183,7 @@ def xem_phong(svc: Service, ct: str, phong) -> dict:
         "chi_so_ky_nay": {"dien": svc.chi_so(ct, ky, ma, "dien"), "nuoc": svc.chi_so(ct, ky, ma, "nuoc")},
         "nuoc_tinh_theo": "khoi (cần đồng hồ nước)" if nuoc_theo_khoi(svc, ct) else "nguoi (không cần đồng hồ nước)",
         "lich_su_chi_so_da_duyet": lich_su,
+        "ghi_chu": "so_*_da_dung = lượng ĐÃ DÙNG trong kỳ (trả lời câu 'dùng bao nhiêu'); chi_so_dong_ho_* = số trên đồng hồ cuối kỳ",
         "cong_tru_ky_nay": [{"mo_ta": d["mo_ta"], "so_tien": d["so_tien"]} for d in svc.dieu_chinhs(ct, ky, ma)],
         "hoa_don_du_kien_ky_nay": du_kien_hoa_don(svc, ct, ky, ma),
         "ban_nhap_dang_cho_cua_phong": [n["mo_ta"] for n in svc.nhaps(ct) if (n.get("payload") or {}).get("ma") == ma],

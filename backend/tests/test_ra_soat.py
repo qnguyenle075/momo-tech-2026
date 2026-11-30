@@ -307,3 +307,78 @@ def test_khop_ten_phi_theo_tu_khong_nham_xe_dap(svc):
     dong = {x["mo_ta"]: x["thanh_tien"] for x in hd["dong"]}
     assert dong["Gửi xe máy (1 chiếc)"] == 100_000 and dong["Gửi xe đạp (2 chiếc)"] == 100_000
     assert not any(k.startswith("Máy lạnh") for k in dong)  # chưa khai = 0 → không có dòng
+
+
+# ---------- benchmark Bedrock thật 30/11 (vòng 3) ----------
+
+def test_noi_suong_sau_khi_nhac_thi_ep_goi_tool(ctx):
+    """'nước nữa, 34' → mô hình nói 'Đã tạo bản nháp' mà không gọi tool, nhắc rồi vẫn vậy."""
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Đã tạo bản nháp, chị bấm Duyệt."), tra_loi("Đã tạo bản nháp, chị bấm Duyệt."))
+    _, r = call(app, "POST", "/api/chat", {"text": "nước nữa, 34"}, tok)
+    assert bedrock.calls[-1]["toolConfig"].get("toolChoice") == {"any": {}}  # lần sau nhắc: bắt gọi tool
+    assert "toolChoice" not in bedrock.calls[-2]["toolConfig"]
+    assert "Đã tạo bản nháp" not in r["tra_loi"] and "chưa ghi được" in r["tra_loi"]  # không để câu bịa tới chủ trọ
+
+
+def test_ly_do_chua_lap_hoa_don_noi_ro_dang_cho_duyet(svc):
+    from app import ngu_canh
+
+    m = _moc(svc, "P2")
+    svc.de_xuat_chi_so("ct1", "P2", "dien", m + 70)
+    dk = ngu_canh.du_kien_hoa_don(svc, "ct1", svc.ky_hien_tai(), "P2")
+    assert "CHỜ CHỦ TRỌ DUYỆT" in dk["ly_do"] and str(m + 70) in dk["ly_do"]
+    assert f"số mới kỳ này {m + 70} ĐANG CHỜ DUYỆT" in ngu_canh.anh_chup(svc, "ct1")
+    with pytest.raises(LoiNghiepVu, match="CHỜ CHỦ TRỌ DUYỆT"):
+        svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
+
+
+def test_xem_phong_co_luong_da_dung_tung_ky(svc):
+    from app import ngu_canh
+
+    ls = ngu_canh.xem_phong(svc, "ct1", "P2")["lich_su_chi_so_da_duyet"]
+    thang_truoc = ls[0]
+    assert thang_truoc["so_dien_da_dung"] == 58 and thang_truoc["chi_so_dong_ho_dien"] == 12180
+
+
+@pytest.mark.parametrize("cau, thieu", [
+    ("thêm tiền wifi 100k", ["Wifi"]),
+    ("thêm tiền wifi 100k mỗi phòng", []),
+    ("wifi 100k/phòng, rác 20k", ["Rác"]),
+    ("rác 20k một người, wifi 100k", ["Wifi"]),
+    ("thêm gửi xe máy 100k", []),  # "xe" đã là đơn vị đếm
+    ("tăng giá điện lên 4k", []),   # không nhắc tên phí → không chặn
+])
+def test_phi_thieu_don_vi(cau, thieu):
+    from app.agent import phi_thieu_don_vi
+
+    phis = [{"ten": "Wifi", "so_tien": 1}, {"ten": "Rác", "so_tien": 1}, {"ten": "Gửi xe máy", "so_tien": 1}]
+    assert phi_thieu_don_vi(phis, [cau]) == thieu or (thieu == [] and phi_thieu_don_vi(phis, [cau]) == [])
+
+
+def test_hoi_lai_roi_tra_loi_don_vi_o_luot_sau(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(goi_tool("sua_bang_gia", {"phi": [{"ten": "Wifi", "so_tien": 100000, "don_vi": "phòng"}]}),
+                 tra_loi("Wifi 100k mỗi phòng hay mỗi người ạ?"))
+    _, r = call(app, "POST", "/api/chat", {"text": "thêm tiền wifi 100k"}, tok)
+    assert r["ban_nhap"] == []
+    bedrock.them(goi_tool("sua_bang_gia", {"phi": [{"ten": "Wifi", "so_tien": 100000, "don_vi": "phòng"}]}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "mỗi phòng"}, tok)
+    assert r["ban_nhap"] and r["ban_nhap"][0]["loai"] == "bang_gia"
+
+
+def test_ep_tool_xong_van_noi_da_tao_nhap_thi_chan(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Đã tạo bản nháp, chị bấm Duyệt."), goi_tool("xem_phong", {"phong": "P2"}),
+                 tra_loi("Đã tạo bản nháp, chị bấm Duyệt."))
+    _, r = call(app, "POST", "/api/chat", {"text": "nước nữa, 34"}, tok)
+    assert "bấm Duyệt" not in r["tra_loi"] and "chưa ghi được" in r["tra_loi"]

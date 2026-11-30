@@ -18,7 +18,7 @@ from typing import Callable
 from . import config
 from . import ky as K
 from . import ngu_canh
-from .ai import AI, bo_the_suy_nghi
+from .ai import AI, HetLuot, HetNganSach, bo_the_suy_nghi
 from .service import LoiNghiepVu, Service
 
 MAX_VONG = 6
@@ -30,6 +30,8 @@ MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc �
 _NOI_DA_LAM = re.compile(
     r"(đã|vừa|sẽ|để\s+(em|tôi|mình))\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
 )
+# Câu báo ĐÃ TẠO bản nháp: lượt không có bản nháp nào thì câu này chắc chắn sai
+_NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp|bấm\s+duyệt", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
@@ -231,6 +233,10 @@ class Agent:
         svc = self.svc
         try:
             if name == "tao_nha_tro":
+                thieu = phi_thieu_don_vi(a.get("phi_co_dinh") or [], self._cau_chu_tro)
+                if thieu:
+                    return {"loi": f"Chủ trọ CHƯA nói đơn vị của phí {', '.join(thieu)}. Hỏi lại "
+                                   f"'{thieu[0]} tính mỗi phòng, mỗi người, hay theo số lượng?' rồi mới thiết lập."}
                 d = svc.de_xuat_tao_nha_tro(ct, a)
             elif name == "ghi_chi_so":
                 anh = anh_map.get(str(a.get("anh") or "").upper())
@@ -251,6 +257,10 @@ class Agent:
             elif name == "cap_nhat_phong":
                 d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
             elif name == "sua_bang_gia":
+                thieu = phi_thieu_don_vi(a.get("phi") or [], self._cau_chu_tro)
+                if thieu:
+                    return {"loi": f"Chủ trọ CHƯA nói đơn vị của phí {', '.join(thieu)}. KHÔNG tự đoán: hỏi lại "
+                                   f"'{thieu[0]} tính mỗi phòng, mỗi người, hay theo số lượng (chiếc/cái)?'"}
                 d = svc.de_xuat_sua_bang_gia(ct, a)
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
@@ -306,6 +316,20 @@ class Agent:
         nhap_moi.append(d)
         return {"da_tao_ban_nhap": d["mo_ta"], "trang_thai": "CHƯA áp dụng — chờ chủ trọ bấm Duyệt",
                 "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
+
+    def _goi(self, ct: str, system: list, messages: list, ep_tool: bool) -> dict:
+        tool_cfg: dict = {"tools": TOOLS}
+        if ep_tool:
+            tool_cfg["toolChoice"] = {"any": {}}
+        kw = dict(system=system, messages=messages, inferenceConfig={"maxTokens": 800, "temperature": 0})
+        try:
+            return self.ai.converse(ct, config.MODEL_CHAT, toolConfig=tool_cfg, **kw)
+        except (HetNganSach, HetLuot):
+            raise
+        except Exception:
+            if not ep_tool:
+                raise
+            return self.ai.converse(ct, config.MODEL_CHAT, toolConfig={"tools": TOOLS}, **kw)  # mô hình không hỗ trợ toolChoice
 
     def _nhap_da_xu_ly(self, ct: str, lich_su: list[dict], da_bao: set[str]) -> list[tuple[str, str]]:
         """Bản nháp tạo ở các lượt trước, nay không còn chờ: (id, 'ĐÃ DUYỆT: …' / 'đã BỎ: …'), chưa báo lần nào."""
@@ -416,19 +440,20 @@ class Agent:
             da_bao |= {i for i, _ in thay_doi}
         messages.append({"role": "user", "content": [{"text": gui}]})
 
+        # Câu chủ trọ nói (lượt này + lượt trước, vd trả lời "mỗi phòng" cho câu hỏi lại) để code kiểm đơn vị phí
+        self._cau_chu_tro = [noi_dung] + [t["text"] for t in lich_su[-2:] if t["role"] == "user"]
         nhap_moi: list[dict] = []
         tool_da_goi: list[str] = []
         viec: list[str] = []
         tra_loi = ""
         system = [{"text": _system(self.svc, ct)}]
         da_nhac = False
+        ep_tool = False  # sau lời nhắc: BẮT mô hình gọi tool (toolChoice any), không cho nói suông lần nữa
         bi_chan = False
         tin_mau = ""  # tin nhắc đóng tiền do CODE soạn (dự phòng khi bộ lọc của Bedrock chặn câu mô hình viết)
         for _ in range(MAX_VONG):
-            r = self.ai.converse(
-                ct, config.MODEL_CHAT, system=system, messages=messages,
-                toolConfig={"tools": TOOLS}, inferenceConfig={"maxTokens": 800, "temperature": 0},
-            )
+            r = self._goi(ct, system, messages, ep_tool)
+            ep_tool = False
             msg = r["output"]["message"]
             messages.append(msg)
             uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
@@ -445,10 +470,16 @@ class Agent:
                 break
             if not uses:
                 # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
-                if not nhap_moi and not da_nhac and _NOI_DA_LAM.search(text_out):
-                    da_nhac = True
-                    messages.append({"role": "user", "content": [{"text": NHAC_CHUA_GOI_TOOL}]})
-                    continue
+                if not nhap_moi and _NOI_DA_LAM.search(text_out):
+                    if not da_nhac:
+                        da_nhac = ep_tool = True
+                        messages.append({"role": "user", "content": [{"text": NHAC_CHUA_GOI_TOOL}]})
+                        continue
+                    if not tool_da_goi or _NOI_TAO_NHAP.search(text_out):
+                        # Nhắc và ép rồi vẫn nói suông → KHÔNG để câu bịa "đã tạo bản nháp" tới chủ trọ
+                        tra_loi = ("Em chưa ghi được gì ở lượt này. Anh/chị nói rõ giúp em: phòng nào, chỉ số điện hay nước "
+                                   "(hoặc việc cần làm), số bao nhiêu nhé.")
+                        break
                 tra_loi = text_out
                 break
             results = []
@@ -477,6 +508,41 @@ class Agent:
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
+
+
+_TU_DON_VI = re.compile(r"phong|nguoi|dau|khau|chiec|cai|con|xe|thang|bo|may|\bmoi\b|/", re.I)
+
+
+def phi_thieu_don_vi(phis: list[dict], cau: list[str]) -> list[str]:
+    """
+    Các phí mà chủ trọ nhắc tên nhưng KHÔNG nói đơn vị ở ngay sau tên (vd "thêm tiền wifi 100k") — lỗi thật benchmark
+    30/11: mô hình tự đoán "/phòng". Chỉ xét phí có tên xuất hiện trong câu chủ trọ; tìm từ đơn vị trong đoạn từ tên
+    phí tới dấu phẩy / chấm phẩy / xuống dòng / "và" kế tiếp. Không tìm thấy tên → không chặn (không đủ căn cứ).
+    """
+    from .ngan_hang import bo_dau
+    from .service import _TU_CHUNG
+
+    thieu = []
+    for f in phis:
+        tu = [t for t in re.findall(r"[a-z0-9]+", bo_dau(str(f.get("ten") or "")).lower()) if t not in _TU_CHUNG]
+        if not tu:
+            continue
+        co_ten = False
+        for j, c in enumerate(cau):
+            c = bo_dau(c).lower()
+            i = c.find(tu[0])
+            if i < 0:
+                if j == 0 and _TU_DON_VI.search(c):
+                    break  # lượt này không nhắc tên phí nhưng có đơn vị: đang trả lời câu hỏi lại ("mỗi phòng")
+                continue
+            co_ten = True
+            doan = re.split(r"[,;\n]|\bva\b|\bvoi\b", c[i:], maxsplit=1)[0]
+            if _TU_DON_VI.search(doan):
+                break
+        else:
+            if co_ten:
+                thieu.append(str(f.get("ten")))
+    return thieu
 
 
 def tin_nhac_dong_tien(hd: dict) -> str:

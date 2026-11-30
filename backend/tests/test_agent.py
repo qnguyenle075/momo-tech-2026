@@ -15,7 +15,7 @@ def test_tao_nha_tro_bang_chat(ctx):
                                  "phi_co_dinh": [{"ten": "Wifi", "so_tien": 50000}]}),
         tra_loi("Em đã tạo bản nháp, anh bấm Duyệt nhé."),
     )
-    st, r = call(app, "POST", "/api/chat", {"text": "4 phòng 2tr5, điện 3k5, nước 100k/người, wifi 50k"}, tok)
+    st, r = call(app, "POST", "/api/chat", {"text": "4 phòng 2tr5, điện 3k5, nước 100k/người, wifi 50k mỗi phòng"}, tok)
     assert st == 200, r
     assert r["tool"] == ["tao_nha_tro"] and len(r["ban_nhap"]) == 1
     assert "<thinking>" not in r["tra_loi"]
