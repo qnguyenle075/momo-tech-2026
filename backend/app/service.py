@@ -290,6 +290,15 @@ class Service:
         gia_tri = int(gia_tri)
         if gia_tri < 0:
             raise LoiNghiepVu("Chỉ số không được âm")
+        # Không tạo nháp trùng (lỗi thật benchmark 30/11: xin hóa đơn → mô hình ghi lại số đã duyệt)
+        ten_l = TEN_LOAI[loai]
+        if self.chi_so(ct, ky, r["ma"], loai) == gia_tri:
+            raise LoiNghiepVu(f"Chỉ số {ten_l} {r['ma']} {K.ten_ky(ky)} đã được ghi là {gia_tri} rồi, KHÔNG cần ghi lại.")
+        for n in self.nhaps(ct):
+            pl = n.get("payload") or {}
+            if n["loai"] == "ghi_chi_so" and (pl.get("ma"), pl.get("loai"), pl.get("ky"), pl.get("gia_tri")) == (r["ma"], loai, ky, gia_tri):
+                raise LoiNghiepVu(f"Chỉ số {ten_l} {r['ma']} = {gia_tri} đang có bản nháp chờ duyệt, KHÔNG tạo thêm. "
+                                  "Nhắc chủ trọ vào Chờ duyệt bấm Duyệt.")
         if self.moc_truoc(ct, ky, r["ma"], loai) is None:
             ten = TEN_LOAI[loai]
             raise LoiNghiepVu(

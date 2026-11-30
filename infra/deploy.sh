@@ -30,7 +30,7 @@ if [ ! -f "$ENV_FILE" ]; then
 AUTH_SECRET=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
 SEPAY_API_KEY=
 PUBLIC_WEB_URL=http://localhost:3000
-MODEL_CHAT=us.amazon.nova-2-lite-v1:0
+MODEL_CHAT=us.amazon.nova-pro-v1:0
 MODEL_VISION=deepseek:flash
 MODEL_VISION_2=deepseek:flash-think
 MODEL_DINH_VI=deepseek:flash

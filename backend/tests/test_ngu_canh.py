@@ -164,3 +164,21 @@ def test_hua_se_ghi_ma_khong_goi_tool_thi_bi_bat_lam(ctx):
     assert sorted((n["payload"]["loai"], n["payload"]["gia_tri"]) for n in r["ban_nhap"]) == [("dien", 456), ("nuoc", 34)]
     nhac = bedrock.calls[-3]["messages"][-1]["content"][0]["text"]
     assert nhac.startswith("(Hệ thống") and "lượt trước" in nhac
+
+
+def test_khong_tao_nhap_chi_so_trung(ctx):
+    """Lỗi thật benchmark 30/11: xin hóa đơn sau khi duyệt → mô hình ghi lại đúng số đã duyệt."""
+    app, bedrock = ctx
+    tok = _nha_tro_nuoc_theo_khoi(app, bedrock)
+    bedrock.them(goi_tool("cap_nhat_phong", {"phong": "P2", "chi_so_dau_nuoc": 15}), tra_loi("ok"),
+                 goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": 456}), tra_loi("ok"),
+                 goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": 456}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "nước đầu phòng 2 là 15"}, tok)
+    duyet_het(app, tok)
+    call(app, "POST", "/api/chat", {"text": "điện phòng 2 là 456"}, tok)
+    _, r = call(app, "POST", "/api/chat", {"text": "điện phòng 2 là 456"}, tok)  # nháp đang chờ → không tạo thêm
+    assert r["ban_nhap"] == [] and "chờ duyệt" in _tool_kq(bedrock)["loi"]
+    duyet_het(app, tok)
+    bedrock.them(goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": 456}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "xin hóa đơn phòng 2"}, tok)  # đã duyệt → không ghi lại
+    assert r["ban_nhap"] == [] and "đã được ghi" in _tool_kq(bedrock)["loi"]
