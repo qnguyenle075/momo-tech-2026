@@ -1,0 +1,84 @@
+"use client";
+
+// Dữ liệu nhà trọ dùng chung cho mọi trang /app/*: tải /api/state một lần, trang nào cũng gọi taiLai() sau khi thay đổi.
+
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ApiLoi, api, token } from "./api";
+import type { State } from "./types";
+
+type NhaTroCtx = { state: State; taiLai: () => Promise<void>; thoat: () => void };
+
+const Ctx = createContext<NhaTroCtx | null>(null);
+
+export function useNhaTro(): NhaTroCtx {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useNhaTro phải nằm trong NhaTroProvider");
+  return v;
+}
+
+/** Số liệu tổng hợp dùng ở Tổng quan, thanh điều hướng. */
+export function tongHop(s: State) {
+  const kyMoi = [...new Set(s.hoa_don.map((h) => h.ky))].sort().at(-1) ?? null;
+  const hdKy = s.hoa_don.filter((h) => h.ky === kyMoi);
+  const no = s.hoa_don.filter((h) => h.tong > h.da_thu);
+  return {
+    kyMoi,
+    phaiThu: hdKy.reduce((t, h) => t + h.tong, 0),
+    daThu: hdKy.reduce((t, h) => t + h.da_thu, 0),
+    conNo: no.reduce((t, h) => t + h.tong - h.da_thu, 0),
+    phongNo: new Set(no.map((h) => h.phong)).size,
+    chuaChot: s.phong.filter((p) => p.ten_nguoi_thue && p.chi_so.dien == null).length,
+    daChot: s.phong.filter((p) => p.chi_so.dien != null).length,
+    soNhap: s.ban_nhap.length,
+    gdChuaKhop: s.giao_dich.filter((g) => g.trang_thai === "chua_khop").length,
+  };
+}
+
+export function NhaTroProvider({ children, choTai }: { children: ReactNode; choTai: (loi: string) => ReactNode }) {
+  const router = useRouter();
+  const [state, setState] = useState<State | null>(null);
+  const [loi, setLoi] = useState("");
+
+  const thoat = useCallback(() => {
+    token.xoa();
+    router.replace("/dang-nhap");
+  }, [router]);
+
+  const xuLyLoi = useCallback(
+    (e: unknown) => {
+      if (e instanceof ApiLoi && e.status === 401) return thoat();
+      setLoi((e as Error).message);
+    },
+    [thoat],
+  );
+
+  const taiLai = useCallback(
+    () =>
+      api<State>("/api/state")
+        .then((s) => {
+          setState(s);
+          setLoi("");
+        })
+        .catch(xuLyLoi),
+    [xuLyLoi],
+  );
+
+  useEffect(() => {
+    if (!token.get()) {
+      router.replace("/dang-nhap");
+      return;
+    }
+    let huy = false;
+    api<State>("/api/state")
+      .then((s) => !huy && setState(s))
+      .catch((e) => !huy && xuLyLoi(e));
+    return () => {
+      huy = true;
+    };
+  }, [router, xuLyLoi]);
+
+  const giaTri = useMemo(() => (state ? { state, taiLai, thoat } : null), [state, taiLai, thoat]);
+  if (!giaTri) return <>{choTai(loi)}</>;
+  return <Ctx.Provider value={giaTri}>{children}</Ctx.Provider>;
+}

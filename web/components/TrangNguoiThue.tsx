@@ -83,7 +83,7 @@ export default function TrangNguoiThue() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className={cn("px-5 pb-5 pt-4 text-white", daDu ? "bg-gradient-to-br from-emerald-600 to-teal-600" : "bg-gradient-to-br from-teal-700 to-teal-600")}>
+        <div className={cn("px-5 pb-5 pt-4 text-white", daDu ? "bg-emerald-700" : "bg-bien-700")}>
           <p className="text-sm text-white/80">{d.nha_tro}</p>
           <p className="text-lg font-semibold">
             Phòng {h.phong} · {tenKy(h.ky)}

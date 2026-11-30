@@ -1,0 +1,158 @@
+"use client";
+
+import { ArrowLeft, Banknote, Check, Copy, ExternalLink, LoaderCircle } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { Button, ConDau, PhongTag } from "@/components/ui";
+import VietQR from "@/components/VietQR";
+import { api } from "@/lib/api";
+import { tenKy, vnd } from "@/lib/format";
+import { useNhaTro } from "@/lib/nha-tro";
+
+function ChiTiet() {
+  const ma = useSearchParams().get("ma") || "";
+  const { state, taiLai } = useNhaTro();
+  const [daChep, setDaChep] = useState(false);
+  const [hoiThu, setHoiThu] = useState(false);
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState("");
+  const h = state.hoa_don.find((x) => x.ma_hd === ma);
+
+  if (!h)
+    return (
+      <p className="py-10 text-stone-600">
+        Không tìm thấy hóa đơn.{" "}
+        <Link href="/app/hoa-don" className="text-bien-700 underline">
+          Về danh sách
+        </Link>
+      </p>
+    );
+
+  const conLai = h.tong - h.da_thu;
+  const link = state.link_hoa_don_goc + h.token;
+  const nh = state.nha_tro.ngan_hang;
+
+  async function thuTienMat() {
+    setDang(true);
+    setLoi("");
+    try {
+      await api(`/api/hoa-don/${h!.ma_hd}/thu`, { body: { so_tien: conLai } });
+      await taiLai();
+      setHoiThu(false);
+    } catch (e) {
+      setLoi((e as Error).message);
+    } finally {
+      setDang(false);
+    }
+  }
+
+  return (
+    <>
+      <Link href="/app/hoa-don" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-600 hover:text-muc">
+        <ArrowLeft className="h-4 w-4" /> Hóa đơn
+      </Link>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+        {/* Tờ hóa đơn */}
+        <article className="relative rounded-md border-2 border-muc p-5 sm:p-6">
+          <ConDau trangThai={h.trang_thai} className="absolute right-4 top-4 scale-125" />
+          <div className="flex items-center gap-3">
+            <PhongTag ma={h.phong} lon />
+            <div>
+              <p className="font-bien text-3xl font-semibold leading-none">{tenKy(h.ky)}</p>
+              <p className="mt-1 text-stone-600">{h.ten_nguoi_thue}</p>
+            </div>
+          </div>
+
+          <table className="mt-6 w-full text-[15px]">
+            <tbody>
+              {h.dong.map((d) => (
+                <tr key={d.ma} className="border-b border-dashed border-stone-300">
+                  <td className="py-2 pr-3">{d.mo_ta}</td>
+                  <td className="whitespace-nowrap py-2 text-right tabular-nums">{vnd(d.thanh_tien)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="pt-3 font-bien text-2xl font-semibold">Tổng</td>
+                <td className="pt-3 text-right font-bien text-2xl font-semibold tabular-nums">{vnd(h.tong)}</td>
+              </tr>
+              {h.da_thu > 0 && (
+                <tr className="text-emerald-800">
+                  <td className="py-1">Đã thu</td>
+                  <td className="py-1 text-right tabular-nums">−{vnd(h.da_thu)}</td>
+                </tr>
+              )}
+              {conLai > 0 && h.da_thu > 0 && (
+                <tr className="font-semibold text-dau">
+                  <td>Còn lại</td>
+                  <td className="text-right tabular-nums">{vnd(conLai)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <p className="mt-4 text-sm text-stone-600">
+            Nội dung chuyển khoản: <b className="font-mono text-muc">{h.ma_hd}</b>
+          </p>
+        </article>
+
+        {/* Thao tác */}
+        <div className="space-y-3">
+          {conLai > 0 && nh && <VietQR bin={nh.bin} soTk={nh.so_tk} soTien={conLai} noiDung={h.ma_hd} />}
+          <Button
+            className="w-full"
+            onClick={async () => {
+              await navigator.clipboard.writeText(link);
+              setDaChep(true);
+            }}
+          >
+            {daChep ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {daChep ? "Đã chép link" : "Chép link gửi người thuê"}
+          </Button>
+          <a href={`/hoa-don?t=${h.token}`} target="_blank" className="block">
+            <Button variant="secondary" className="w-full">
+              <ExternalLink className="h-4 w-4" /> Xem như người thuê
+            </Button>
+          </a>
+          {conLai > 0 &&
+            (hoiThu ? (
+              <div className="rounded-md border border-stone-300 p-3 text-sm">
+                <p>
+                  Xác nhận đã nhận tiền mặt <b>{vnd(conLai)}</b> của {h.phong}?
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" variant="dark" onClick={thuTienMat} disabled={dang}>
+                    {dang && <LoaderCircle className="h-4 w-4 animate-spin" />} Đúng, đã nhận
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setHoiThu(false)} disabled={dang}>
+                    Thôi
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="ghost" className="w-full" onClick={() => setHoiThu(true)}>
+                <Banknote className="h-4 w-4" /> Đã thu tiền mặt
+              </Button>
+            ))}
+          {loi && <p className="text-sm text-dau">{loi}</p>}
+          {!nh && (
+            <p className="text-sm text-stone-600">
+              Chưa có mã QR vì chưa cài tài khoản nhận tiền.{" "}
+              <Link href="/app/cai-dat" className="font-medium text-bien-700 underline">
+                Cài đặt
+              </Link>
+            </p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <ChiTiet />
+    </Suspense>
+  );
+}

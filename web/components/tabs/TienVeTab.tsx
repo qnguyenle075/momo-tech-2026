@@ -77,7 +77,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
                   <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-teal-700"
+                      className="h-4 w-4 accent-[#1747a6]"
                       checked={chon.includes(h.ma_hd)}
                       onChange={(e) => setChon((c) => (e.target.checked ? [...c, h.ma_hd] : c.filter((x) => x !== h.ma_hd)))}
                     />
@@ -100,7 +100,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
   );
 }
 
-function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
+export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const nh = state.nha_tro.ngan_hang;
   const [mo, setMo] = useState(!nh);
   const [bin, setBin] = useState(nh?.bin || state.ds_ngan_hang[0]?.bin || "");
@@ -108,7 +108,7 @@ function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () => Promi
   const [tenTk, setTenTk] = useState(nh?.ten_tk || "");
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState("");
-  const input = "w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-teal-600 outline-none";
+  const input = "w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-bien-600 outline-none";
 
   async function luu(e: React.FormEvent) {
     e.preventDefault();
@@ -201,7 +201,6 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
 
   return (
     <div className="space-y-4">
-      <TaiKhoanNhanTien state={state} onXong={onXong} />
       {state.nha_tro.thu_nghiem && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
           <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>

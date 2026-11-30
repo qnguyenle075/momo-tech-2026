@@ -28,7 +28,7 @@ export default function BatDau() {
     }
   }
 
-  const input = "w-full rounded-xl border-0 bg-white px-3.5 py-2.5 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-teal-600 outline-none";
+  const input = "w-full rounded-xl border-0 bg-white px-3.5 py-2.5 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-bien-600 outline-none";
 
   return (
     <div className="max-w-md">

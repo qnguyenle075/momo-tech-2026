@@ -14,13 +14,13 @@ function inline(text: string, key: string): ReactNode[] {
     if (m[1]) out.push(<strong key={k} className="font-semibold">{m[1]}</strong>);
     else if (m[2])
       out.push(
-        <a key={k} href={m[3]} target="_blank" rel="noreferrer" className="font-medium text-teal-700 underline underline-offset-2">
+        <a key={k} href={m[3]} target="_blank" rel="noreferrer" className="font-medium text-bien-700 underline underline-offset-2">
           {m[2]}
         </a>,
       );
     else if (m[4])
       out.push(
-        <a key={k} href={m[4]} target="_blank" rel="noreferrer" className="break-all font-medium text-teal-700 underline underline-offset-2">
+        <a key={k} href={m[4]} target="_blank" rel="noreferrer" className="break-all font-medium text-bien-700 underline underline-offset-2">
           {m[4]}
         </a>,
       );

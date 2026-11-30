@@ -1,9 +1,31 @@
+/* VOICE   công cụ làm việc hằng ngày của chủ trọ: gọn, chắc, dễ đọc ngoài trời trên điện thoại
+   IDEA    đồ vật thật của nhà trọ Việt Nam: biển số phòng tráng men xanh, mặt số công tơ điện, con dấu mực đỏ
+   PICTURE dãy cửa phòng có biển số (Tổng quan), mặt số công tơ cho mọi chỉ số, dấu "ĐÃ THU" trên hóa đơn
+   COLOUR  nền trắng, mực #15171c; xanh biển số #1747a6 dẫn dắt; đỏ dấu #d1242f chỉ cho tiền và cảnh báo
+   TYPE    Barlow Condensed (chữ biển số, con số) + Be Vietnam Pro (nội dung)
+   LAYOUT  máy tính: cột điều hướng xanh biển số sát mép trái + nội dung; điện thoại: thanh trên + thanh dưới */
 @import "tailwindcss";
 
 @theme inline {
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-bien: var(--font-barlow), var(--font-be-vietnam), sans-serif;
+}
+
+@theme {
+  --color-bien-50: #eef3fd;
+  --color-bien-100: #dbe5fb;
+  --color-bien-200: #b9cbf5;
+  --color-bien-600: #1f56c9;
+  --color-bien-700: #1747a6;
+  --color-bien-800: #123a87;
+  --color-bien-900: #0d2b63;
+  --color-dau: #d1242f;
+  --color-muc: #15171c;
+  --color-cong-to: #17181b;
 }
 
 body {
   font-family: var(--font-be-vietnam), system-ui, sans-serif;
+  background: #fff;
+  color: var(--color-muc);
 }
