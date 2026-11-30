@@ -5,6 +5,7 @@ Endpoint:
   POST /api/dang-ky | /api/dang-nhap   tài khoản (tài khoản thử nghiệm do đội tạo bằng scripts/tai_khoan_thu.py)
   GET  /api/state                      toàn bộ dữ liệu cho giao diện chủ trọ
   POST /api/chat                       {text, anh: [s3 key]} → agent
+  POST /api/chi-so                     {phong, loai, gia_tri, dau?} chủ trọ tự gõ chỉ số (không qua AI)
   POST /api/upload-url                 {content_type} → presigned PUT
   GET  /api/anh?key=                   presigned GET để xem ảnh
   POST /api/nhap/{id}/duyet | /huy     duyệt / hủy bản nháp
@@ -59,6 +60,7 @@ class App:
         r("POST", r"/api/chat", self.chat, True)
         r("POST", r"/api/upload-url", self.upload_url, True)
         r("GET", r"/api/anh", self.xem_anh, True)
+        r("POST", r"/api/chi-so", self.go_chi_so, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/duyet", self.duyet, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/huy", self.huy, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
@@ -93,7 +95,8 @@ class App:
                         req["ct"] = auth.doc_token(tok)
                         if not req["ct"]:
                             raise HttpLoi(401, "Phiên đăng nhập hết hạn, vui lòng đăng nhập lại")
-                    return _resp(200, fn(req, **mt.groupdict()))
+                    with self.svc.phien():  # đọc chỉ số 1 lần cho cả yêu cầu
+                        return _resp(200, fn(req, **mt.groupdict()))
             raise HttpLoi(404, "Không tìm thấy")
         except HttpLoi as e:
             return _resp(e.status, {"loi": str(e)})
@@ -176,6 +179,27 @@ class App:
         if not key.startswith(f"{req['ct']}/"):
             raise HttpLoi(403, "Ảnh không thuộc nhà trọ này")
         return {"url": self.files.link_xem(key)}
+
+    def go_chi_so(self, req):
+        """
+        Chủ trọ TỰ GÕ chỉ số ở trang Chốt số: không qua AI (AI có thể hiểu nhầm số/kỳ và tốn tiền).
+        Vẫn qua đủ kiểm tra của service. Không có cảnh báo → áp dụng luôn; có cảnh báo → để bản nháp cho chủ trọ xem.
+        b = {phong, loai: dien|nuoc, gia_tri, dau?: true = chỉ số đầu (lúc bắt đầu dùng hệ thống)}
+        """
+        b, ct, svc = req["body"], req["ct"], self.svc
+        loai = str(b.get("loai"))
+        if loai not in ("dien", "nuoc"):
+            raise LoiNghiepVu("Loại chỉ số phải là điện hoặc nước")
+        gia_tri = int(b["gia_tri"])
+        if b.get("dau"):
+            d = svc.de_xuat_cap_nhat_phong(ct, b["phong"], {f"chi_so_dau_{loai}": gia_tri})
+        else:
+            d = svc.de_xuat_chi_so(ct, b["phong"], loai, gia_tri)
+        if d["canh_bao"]:
+            return {"da_ghi": False, "ban_nhap": d,
+                    "thong_bao": "Số này có điểm cần xem lại, đã để ở Chờ duyệt: " + "; ".join(c["thong_diep"] for c in d["canh_bao"])}
+        kq = svc.duyet_nhap(ct, d["id"])
+        return {"da_ghi": True, "thong_bao": f"{d['mo_ta']}. {kq['ket_qua']}."}
 
     def duyet(self, req, id):
         return self.svc.duyet_nhap(req["ct"], id)

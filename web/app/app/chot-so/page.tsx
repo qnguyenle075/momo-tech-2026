@@ -22,7 +22,25 @@ const O_NHAP =
   "w-32 rounded-md border border-stone-300 px-3 py-2 font-bien text-xl font-semibold tracking-wider outline-none focus:border-bien-700 focus:ring-1 focus:ring-bien-700";
 
 /** Một dòng chỉ số (điện hoặc nước) của một phòng. */
-function DongChiSo({ p, loai, gui, dang, anhMau }: { p: Phong; loai: LoaiChiSo; gui: (b: { text: string; anh?: string[] }) => Promise<void>; dang: boolean; anhMau?: string }) {
+type Go = { phong: string; loai: LoaiChiSo; gia_tri: number; dau?: boolean };
+
+function DongChiSo({
+  p,
+  loai,
+  gui,
+  go,
+  dang,
+  anhMau,
+  choDuyet,
+}: {
+  p: Phong;
+  loai: LoaiChiSo;
+  gui: (b: { text: string; anh?: string[] }) => Promise<void>;
+  go: (b: Go) => Promise<void>;
+  dang: boolean;
+  anhMau?: string;
+  choDuyet?: string;
+}) {
   const chon = useRef<HTMLInputElement>(null);
   const [mo, setMo] = useState<"" | "moi" | "dau">("");
   const [so, setSo] = useState("");
@@ -46,6 +64,11 @@ function DongChiSo({ p, loai, gui, dang, anhMau }: { p: Phong; loai: LoaiChiSo; 
           {moc == null ? <span className="font-medium text-dau">chưa có chỉ số đầu</span> : <CongTo so={moc} nho />}
         </span>
         <span className="flex-1" />
+        {choDuyet && (
+          <Link href="/app/duyet" className="rounded-md bg-amber-50 px-2 py-1 text-sm font-medium text-amber-800 underline">
+            Chờ duyệt: {choDuyet}
+          </Link>
+        )}
         {nay != null ? (
           <span className="flex items-center gap-2">
             <CongTo so={nay} />
@@ -54,6 +77,9 @@ function DongChiSo({ p, loai, gui, dang, anhMau }: { p: Phong; loai: LoaiChiSo; 
                 +{nay - moc} {DON_VI[loai]}
               </span>
             )}
+            <Button size="sm" variant="ghost" onClick={() => setMo(mo === "moi" ? "" : "moi")} disabled={dang}>
+              Sửa
+            </Button>
           </span>
         ) : moc == null ? (
           <Button size="sm" variant="secondary" onClick={() => setMo(mo === "dau" ? "" : "dau")} disabled={dang}>
@@ -93,7 +119,8 @@ function DongChiSo({ p, loai, gui, dang, anhMau }: { p: Phong; loai: LoaiChiSo; 
           onSubmit={(e) => {
             e.preventDefault();
             if (!so) return;
-            gui({ text: mo === "dau" ? `chỉ số đầu ${ten} phòng ${soPhong} là ${so}` : `${ten} phòng ${soPhong} là ${so}` });
+            // Số tự gõ: ghi thẳng (không qua AI), vẫn qua đủ kiểm tra ở máy chủ
+            go({ phong: p.ma, loai, gia_tri: Number(so), dau: mo === "dau" });
             setMo("");
             setSo("");
           }}
@@ -112,8 +139,29 @@ function DongChiSo({ p, loai, gui, dang, anhMau }: { p: Phong; loai: LoaiChiSo; 
 }
 
 function KhoiPhong({ p, loais, anhMau }: { p: Phong; loais: LoaiChiSo[]; anhMau?: string }) {
-  const { taiLai } = useNhaTro();
+  const { state, taiLai } = useNhaTro();
   const [kq, setKq] = useState<KetQua>({ dang: false });
+
+  /** Số đang nằm trong bản nháp chưa duyệt của ô này (chỉ số kỳ này, hoặc chỉ số đầu). */
+  function choDuyet(loai: LoaiChiSo): string | undefined {
+    for (const n of [...state.ban_nhap].reverse()) {
+      const pl = n.payload as { ma?: string; loai?: string; ky?: string; gia_tri?: number; chi_so_dau?: Record<string, number | null> };
+      if (pl.ma !== p.ma) continue;
+      if (n.loai === "ghi_chi_so" && pl.loai === loai && pl.ky === state.ky_hien_tai) return String(pl.gia_tri);
+      if (n.loai === "cap_nhat_phong" && pl.chi_so_dau?.[loai] != null) return `chỉ số đầu ${pl.chi_so_dau[loai]}`;
+    }
+  }
+
+  async function go(body: Go) {
+    setKq({ dang: true });
+    try {
+      const r = await api<{ da_ghi: boolean; thong_bao: string }>("/api/chi-so", { body });
+      setKq({ dang: false, text: r.thong_bao, soNhap: r.da_ghi ? 0 : 1 });
+      await taiLai();
+    } catch (e) {
+      setKq({ dang: false, text: (e as Error).message, loi: true });
+    }
+  }
 
   async function gui(body: { text: string; anh?: string[] }) {
     setKq({ dang: true });
@@ -134,7 +182,7 @@ function KhoiPhong({ p, loais, anhMau }: { p: Phong; loais: LoaiChiSo[]; anhMau?
       </div>
       <div className="divide-y divide-dashed divide-stone-200 sm:pl-14">
         {loais.map((l) => (
-          <DongChiSo key={l} p={p} loai={l} gui={gui} dang={kq.dang} anhMau={l === "dien" ? anhMau : undefined} />
+          <DongChiSo key={l} p={p} loai={l} gui={gui} go={go} dang={kq.dang} anhMau={l === "dien" ? anhMau : undefined} choDuyet={choDuyet(l)} />
         ))}
       </div>
       {kq.dang && <p className="mt-2 text-sm text-stone-600 sm:pl-14">Đang xử lý… đọc ảnh công tơ mất khoảng 10–20 giây.</p>}

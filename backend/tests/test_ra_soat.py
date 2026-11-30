@@ -1,0 +1,188 @@
+"""Các lỗi logic tìm ra khi rà soát toàn bộ hệ thống 30/11 — mỗi test dựng lại đúng tình huống gây lỗi."""
+
+import pytest
+
+from app import ky as K
+from app.seed import dung_kich_ban
+from app.service import LoiNghiepVu, Service
+from app.store import MemoryStore
+from tests.tro_giup import call, tai_khoan_thu
+
+
+@pytest.fixture
+def svc():
+    s = Service(MemoryStore())
+    dung_kich_ban(s, "ct1", "co_du_lieu")
+    return s
+
+
+def _moc(svc, ma, loai="dien"):
+    return svc.moc_truoc("ct1", svc.ky_hien_tai(), ma, loai)
+
+
+def _chot_va_lap(svc, ma, them=80):
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", ma, "dien", _moc(svc, ma) + them)["id"])
+    svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=[ma])["id"])
+    return svc.hoa_don("ct1", svc.ky_hien_tai(), ma)
+
+
+# ---------- kỳ ----------
+
+@pytest.mark.parametrize("ky", ["11/2026", "2026-13", "abc"])
+def test_ky_sai_dang_bi_tu_choi(svc, ky):
+    with pytest.raises(LoiNghiepVu, match="không hợp lệ"):
+        svc.de_xuat_chi_so("ct1", "P2", "dien", _moc(svc, "P2") + 50, ky=ky)
+
+
+def test_ky_tuong_lai_bi_tu_choi(svc):
+    with pytest.raises(LoiNghiepVu, match="chưa tới"):
+        svc.de_xuat_dieu_chinh("ct1", "P2", "x", 10_000, ky=K.ky_sau(svc.ky_hien_tai()))
+
+
+# ---------- chỉ số ----------
+
+def test_chi_so_dau_dang_cho_van_ghi_duoc_so_moi(svc):
+    """Luật 15 của agent: chủ trọ cho cả chỉ số đầu và số mới → tạo CẢ HAI bản nháp (trước đây bị chặn)."""
+    svc.luu_phong("ct1", {**svc.phong("ct1", "P6"), "chi_so_dau": {"dien": None, "nuoc": None}})
+    for k in (K.ky_truoc(svc.ky_hien_tai()), K.ky_truoc(K.ky_truoc(svc.ky_hien_tai()))):
+        svc.s.delete("CT#ct1", f"CHISO#{k}#P6#dien")
+    dau = svc.de_xuat_cap_nhat_phong("ct1", "P6", {"chi_so_dau_dien": 245})
+    moi = svc.de_xuat_chi_so("ct1", "P6", "dien", 456)
+    assert "245 → 456" in moi["mo_ta"] and moi["canh_bao"][0]["ma"] == "CHO_CHI_SO_DAU"
+    with pytest.raises(LoiNghiepVu, match="duyệt bản nháp chỉ số đầu trước"):
+        svc.duyet_nhap("ct1", moi["id"])  # duyệt sai thứ tự → báo, không ghi
+    svc.duyet_nhap("ct1", dau["id"])
+    svc.duyet_nhap("ct1", moi["id"])  # khóa duyệt được nhả khi lần trước lỗi
+    assert svc.chi_so("ct1", svc.ky_hien_tai(), "P6", "dien") == 456
+
+
+def test_so_khac_cho_cung_o_thay_ban_nhap_cu(svc):
+    m = _moc(svc, "P2")
+    svc.de_xuat_chi_so("ct1", "P2", "dien", m + 50)
+    svc.de_xuat_chi_so("ct1", "P2", "dien", m + 60)
+    nhaps = [n for n in svc.nhaps("ct1") if n["loai"] == "ghi_chi_so"]
+    assert [n["payload"]["gia_tri"] for n in nhaps] == [m + 60]
+
+
+# ---------- hóa đơn ----------
+
+def test_lap_hoa_don_rieng_mot_phong(svc):
+    for ma in ("P2", "P3"):
+        svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", ma, "dien", _moc(svc, ma) + 80)["id"])
+    d = svc.de_xuat_lap_hoa_don("ct1", phongs=["phòng 2"])
+    assert [x["ma"] for x in d["payload"]["xem_truoc"]] == ["P2"]
+    svc.duyet_nhap("ct1", d["id"])
+    ky = svc.ky_hien_tai()
+    assert svc.hoa_don("ct1", ky, "P2") and svc.hoa_don("ct1", ky, "P3") is None
+
+
+def test_lap_lai_khong_tao_nhap_va_khong_dung_hoa_don_da_thu(svc):
+    hd = _chot_va_lap(svc, "P2")
+    with pytest.raises(LoiNghiepVu, match="đã lập rồi"):
+        svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
+    svc.ghi_thu("ct1", hd["ma_hd"], hd["tong"])
+    # dữ liệu đổi sau khi thu đủ → không ghi đè hóa đơn đã thu
+    svc.duyet_nhap("ct1", svc.de_xuat_cap_nhat_phong("ct1", "P2", {"so_nguoi": 3})["id"])
+    with pytest.raises(LoiNghiepVu, match="đã thu đủ"):
+        svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
+    assert svc.hoa_don("ct1", svc.ky_hien_tai(), "P2")["tong"] == hd["tong"]
+
+
+def test_hai_nhap_lap_hoa_don_cung_ky_bi_chan(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P2", "dien", _moc(svc, "P2") + 80)["id"])
+    svc.de_xuat_lap_hoa_don("ct1")
+    with pytest.raises(LoiNghiepVu, match="chờ duyệt"):
+        svc.de_xuat_lap_hoa_don("ct1")
+
+
+def test_dieu_chinh_vao_hoa_don_ky_nay_da_thu_chuyen_sang_thang_sau(svc):
+    """Trước đây: khoản trừ được lưu nhưng hóa đơn đã thu không tính lại → mất tiền âm thầm."""
+    hd = _chot_va_lap(svc, "P2")
+    svc.ghi_thu("ct1", hd["ma_hd"], hd["tong"])
+    d = svc.de_xuat_dieu_chinh("ct1", "P2", "Hoàn tiền điện", -100_000)
+    ky_sau = K.ky_sau(svc.ky_hien_tai())
+    assert d["payload"]["ky"] == ky_sau and d["canh_bao"][0]["ma"] == "CHUYEN_KY"
+    svc.duyet_nhap("ct1", d["id"])
+    assert svc.dieu_chinhs("ct1", ky_sau, "P2")[0]["so_tien"] == -100_000
+
+
+def test_thu_tien_mat_hai_lan_bi_chan(svc):
+    hd = _chot_va_lap(svc, "P2")
+    svc.ghi_thu("ct1", hd["ma_hd"], hd["tong"])
+    with pytest.raises(LoiNghiepVu, match="đã thu đủ"):
+        svc.ghi_thu("ct1", hd["ma_hd"], hd["tong"])
+
+
+def test_duyet_dong_thoi_chi_ap_dung_mot_lan(svc):
+    d = svc.de_xuat_dieu_chinh("ct1", "P2", "Tiền xe", 100_000)
+    svc.s.put_if_absent("CT#ct1", f"DUYET#{d['id']}", {"luc": "x"})  # yêu cầu kia đang duyệt
+    with pytest.raises(LoiNghiepVu, match="đang được duyệt"):
+        svc.duyet_nhap("ct1", d["id"])
+    assert svc.dieu_chinhs("ct1", svc.ky_hien_tai(), "P2") == []
+
+
+# ---------- hiệu năng: một yêu cầu chỉ đọc chỉ số 1 lần ----------
+
+class DemStore(MemoryStore):
+    def __init__(self):
+        super().__init__()
+        self.so_get = 0
+
+    def get(self, pk, sk):
+        self.so_get += 1
+        return super().get(pk, sk)
+
+
+def test_state_khong_doc_chi_so_tung_ky():
+    store = DemStore()
+    svc = Service(store)
+    dung_kich_ban(svc, "ct1", "co_du_lieu")
+    store.so_get = 0
+    with svc.phien():
+        for r in svc.phongs("ct1"):
+            for loai in ("dien", "nuoc"):
+                svc.moc_truoc("ct1", svc.ky_hien_tai(), r["ma"], loai)
+    assert store.so_get <= 20  # trước đây: mỗi phòng dò 24 kỳ × 2 loại ≈ 300 lượt đọc
+
+
+def test_cache_bo_khi_ghi_chi_so(svc):
+    with svc.phien():
+        m = _moc(svc, "P2")
+        svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P2", "dien", m + 70)["id"])
+        assert svc.chi_so("ct1", svc.ky_hien_tai(), "P2", "dien") == m + 70
+
+
+# ---------- API chủ trọ tự gõ số (không qua AI) ----------
+
+def test_go_chi_so_khong_qua_ai(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    moc = s["phong"][1]["chi_so_truoc"]["dien"]
+    st, r = call(app, "POST", "/api/chi-so", {"phong": "P2", "loai": "dien", "gia_tri": moc + 60}, tok)
+    assert st == 200 and r["da_ghi"] and bedrock.calls == []
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert s["phong"][1]["chi_so"]["dien"] == moc + 60 and s["ban_nhap"] == []
+    # tăng đột biến → để bản nháp cho chủ trọ xem lại, không áp dụng luôn
+    st, r = call(app, "POST", "/api/chi-so", {"phong": "P3", "loai": "dien", "gia_tri": s["phong"][2]["chi_so_truoc"]["dien"] + 5000}, tok)
+    assert st == 200 and not r["da_ghi"] and "cao bất thường" in r["thong_bao"]
+    # số giảm → lỗi rõ ràng
+    st, r = call(app, "POST", "/api/chi-so", {"phong": "P4", "loai": "dien", "gia_tri": 1}, tok)
+    assert st == 400 and "NHỎ HƠN" in r["loi"]
+
+
+def test_ghi_chu_lich_su_khong_chua_ten_ham(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(goi_tool("lap_hoa_don", {"phong": ["P2"]}), tra_loi("P2 chưa có số điện kỳ này ạ."))
+    call(app, "POST", "/api/chat", {"text": "lập hóa đơn phòng 2"}, tok)
+    viec = app.store.get(f"CT#{_ct(tok)}", "CHAT")["tin"][-1]["viec"]
+    assert viec and "lap_hoa_don" not in viec[0] and viec[0].startswith("lập hóa đơn: KHÔNG làm được")
+
+
+def _ct(tok):
+    from app import auth
+
+    return auth.doc_token(tok)

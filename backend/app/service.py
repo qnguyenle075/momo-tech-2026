@@ -21,7 +21,9 @@ Sơ đồ khóa (pk / sk):
 from __future__ import annotations
 
 import re
+import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Callable
 
@@ -83,6 +85,7 @@ class Service:
     def __init__(self, store: Store, now: Callable[[], datetime] = K.now_vn) -> None:
         self.s = store
         self.now = now
+        self._tl = threading.local()
 
     # ---------- cơ bản ----------
 
@@ -171,7 +174,39 @@ class Service:
 
     # ---------- chỉ số ----------
 
+    @contextmanager
+    def phien(self):
+        """
+        Trong một yêu cầu (một lần mở trang / một tin chat): đọc TẤT CẢ chỉ số của nhà trọ bằng 1 query rồi dùng lại.
+        Không có phiên thì mỗi phòng dò ngược tới 24 kỳ = hàng trăm lượt đọc DynamoDB mỗi lần tải trang.
+        Cache theo luồng, xóa khi ghi chỉ số và khi hết phiên (Lambda/AgentCore khác tiến trình không dùng chung).
+        """
+        cu = getattr(self._tl, "cache", None)
+        if cu is None:
+            self._tl.cache = {}
+        try:
+            yield
+        finally:
+            if cu is None:
+                self._tl.cache = None
+
+    def _bang_chi_so(self, ct: str) -> dict[str, int] | None:
+        cache = getattr(self._tl, "cache", None)
+        if cache is None:
+            return None
+        if ct not in cache:
+            cache[ct] = {f"{r['ky']}#{r['ma']}#{r['loai']}": int(r["gia_tri"]) for r in self.s.query(_pk(ct), "CHISO#")}
+        return cache[ct]
+
+    def _xoa_cache(self, ct: str) -> None:
+        cache = getattr(self._tl, "cache", None)
+        if cache is not None:
+            cache.pop(ct, None)
+
     def chi_so(self, ct: str, ky: str, ma: str, loai: str) -> int | None:
+        bang = self._bang_chi_so(ct)
+        if bang is not None:
+            return bang.get(f"{ky}#{ma}#{loai}")
         r = self.s.get(_pk(ct), f"CHISO#{ky}#{ma}#{loai}")
         return None if r is None else int(r["gia_tri"])
 
@@ -246,11 +281,39 @@ class Service:
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
-        ket_qua = fn(ct, d["payload"])
-        self.huy_nhap(ct, nhap_id)
+        # Khóa: hai yêu cầu duyệt cùng lúc (bấm 2 lần, 2 máy) không được áp dụng 2 lần (vd khoản trừ bị trừ đôi)
+        khoa = f"DUYET#{nhap_id}"
+        if not self.s.put_if_absent(_pk(ct), khoa, {"luc": self.now().isoformat()}):
+            raise LoiNghiepVu("Bản nháp này đang được duyệt hoặc đã duyệt xong")
+        try:
+            ket_qua = fn(ct, d["payload"])
+            self.huy_nhap(ct, nhap_id)
+        except Exception:
+            self.s.delete(_pk(ct), khoa)  # áp dụng hỏng → cho duyệt lại sau khi sửa
+            raise
         return {"ok": True, "ket_qua": ket_qua}
 
     # ---------- đề xuất (tạo nháp, có kiểm tra) ----------
+
+    def _ky_ghi(self, ky: str | None) -> str:
+        """Kỳ để ghi dữ liệu: trống = kỳ hiện tại; phải đúng dạng YYYY-MM và không ở tương lai
+        (mô hình hay tự điền kỳ, có lúc sai năm/sai dạng)."""
+        hien_tai = self.ky_hien_tai()
+        ky = str(ky).strip() if ky else hien_tai
+        if not K.hop_le(ky):
+            raise LoiNghiepVu(f"Kỳ '{ky}' không hợp lệ (cần dạng YYYY-MM). Bỏ trống để dùng kỳ hiện tại {hien_tai}.")
+        if ky > hien_tai:
+            raise LoiNghiepVu(f"Kỳ {ky} chưa tới (kỳ hiện tại {hien_tai}). Bỏ trống để dùng kỳ hiện tại.")
+        return ky
+
+    def _chi_so_dau_dang_cho(self, ct: str, ma: str, loai: str) -> int | None:
+        """Chỉ số đầu nằm trong bản nháp cập nhật phòng CHƯA duyệt (bản mới nhất)."""
+        v = None
+        for n in self.nhaps(ct):
+            pl = n.get("payload") or {}
+            if n["loai"] == "cap_nhat_phong" and pl.get("ma") == ma and (pl.get("chi_so_dau") or {}).get(loai) is not None:
+                v = int(pl["chi_so_dau"][loai])
+        return v
 
     def de_xuat_tao_nha_tro(self, ct: str, p: dict) -> dict:
         so_phong = int(p["so_phong"])
@@ -283,7 +346,7 @@ class Service:
         self, ct: str, ma, loai: str, gia_tri: int, ky: str | None = None,
         anh_key: str | None = None, do_tin_cay: float | None = None, anh_cat_key: str | None = None,
     ) -> dict:
-        ky = ky or self.ky_hien_tai()
+        ky = self._ky_ghi(ky)
         r = self.phong(ct, ma)
         if loai not in LOAI_CHI_SO:
             raise LoiNghiepVu("Loại chỉ số phải là 'dien' hoặc 'nuoc'")
@@ -296,18 +359,29 @@ class Service:
             raise LoiNghiepVu(f"Chỉ số {ten_l} {r['ma']} {K.ten_ky(ky)} đã được ghi là {gia_tri} rồi, KHÔNG cần ghi lại.")
         for n in self.nhaps(ct):
             pl = n.get("payload") or {}
-            if n["loai"] == "ghi_chi_so" and (pl.get("ma"), pl.get("loai"), pl.get("ky"), pl.get("gia_tri")) == (r["ma"], loai, ky, gia_tri):
-                raise LoiNghiepVu(f"Chỉ số {ten_l} {r['ma']} = {gia_tri} đang có bản nháp chờ duyệt, KHÔNG tạo thêm. "
-                                  "Nhắc chủ trọ vào Chờ duyệt bấm Duyệt.")
-        if self.moc_truoc(ct, ky, r["ma"], loai) is None:
-            ten = TEN_LOAI[loai]
-            raise LoiNghiepVu(
-                f"Phòng {r['ma']} chưa có chỉ số {ten} đầu (số trên đồng hồ lúc bắt đầu dùng hệ thống), "
-                f"nên chưa tính được lượng {ten} đã dùng. KHÔNG ghi chỉ số {gia_tri}. Hỏi chủ trọ chỉ số {ten} "
-                f"tháng trước của phòng {r['ma']}; nếu {gia_tri} chính là số bắt đầu thì ghi nó làm chỉ số đầu "
-                f"(cap_nhat_phong với chi_so_dau_{loai})."
-            )
-        cu, cb = self.kiem_tra_voi_ky_truoc(ct, ky, r["ma"], loai, gia_tri)
+            if n["loai"] == "ghi_chi_so" and (pl.get("ma"), pl.get("loai"), pl.get("ky")) == (r["ma"], loai, ky):
+                if pl.get("gia_tri") == gia_tri:
+                    raise LoiNghiepVu(f"Chỉ số {ten_l} {r['ma']} = {gia_tri} đang có bản nháp chờ duyệt, KHÔNG tạo thêm. "
+                                      "Nhắc chủ trọ vào Chờ duyệt bấm Duyệt.")
+                # Số khác cho cùng ô: số mới thay bản nháp cũ (tránh duyệt cả hai, số nào duyệt sau thắng)
+                self.huy_nhap(ct, n["id"])
+        cu = self.moc_truoc(ct, ky, r["ma"], loai)
+        canh_bao: list[dict] = []
+        if cu is None:
+            cu = self._chi_so_dau_dang_cho(ct, r["ma"], loai)
+            if cu is None:
+                ten = TEN_LOAI[loai]
+                raise LoiNghiepVu(
+                    f"Phòng {r['ma']} chưa có chỉ số {ten} đầu (số trên đồng hồ lúc bắt đầu dùng hệ thống), "
+                    f"nên chưa tính được lượng {ten} đã dùng. KHÔNG ghi chỉ số {gia_tri}. Hỏi chủ trọ chỉ số {ten} "
+                    f"tháng trước của phòng {r['ma']}; nếu {gia_tri} chính là số bắt đầu thì ghi nó làm chỉ số đầu "
+                    f"(cap_nhat_phong với chi_so_dau_{loai})."
+                )
+            canh_bao.append({"ma": "CHO_CHI_SO_DAU", "muc": "canh_bao",
+                             "thong_diep": f"Chỉ số {ten_l} đầu {cu} của {r['ma']} cũng đang chờ duyệt — duyệt nó trước."})
+            cb = billing.kiem_tra_chi_so(cu, gia_tri)
+        else:
+            cu, cb = self.kiem_tra_voi_ky_truoc(ct, ky, r["ma"], loai, gia_tri)
         if anh_key:  # số đọc từ ảnh mà vô lý → không tạo nháp; số chủ trọ tự gõ thì chỉ cảnh báo
             vo_ly = next((c for c in cb if c.ma in VO_LY), None)
             if vo_ly:
@@ -315,7 +389,17 @@ class Service:
                     f"Số đọc từ ảnh ({gia_tri}) không hợp lý so với kỳ trước ({cu}): {vo_ly.thong_diep} "
                     "KHÔNG ghi chỉ số. Nhờ chủ trọ kiểm tra ảnh, gõ lại số đúng hoặc chụp lại rõ hơn."
                 )
-        canh_bao = [{"ma": c.ma, "muc": c.muc, "thong_diep": c.thong_diep} for c in cb]
+        if any(c.ma == "CHI_SO_GIAM" for c in cb):
+            # Không lập được hóa đơn với số giảm → không tạo nháp (kể cả số chủ trọ tự gõ)
+            raise LoiNghiepVu(
+                f"Chỉ số {ten_l} {r['ma']} mới ({gia_tri}) NHỎ HƠN mốc kỳ trước ({cu}), KHÔNG ghi. "
+                "Nhờ chủ trọ kiểm tra lại số (chỉ đọc các ô số trắng); nếu đồng hồ vừa được thay thì báo lại."
+            )
+        canh_bao += [{"ma": c.ma, "muc": c.muc, "thong_diep": c.thong_diep} for c in cb]
+        hd = self.hoa_don(ct, ky, r["ma"])
+        if hd is not None and hd["trang_thai"] == "da_thu":
+            canh_bao.append({"ma": "HD_DA_THU", "muc": "canh_bao", "thong_diep":
+                             f"Hóa đơn {K.ten_ky(ky)} của {r['ma']} đã thu đủ nên sẽ KHÔNG tính lại theo số này."})
         if do_tin_cay is not None and do_tin_cay < 0.7:
             canh_bao.append({"ma": "DOC_ANH_KHONG_CHAC", "muc": "canh_bao",
                              "thong_diep": f"AI đọc ảnh chưa chắc chắn ({do_tin_cay:.0%}). Hãy xem lại ảnh."})
@@ -357,23 +441,23 @@ class Service:
         return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan))
 
     def de_xuat_dieu_chinh(self, ct: str, ma, mo_ta: str, so_tien: int, ky: str | None = None, cau_lenh: str = "") -> dict:
-        ky = ky or self.ky_hien_tai()
+        ky = self._ky_ghi(ky)
         r = self.phong(ct, ma)
         so_tien = int(so_tien)
         if so_tien == 0 or abs(so_tien) > 50_000_000:
             raise LoiNghiepVu("Số tiền điều chỉnh không hợp lệ")
+        mo_ta = str(mo_ta or "").strip() or ("Cộng thêm" if so_tien > 0 else "Giảm trừ")
         canh_bao = []
-        ky_hien_tai = self.ky_hien_tai()
-        if ky < ky_hien_tai:
-            # Hóa đơn kỳ cũ đã thu đủ thì không tính lại nữa → khoản điều chỉnh sẽ "mất tích".
-            # Chuyển sang kỳ hiện tại, ghi rõ là cho kỳ nào.
-            cu = self.hoa_don(ct, ky, r["ma"])
-            if cu is not None and cu["trang_thai"] == "da_thu":
-                if K.ten_ky(ky) not in mo_ta:
-                    mo_ta = f"{mo_ta} ({K.ten_ky(ky)})"
-                canh_bao.append({"ma": "CHUYEN_KY", "muc": "canh_bao", "thong_diep":
-                                 f"Hóa đơn {K.ten_ky(ky)} đã thu đủ nên khoản này được tính vào {K.ten_ky(ky_hien_tai)}."})
-                ky = ky_hien_tai
+        # Hóa đơn đã thu đủ thì không tính lại nữa → khoản điều chỉnh sẽ "mất tích" (kể cả kỳ hiện tại).
+        # Chuyển sang kỳ gần nhất mà hóa đơn chưa thu đủ (tối đa tháng sau), ghi rõ là cho kỳ nào.
+        ky_goc, gioi_han = ky, K.ky_sau(self.ky_hien_tai())
+        while ky < gioi_han and (self.hoa_don(ct, ky, r["ma"]) or {}).get("trang_thai") == "da_thu":
+            ky = K.ky_sau(ky) if ky >= self.ky_hien_tai() else self.ky_hien_tai()
+        if ky != ky_goc:
+            if K.ten_ky(ky_goc) not in mo_ta:
+                mo_ta = f"{mo_ta} ({K.ten_ky(ky_goc)})"
+            canh_bao.append({"ma": "CHUYEN_KY", "muc": "canh_bao", "thong_diep":
+                             f"Hóa đơn {K.ten_ky(ky_goc)} đã thu đủ nên khoản này được tính vào {K.ten_ky(ky)}."})
         dau = "+" if so_tien > 0 else "−"
         nhap = self.tao_nhap(
             ct, "dieu_chinh",
@@ -383,18 +467,46 @@ class Service:
         )
         return nhap
 
-    def de_xuat_lap_hoa_don(self, ct: str, ky: str | None = None) -> dict:
-        ky = ky or self.ky_hien_tai()
-        if not K.hop_le(ky):
-            raise LoiNghiepVu("Kỳ phải có dạng YYYY-MM")
-        xem = self.xem_truoc_hoa_don(ct, ky)
-        duoc = [x for x in xem if x["tong"] is not None]
-        thieu = [x for x in xem if x["tong"] is None]
+    def de_xuat_lap_hoa_don(self, ct: str, ky: str | None = None, phongs: list | None = None) -> dict:
+        """
+        Nháp lập hóa đơn kỳ `ky` cho các phòng `phongs` (trống = mọi phòng). Bỏ qua phòng đã có hóa đơn đúng số
+        hoặc đã thu đủ; phòng đã có hóa đơn nhưng dữ liệu đổi thì ghi là "cập nhật".
+        """
+        ky = self._ky_ghi(ky)
+        chon = {chuan_hoa_ma_phong(x) for x in phongs} if phongs else None
+        if chon:
+            for m in chon:
+                self.phong(ct, m)  # báo lỗi nếu phòng không tồn tại
+        for n in self.nhaps(ct):
+            pl = n.get("payload") or {}
+            if n["loai"] == "lap_hoa_don" and pl.get("ky") == ky:
+                cu = {x["ma"] for x in pl.get("xem_truoc") or []}
+                if chon is None or chon <= cu:
+                    raise LoiNghiepVu(f"Đang có bản nháp lập hóa đơn {K.ten_ky(ky)} chờ duyệt ({n['mo_ta']}). "
+                                      "KHÔNG tạo thêm; nhắc chủ trọ vào Chờ duyệt bấm Duyệt.")
+        xem = [x for x in self.xem_truoc_hoa_don(ct, ky) if chon is None or x["ma"] in chon]
+        duoc, thieu, da_co = [], [], []
+        for x in xem:
+            if x["tong"] is None:
+                if x["ly_do"] != "phòng trống" or chon:
+                    thieu.append(x)
+                continue
+            hd = self.hoa_don(ct, ky, x["ma"])
+            if hd is not None and (hd["trang_thai"] == "da_thu" or hd["tong"] == x["tong"]):
+                da_co.append(f"{x['ma']} ({vnd(hd['tong'])}, {'đã thu đủ' if hd['trang_thai'] == 'da_thu' else 'chưa thu đủ'})")
+                continue
+            duoc.append({**x, "cap_nhat": hd is not None})
         if not duoc:
-            raise LoiNghiepVu("Chưa lập được hóa đơn nào: " + "; ".join(f"{x['ma']}: {x['ly_do']}" for x in thieu))
+            ly_do = [f"{x['ma']}: {x['ly_do']}" for x in thieu]
+            if da_co:
+                ly_do.append("đã lập rồi, không cần lập lại: " + ", ".join(da_co))
+            raise LoiNghiepVu(f"Không có hóa đơn {K.ten_ky(ky)} nào cần lập. " + "; ".join(ly_do))
         tong = sum(x["tong"] for x in duoc)
-        mo_ta = f"Lập {len(duoc)} hóa đơn {K.ten_ky(ky)}, tổng {vnd(tong)}"
-        canh_bao = [{"ma": "THIEU_DU_LIEU", "muc": "canh_bao", "thong_diep": f"{x['ma']}: {x['ly_do']}"} for x in thieu]
+        moi = [x for x in duoc if not x["cap_nhat"]]
+        sua = [x for x in duoc if x["cap_nhat"]]
+        phan = ([f"lập {len(moi)} hóa đơn"] if moi else []) + ([f"cập nhật {len(sua)} hóa đơn ({', '.join(x['ma'] for x in sua)})"] if sua else [])
+        mo_ta = f"{', '.join(phan).capitalize()} {K.ten_ky(ky)}" + (f" ({', '.join(x['ma'] for x in duoc)})" if chon else "") + f", tổng {vnd(tong)}"
+        canh_bao = [{"ma": "THIEU_DU_LIEU", "muc": "canh_bao", "thong_diep": f"{x['ma']} chưa lập được: {x['ly_do']}"} for x in thieu]
         return self.tao_nhap(ct, "lap_hoa_don", {"ky": ky, "xem_truoc": duoc}, mo_ta, canh_bao)
 
     # ---------- áp dụng bản nháp ----------
@@ -412,12 +524,28 @@ class Service:
         return f"Đã lưu bảng giá, tạo thêm {moi} phòng"
 
     def _ap_ghi_chi_so(self, ct: str, p: dict) -> str:
+        ten = TEN_LOAI[p["loai"]]
+        cu = self.moc_truoc(ct, p["ky"], p["ma"], p["loai"])
+        if cu is None:  # nháp tạo khi chỉ số đầu còn chờ duyệt
+            raise LoiNghiepVu(f"Phòng {p['ma']} chưa có chỉ số {ten} đầu: duyệt bản nháp chỉ số đầu trước, rồi duyệt chỉ số này.")
+        if int(p["gia_tri"]) < cu:  # mốc đã đổi kể từ lúc tạo nháp
+            raise LoiNghiepVu(f"Chỉ số {ten} {p['ma']} ({p['gia_tri']}) nhỏ hơn mốc hiện tại ({cu}). Bấm Bỏ và ghi lại số đúng.")
         self.s.put(_pk(ct), f"CHISO#{p['ky']}#{p['ma']}#{p['loai']}", {
             "ky": p["ky"], "ma": p["ma"], "loai": p["loai"], "gia_tri": p["gia_tri"],
             "anh_key": p.get("anh_key"), "do_tin_cay": p.get("do_tin_cay"), "anh_cat_key": p.get("anh_cat_key"),
         })
-        self.tinh_lai_neu_co(ct, p["ky"], p["ma"])
-        return "Đã ghi chỉ số"
+        self._xoa_cache(ct)
+        return "Đã ghi chỉ số" + self._tinh_lai_bao(ct, p["ky"], p["ma"])
+
+    def _tinh_lai_bao(self, ct: str, ky: str, ma: str) -> str:
+        """Tính lại hóa đơn nếu có; trả câu báo thêm khi hóa đơn đã thu đủ nên KHÔNG đổi."""
+        hd = self.hoa_don(ct, ky, ma)
+        if hd is None:
+            return ""
+        if hd["trang_thai"] == "da_thu":
+            return f" (hóa đơn {K.ten_ky(ky)} của {ma} đã thu đủ nên không tính lại)"
+        self._luu_hoa_don(ct, ky, ma)
+        return f", đã tính lại hóa đơn {K.ten_ky(ky)} của {ma}"
 
     def _ap_cap_nhat_phong(self, ct: str, p: dict) -> str:
         r = self.phong(ct, p["ma"])
@@ -427,22 +555,29 @@ class Service:
         if "chi_so_dau" in p:
             r["chi_so_dau"] = {**(r.get("chi_so_dau") or {}), **p["chi_so_dau"]}
         self.luu_phong(ct, r)
-        self.tinh_lai_neu_co(ct, self.ky_hien_tai(), r["ma"])
-        return f"Đã cập nhật {r['ma']}"
+        return f"Đã cập nhật {r['ma']}" + self._tinh_lai_bao(ct, self.ky_hien_tai(), r["ma"])
 
     def _ap_dieu_chinh(self, ct: str, p: dict) -> str:
         self.s.put(_pk(ct), f"DC#{p['ky']}#{p['ma']}#{_id()}", {
             "ky": p["ky"], "ma": p["ma"], "mo_ta": p["mo_ta"], "so_tien": p["so_tien"], "cau_lenh": p.get("cau_lenh", ""),
         })
-        self.tinh_lai_neu_co(ct, p["ky"], p["ma"])
-        return "Đã thêm khoản điều chỉnh"
+        return "Đã thêm khoản điều chỉnh" + self._tinh_lai_bao(ct, p["ky"], p["ma"])
 
     def _ap_lap_hoa_don(self, ct: str, p: dict) -> str:
-        n = 0
-        for x in self.xem_truoc_hoa_don(ct, p["ky"]):  # tính lại với dữ liệu mới nhất
-            if x["tong"] is not None and self._luu_hoa_don(ct, p["ky"], x["ma"]):
+        """Chỉ các phòng trong bản nháp; tính lại với dữ liệu mới nhất; KHÔNG đụng hóa đơn đã thu đủ."""
+        n, bo = 0, []
+        for ma in [x["ma"] for x in p.get("xem_truoc") or []]:
+            hd = self.hoa_don(ct, p["ky"], ma)
+            if hd is not None and hd["trang_thai"] == "da_thu":
+                bo.append(ma)
+                continue
+            if self._luu_hoa_don(ct, p["ky"], ma):
                 n += 1
-        return f"Đã lập {n} hóa đơn"
+            else:
+                bo.append(ma)
+        if n == 0:
+            raise LoiNghiepVu("Không lập được hóa đơn nào (dữ liệu đã đổi kể từ lúc tạo nháp). Bấm Bỏ rồi nhờ trợ lý lập lại.")
+        return f"Đã lập {n} hóa đơn" + (f", bỏ qua {', '.join(bo)}" if bo else "")
 
     # ---------- hóa đơn ----------
 
@@ -514,12 +649,6 @@ class Service:
         self.s.put(_pk(ct), f"HD#{ky}#{ma}", hd)
         return True
 
-    def tinh_lai_neu_co(self, ct: str, ky: str, ma: str) -> None:
-        """Hóa đơn đã lập mà dữ liệu đổi (điều chỉnh, số người...) thì tính lại, trừ khi đã thu đủ."""
-        hd = self.hoa_don(ct, ky, ma)
-        if hd is not None and hd["trang_thai"] != "da_thu":
-            self._luu_hoa_don(ct, ky, ma)
-
     def tra_hoa_don_theo_ma(self, ma_hd: str) -> tuple[str, dict] | None:
         ref = self.s.get(f"MAHD#{ma_hd}", "-")
         if ref is None:
@@ -541,6 +670,8 @@ class Service:
         _, hd = found
         if so_tien <= 0:
             raise LoiNghiepVu("Số tiền thu phải dương")
+        if gd_id is None and int(hd["da_thu"]) >= int(hd["tong"]):  # ghi thu tay (tiền mặt) 2 lần / 2 máy
+            raise LoiNghiepVu(f"Hóa đơn {ma_hd} đã thu đủ rồi")
         hd["da_thu"] = int(hd["da_thu"]) + so_tien
         hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
         hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})

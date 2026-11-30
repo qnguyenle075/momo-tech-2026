@@ -27,9 +27,14 @@ def test_so_tu_anh_vo_ly_bi_chan(svc, lech):
     assert svc.nhaps("ct1") == []
 
 
-def test_so_go_tay_vo_ly_van_tao_nhap_kem_canh_bao(svc):
-    d = svc.de_xuat_chi_so("ct1", "P3", "dien", _truoc(svc) - 100)
-    assert d["canh_bao"][0]["ma"] == "CHI_SO_GIAM"
+def test_so_go_tay_giam_thi_tu_choi(svc):
+    with pytest.raises(LoiNghiepVu, match="NHỎ HƠN"):
+        svc.de_xuat_chi_so("ct1", "P3", "dien", _truoc(svc) - 100)
+
+
+def test_so_go_tay_tang_dot_bien_van_tao_nhap_kem_canh_bao(svc):
+    d = svc.de_xuat_chi_so("ct1", "P3", "dien", _truoc(svc) + 5000)
+    assert d["canh_bao"][0]["ma"] == "TANG_DOT_BIEN"
 
 
 def test_so_tu_anh_hop_ly_tao_nhap(svc):

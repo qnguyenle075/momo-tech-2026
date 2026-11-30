@@ -51,7 +51,9 @@ def test_chi_so_giam_co_canh_bao(ctx):
     tok = tai_khoan_thu(app)
     bedrock.them(goi_tool("ghi_chi_so", {"phong": "P1", "loai": "dien", "gia_tri": 5}), tra_loi("ok"))
     _, r = call(app, "POST", "/api/chat", {"text": "điện phòng 1 là 5"}, tok)
-    assert r["ban_nhap"][0]["canh_bao"][0]["ma"] == "CHI_SO_GIAM"
+    # Số giảm thì không lập được hóa đơn → không tạo nháp, báo lại cho mô hình hỏi chủ trọ
+    assert r["ban_nhap"] == []
+    assert "NHỎ HƠN" in bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]["loi"]
 
 
 def test_khong_doc_anh_cua_nha_tro_khac(ctx):

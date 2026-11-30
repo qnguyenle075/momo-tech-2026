@@ -36,3 +36,9 @@ def so_ngay(ky: str) -> int:
 def ten_ky(ky: str) -> str:
     y, m = ky.split("-")
     return f"tháng {int(m)}/{y}"
+
+
+def ky_sau(ky: str) -> str:
+    y, m = map(int, ky.split("-"))
+    y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return f"{y:04d}-{m:02d}"

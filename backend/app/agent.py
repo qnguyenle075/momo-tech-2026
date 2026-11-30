@@ -45,9 +45,11 @@ VIET_LAI = (
 )
 NHAC_CHUA_GOI_TOOL = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã làm hoặc SẼ làm "
-    "một thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Gọi đúng tool NGAY BÂY GIỜ, dùng mọi con số chủ trọ đã "
-    "đưa (kể cả ở các lượt trước trong hội thoại, vd 'điện mới 456, nước mới 34' → ghi_chi_so cho từng số). Chỉ khi thật "
-    "sự thiếu số nào thì hỏi lại đúng số đó, MỘT câu ngắn. Tuyệt đối không nhắc tới 'tool', tên hàm hay hệ thống."
+    "một thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Nếu chủ trọ đang nhờ thay đổi dữ liệu: gọi đúng tool NGAY "
+    "BÂY GIỜ, dùng mọi con số chủ trọ đã đưa (kể cả ở các lượt trước, vd 'điện mới 456, nước mới 34' → ghi_chi_so cho từng "
+    "số); thật sự thiếu số nào thì hỏi lại đúng số đó, MỘT câu ngắn. Nếu câu vừa rồi chỉ KỂ LẠI dữ liệu đã có trong SỔ TRỌ "
+    "(vd 'P2 đã lập hóa đơn') thì viết lại câu trả lời đó, không gọi tool. Không hứa 'sẽ làm' mà không làm. "
+    "Tuyệt đối không nhắc tới 'tool', tên hàm hay hệ thống."
 )
 
 
@@ -93,7 +95,10 @@ TOOLS = [
         "phong": PHONG, "mo_ta": {"type": "string"},
         "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
     }, ["phong", "mo_ta", "so_tien"]),
-    _tool("lap_hoa_don", "Lập hóa đơn cho tất cả phòng trong một kỳ (hệ thống tự tính tiền). Tạo bản nháp.", {"ky": KY}, []),
+    _tool("lap_hoa_don", "Lập hóa đơn kỳ này (hệ thống tự tính tiền). Chủ trọ nói phòng nào thì điền phong; "
+          "bỏ trống = mọi phòng đủ chỉ số. Tạo bản nháp.", {
+        "phong": {"type": "array", "items": {"type": "string"}, "description": "Các mã phòng, vd [\"P2\"]; bỏ trống = mọi phòng"},
+        "ky": KY}, []),
     _tool("tra_cuu_cong_no", "Xem các phòng còn nợ tiền và số tiền nợ, cộng dồn MỌI kỳ chưa trả đủ. "
           "Chỉ điền ky khi chủ trọ hỏi rõ một tháng cụ thể.",
           {"ky": {"type": "string", "description": "Kỳ YYYY-MM; BỎ TRỐNG để xem nợ của tất cả các kỳ"}}, []),
@@ -159,7 +164,9 @@ QUY TẮC BẮT BUỘC:
    vẫn ghi các loại khác, chỉ hỏi phần thiếu. Chủ trọ cho cả chỉ số đầu và chỉ số mới thì tạo cả hai bản nháp.
 16. Chủ trọ xin hóa đơn / lập hóa đơn: hóa đơn chỉ lập được khi chỉ số kỳ này ĐÃ DUYỆT. Nếu số kỳ này đang nằm trong
    bản nháp chưa duyệt thì nói rõ "anh/chị duyệt chỉ số ở Chờ duyệt trước, rồi em lập hóa đơn"; nếu chưa có số thì
-   hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay.
+   hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay (chủ trọ nói phòng nào thì chỉ lập phòng đó).
+   Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link thanh toán.
+17. Không bao giờ điền ky khi chủ trọ không nói rõ tháng nào (bỏ trống = kỳ hiện tại).
 
 {ngu_canh.anh_chup(svc, ct)}"""
 
@@ -203,7 +210,8 @@ class Agent:
             elif name == "them_dieu_chinh":
                 d = svc.de_xuat_dieu_chinh(ct, a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
             elif name == "lap_hoa_don":
-                d = svc.de_xuat_lap_hoa_don(ct, a.get("ky") or None)
+                ph = a.get("phong")
+                d = svc.de_xuat_lap_hoa_don(ct, a.get("ky") or None, [ph] if isinstance(ph, str) else (ph or None))
             elif name == "tra_cuu_cong_no":
                 ky = a.get("ky") or None
                 kq = svc.cong_no(ct, ky)
@@ -287,6 +295,10 @@ class Agent:
     # ---------- vòng lặp ----------
 
     def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
+        with self.svc.phien():  # AgentCore gọi thẳng hàm này (không qua handler)
+            return self._chay(ct, text, anh_keys)
+
+    def _chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
         anh_map: dict[str, dict] = {}
         mo_ta_anh = []
         keys = anh_keys or []

@@ -70,6 +70,7 @@ def _co_du_lieu(svc: Service, ct: str) -> None:
         for ky, dung in zip((k2, k1), DIEN_DUNG[i - 1]):
             so += dung
             svc.s.put(f"CT#{ct}", f"CHISO#{ky}#P{i}#dien", {"ky": ky, "ma": f"P{i}", "loai": "dien", "gia_tri": so})
+    svc._xoa_cache(ct)  # ghi thẳng CHISO# (không qua bản nháp) → bỏ cache chỉ số nếu đang trong phiên
 
     for ky in (k2, k1):
         for r in svc.phongs(ct):

@@ -83,7 +83,7 @@ def anh_chup(svc: Service, ct: str) -> str:
     for h in svc.hoa_dons(ct):
         if h["tong"] > h["da_thu"]:
             no[h["phong"]] = no.get(h["phong"], 0) + h["tong"] - h["da_thu"]
-    hd_ky_nay = {h["phong"] for h in svc.hoa_dons(ct, ky)}
+    hd_ky_nay = {h["phong"]: h for h in svc.hoa_dons(ct, ky)}
 
     dong = []
     phongs = svc.phongs(ct)
@@ -98,11 +98,14 @@ def anh_chup(svc: Service, ct: str) -> str:
         phan.append(_dong_chi_so(svc, ct, ky, ma, "dien"))
         if co_nuoc:
             phan.append(_dong_chi_so(svc, ct, ky, ma, "nuoc"))
-        dcs = svc.dieu_chinhs(ct, ky, ma)
-        if dcs:
-            phan.append("cộng/trừ kỳ này: " + ", ".join(f"{d['mo_ta']} {'+' if d['so_tien'] > 0 else ''}{_vnd(d['so_tien'])}" for d in dcs))
+        for k, ten_k in ((ky, "kỳ này"), (K.ky_sau(ky), "để sang tháng sau")):
+            dcs = svc.dieu_chinhs(ct, k, ma)
+            if dcs:
+                phan.append(f"cộng/trừ {ten_k}: " + ", ".join(f"{d['mo_ta']} {'+' if d['so_tien'] > 0 else ''}{_vnd(d['so_tien'])}" for d in dcs))
         if ma in hd_ky_nay:
-            phan.append("đã lập hóa đơn kỳ này")
+            h = hd_ky_nay[ma]
+            tt = {"da_thu": "đã thu đủ", "thu_mot_phan": f"đã thu {_vnd(h['da_thu'])}", "chua_thu": "chưa thu"}.get(h["trang_thai"], "")
+            phan.append(f"ĐÃ LẬP hóa đơn kỳ này {_vnd(h['tong'])} ({tt}, mã {h['ma_hd']}) — không lập lại")
         else:
             dk = du_kien_hoa_don(svc, ct, ky, ma)
             phan.append(f"hóa đơn kỳ này nếu lập bây giờ: {_vnd(dk['tong'])}" if dk["tinh_duoc"] else f"chưa lập được hóa đơn kỳ này: {dk['ly_do']}")
@@ -200,19 +203,33 @@ def xem_hoa_don_ky(svc: Service, ct: str, ky: str | None) -> dict:
                          "trang_thai": h["trang_thai"]} for h in hds]}
 
 
+# Tên việc bằng tiếng Việt cho ghi chú lịch sử: KHÔNG để tên hàm vào lịch sử, vì mô hình chép lại nguyên văn
+# cho chủ trọ (lỗi thật 30/11: câu trả lời bị bộ lọc thay bằng "Em chưa làm được yêu cầu này").
+TEN_VIEC = {
+    "tao_nha_tro": "thiết lập nhà trọ", "ghi_chi_so": "ghi chỉ số", "cap_nhat_phong": "cập nhật phòng",
+    "cai_tai_khoan_ngan_hang": "cài tài khoản ngân hàng", "them_dieu_chinh": "thêm khoản cộng/trừ",
+    "lap_hoa_don": "lập hóa đơn", "tra_cuu_cong_no": "tra công nợ", "tra_cuu_doanh_thu": "tra doanh thu",
+    "xem_phong": "xem phòng", "xem_ban_nhap": "xem bản nháp", "xem_giao_dich": "xem tiền về",
+    "xem_hoa_don_ky": "xem hóa đơn cả kỳ", "xem_hoa_don": "xem hóa đơn",
+}
+
+
 def tom_tat_ket_qua(name: str, out: dict) -> str:
     """Một dòng tóm tắt việc agent đã làm trong lượt, lưu vào lịch sử để lượt sau nhớ."""
+    ten = TEN_VIEC.get(name, "tra cứu")
     if "loi" in out:
-        return f"{name}: lỗi ({str(out['loi'])[:80]})"
+        loi = str(out["loi"]).split(". ")[0]  # câu đầu: lý do; phần sau là chỉ dẫn cho mô hình
+        return f"{ten}: KHÔNG làm được ({loi[:120]})"
     if "da_tao_ban_nhap" in out:
         return f"tạo bản nháp: {out['da_tao_ban_nhap']}"
     if name == "tra_cuu_cong_no":
-        return f"tra công nợ: {out.get('so_phong_no')} khoản, tổng {out.get('tong_no')}"
+        return f"tra công nợ: {out.get('so_phong_no')} khoản, tổng {_vnd(out.get('tong_no') or 0)}"
     if name == "xem_hoa_don":
-        return f"xem hóa đơn {out.get('phong')} {out.get('ky')}: tổng {out.get('tong')}, còn {out.get('con_lai')}"
+        return f"xem hóa đơn {out.get('phong')} {out.get('ky')}: tổng {_vnd(out.get('tong') or 0)}, còn {_vnd(out.get('con_lai') or 0)}"
     if name == "xem_phong":
-        return (f"xem phòng {out.get('phong')}: mốc kỳ trước {out.get('moc_ky_truoc')}, kỳ này {out.get('chi_so_ky_nay')}, "
-                f"chỉ số đầu {out.get('chi_so_dau_da_nhap', {}).get('dien')}/{out.get('chi_so_dau_da_nhap', {}).get('nuoc')}")
+        moc, nay = out.get("moc_ky_truoc") or {}, out.get("chi_so_ky_nay") or {}
+        return (f"xem phòng {out.get('phong')}: điện mốc {moc.get('dien')} → kỳ này {nay.get('dien')}; "
+                f"nước mốc {moc.get('nuoc')} → kỳ này {nay.get('nuoc')}")
     if name == "xem_hoa_don_ky":
-        return f"xem hóa đơn {out.get('ky')}: đã thu {out.get('tong_da_thu')}/{out.get('tong_phai_thu')}"
-    return name
+        return f"xem hóa đơn {out.get('ky')}: đã thu {_vnd(out.get('tong_da_thu') or 0)}/{_vnd(out.get('tong_phai_thu') or 0)}"
+    return ten
