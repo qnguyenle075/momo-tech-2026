@@ -17,19 +17,21 @@ from typing import Callable
 
 from . import config
 from . import ky as K
+from . import ngu_canh
 from .ai import AI, bo_the_suy_nghi
 from .service import LoiNghiepVu, Service
 
 MAX_VONG = 6
-MAX_LICH_SU = 6  # số cặp hỏi-đáp giữ lại
+MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc đã làm mỗi lượt)
 
 # Câu khẳng định đã thay đổi dữ liệu. Nếu xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa.
 _NOI_DA_LAM = re.compile(
     r"(đã|vừa)\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
 )
 _LO_NOI_BO = re.compile(
-    r"\btool\b|\(Hệ thống|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong|them_dieu_chinh|lap_hoa_don"
-    r"|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
+    r"\btool\b|\(Hệ thống|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
+    r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
+    r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
 )
 NHAC_CHUA_GOI_TOOL = (
     "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã thực hiện "
@@ -86,6 +88,13 @@ TOOLS = [
           {"ky": {"type": "string", "description": "Kỳ YYYY-MM; BỎ TRỐNG để xem nợ của tất cả các kỳ"}}, []),
     _tool("tra_cuu_doanh_thu", "Xem doanh thu phải thu và đã thu trong khoảng kỳ.", {
         "tu_ky": {"type": "string"}, "den_ky": {"type": "string"}}, ["tu_ky", "den_ky"]),
+    _tool("xem_phong", "Xem chi tiết một phòng: người thuê, chỉ số điện nước các kỳ (đã duyệt), các khoản cộng/trừ kỳ này, "
+          "các hóa đơn gần nhất. Dùng khi chủ trọ hỏi về một phòng cụ thể.", {"phong": PHONG}, ["phong"]),
+    _tool("xem_ban_nhap", "Xem các bản nháp đang chờ chủ trọ duyệt (chưa có hiệu lực).", {}, []),
+    _tool("xem_giao_dich", "Xem các khoản tiền chuyển vào tài khoản (tiền về) và đã khớp với hóa đơn nào.", {
+        "chi_chua_khop": {"type": "boolean", "description": "true = chỉ các khoản chưa khớp được hóa đơn"}}, []),
+    _tool("xem_hoa_don_ky", "Xem toàn bộ hóa đơn của một kỳ: từng phòng phải thu, đã thu, trạng thái.", {
+        "ky": {"type": "string", "description": "Kỳ YYYY-MM; bỏ trống = kỳ gần nhất đã có hóa đơn"}}, []),
     _tool("xem_hoa_don", "Xem chi tiết hóa đơn của một phòng (để giải thích hoặc soạn tin nhắn gửi người thuê).", {
         "phong": PHONG,
         "ky": {"type": "string", "description": "Kỳ YYYY-MM; BỎ TRỐNG để lấy hóa đơn còn nợ gần nhất của phòng"}},
@@ -132,7 +141,13 @@ QUY TẮC BẮT BUỘC:
    hoặc chỉ số tháng trước). Khi thiết lập nhà trọ hoặc khi ghi chỉ số bị báo thiếu chỉ số đầu, hỏi chủ trọ rồi gọi
    cap_nhat_phong với chi_so_dau_dien / chi_so_dau_nuoc. Không tự đoán chỉ số đầu.
 11. Nhà trọ chưa cài tài khoản nhận tiền thì nhắc chủ trọ cho biết ngân hàng, số tài khoản, tên chủ tài khoản
-   (sau khi thiết lập nhà trọ, hoặc khi lập hóa đơn / gửi link thanh toán)."""
+   (sau khi thiết lập nhà trọ, hoặc khi lập hóa đơn / gửi link thanh toán).
+12. Câu hỏi về số liệu (chốt số chưa, ai nợ, còn gì chưa duyệt, tiền về chưa…): trả lời từ SỔ TRỌ HIỆN TẠI bên dưới;
+   cần chi tiết hơn thì gọi tool xem_*/tra_cuu_*. Không có trong dữ liệu thì nói là chưa có, TUYỆT ĐỐI không đoán số.
+13. Dòng "(Việc đã làm lượt này: …)" trong lịch sử là ghi chú nội bộ để bạn nhớ; dùng nó nhưng không nhắc lại nguyên văn.
+   Bản nháp nhắc trong lịch sử có thể đã được duyệt hoặc bỏ; trạng thái đúng là SỔ TRỌ HIỆN TẠI.
+
+{ngu_canh.anh_chup(svc, ct)}"""
 
 
 class Agent:
@@ -187,6 +202,14 @@ class Agent:
                 return kq
             elif name == "tra_cuu_doanh_thu":
                 return svc.doanh_thu(ct, a["tu_ky"], a["den_ky"])
+            elif name == "xem_phong":
+                return ngu_canh.xem_phong(svc, ct, a["phong"])
+            elif name == "xem_ban_nhap":
+                return ngu_canh.xem_ban_nhap(svc, ct)
+            elif name == "xem_giao_dich":
+                return ngu_canh.xem_giao_dich(svc, ct, bool(a.get("chi_chua_khop")))
+            elif name == "xem_hoa_don_ky":
+                return ngu_canh.xem_hoa_don_ky(svc, ct, a.get("ky") or None)
             elif name == "xem_hoa_don":
                 ma = _ma(a["phong"])
                 ky = a.get("ky") or None
@@ -264,11 +287,15 @@ class Agent:
         lich_su = (self.svc.s.get(f"CT#{ct}", "CHAT") or {}).get("tin", [])
         messages = []
         for t in lich_su[-2 * MAX_LICH_SU:]:
-            messages.append({"role": t["role"], "content": [{"text": t["text"]}]})
+            text_ls = t["text"]
+            if t["role"] == "assistant" and t.get("viec"):  # nhớ lượt trước đã gọi gì, tạo nháp gì, tra ra gì
+                text_ls += "\n\n(Việc đã làm lượt này: " + "; ".join(t["viec"]) + ")"
+            messages.append({"role": t["role"], "content": [{"text": text_ls}]})
         messages.append({"role": "user", "content": [{"text": noi_dung}]})
 
         nhap_moi: list[dict] = []
         tool_da_goi: list[str] = []
+        viec: list[str] = []
         tra_loi = ""
         system = [{"text": _system(self.svc, ct)}]
         da_nhac = False
@@ -293,6 +320,7 @@ class Agent:
             for u in uses:
                 tool_da_goi.append(u["name"])
                 out = self._chay_tool(ct, u["name"], u.get("input") or {}, anh_map, nhap_moi)
+                viec.append(ngu_canh.tom_tat_ket_qua(u["name"], out))
                 results.append({"toolResult": {
                     "toolUseId": u["toolUseId"], "content": [{"json": out}],
                     "status": "error" if "loi" in out else "success",
@@ -310,8 +338,9 @@ class Agent:
                 "Em chưa làm được yêu cầu này. Anh/chị nói rõ hơn giúp em: phòng nào, việc gì, số tiền bao nhiêu nhé?"
             )
 
-        # Lưu lịch sử dạng chữ (không lưu ảnh, không lưu tool) để giữ ngữ cảnh mà vẫn rẻ.
-        lich_su = (lich_su + [{"role": "user", "text": noi_dung}, {"role": "assistant", "text": tra_loi}])[-2 * MAX_LICH_SU:]
+        # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
+        moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {})}
+        lich_su = (lich_su + [{"role": "user", "text": noi_dung}, moi])[-2 * MAX_LICH_SU:]
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su})
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
