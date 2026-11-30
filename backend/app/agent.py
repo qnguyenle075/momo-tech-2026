@@ -24,14 +24,23 @@ from .service import LoiNghiepVu, Service
 MAX_VONG = 6
 MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc đã làm mỗi lượt)
 
-# Câu khẳng định đã thay đổi dữ liệu. Nếu xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa.
-# Câu nói đã làm / HỨA sẽ làm một thay đổi. Xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa
-# (lỗi thật 30/11: "Tôi sẽ ghi lại và lập hóa đơn ngay" nhưng không gọi tool nào).
-_NOI_DA_LAM = re.compile(
-    r"(đã|vừa|sẽ|để\s+(em|tôi|mình))\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
-)
+# Lượt không có bản nháp nào mà mô hình:
+# - NÓI ĐÃ LÀM một thay đổi ("đã tạo", "vừa ghi") → bịa, bắt làm lại;
+# - HỨA SẼ LÀM ("sẽ ghi", "để em lập") mà KHÔNG đặt điều kiện cho chủ trọ → hứa suông (lỗi thật 30/11: "Tôi sẽ ghi lại
+#   và lập hóa đơn ngay" nhưng không gọi tool). Câu "anh duyệt chỉ số trước để em lập hóa đơn" là ĐÚNG, không được chặn
+#   (lỗi thật benchmark 30/11: bộ chặn bắt nhầm câu này, ép gọi tool rồi thay cả câu trả lời bằng câu dự phòng).
+_VIEC = r"(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)"
+_NOI_DA_LAM_QUA = re.compile(rf"(đã|vừa)\s+(được\s+)?{_VIEC}", re.I)
+_HUA_SE_LAM = re.compile(rf"(sẽ|để\s+(em|tôi|mình))\s+(được\s+)?{_VIEC}", re.I)
+_CHO_CHU_TRO = re.compile(r"duyệt|\?|gửi|cho em|cung cấp|nhắn|báo lại|kiểm tra", re.I)  # đang chờ chủ trọ làm gì trước
+
+
+def _noi_suong(text: str) -> bool:
+    return bool(_NOI_DA_LAM_QUA.search(text) or (_HUA_SE_LAM.search(text) and not _CHO_CHU_TRO.search(text)))
+
+
 # Câu báo ĐÃ TẠO bản nháp: lượt không có bản nháp nào thì câu này chắc chắn sai
-_NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp|bấm\s+duyệt", re.I)
+_NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
@@ -483,7 +492,7 @@ class Agent:
                 continue
             if not uses:
                 # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
-                if not nhap_moi and _NOI_DA_LAM.search(text_out):
+                if not nhap_moi and _noi_suong(text_out):
                     if not da_nhac:
                         da_nhac = ep_tool = True
                         messages.append({"role": "user", "content": [{"text": NHAC_CHUA_GOI_TOOL}]})

@@ -425,3 +425,28 @@ def test_tin_assistant_rong_duoc_thay_truoc_khi_hoi_lai(ctx):
     _, r = call(app, "POST", "/api/chat", {"text": "alo"}, tok)
     assert r["tra_loi"] == "Dạ ok ạ."
     assert bedrock.calls[-1]["messages"][-2] == {"role": "assistant", "content": [{"text": "(trống)"}]}
+
+
+@pytest.mark.parametrize("cau, suong", [
+    ("Đã tạo bản nháp, chị bấm Duyệt.", True),                                   # bịa: lượt này không có nháp
+    ("Tôi sẽ ghi lại và lập hóa đơn ngay.", True),                               # hứa suông
+    ("Anh bấm Duyệt chỉ số ở Chờ duyệt trước để em lập hóa đơn nhé.", False),     # đúng: chờ chủ trọ duyệt
+    ("Anh gửi giúp em số nước kỳ này để em lập hóa đơn.", False),                # đúng: xin số
+    ("Phòng 2 chưa có chỉ số điện kỳ này.", False),
+])
+def test_noi_suong(cau, suong):
+    from app.agent import _noi_suong
+
+    assert _noi_suong(cau) is suong
+
+
+def test_nhac_duyet_truoc_khi_lap_hoa_don_khong_bi_chan(ctx):
+    """Lỗi thật benchmark 30/11 (vòng 5): câu đúng 'duyệt trước để em lập hóa đơn' bị ép gọi tool rồi bị thay."""
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    cau = "Chỉ số điện và nước phòng 2 đang chờ duyệt, anh bấm Duyệt ở Chờ duyệt trước để em lập hóa đơn nhé."
+    bedrock.them(tra_loi(cau))
+    _, r = call(app, "POST", "/api/chat", {"text": "xin hóa đơn thanh toán phòng 2"}, tok)
+    assert r["tra_loi"] == cau and len(bedrock.calls) == 1
