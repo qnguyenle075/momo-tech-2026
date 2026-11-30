@@ -117,7 +117,11 @@ def anh_chup(svc: Service, ct: str) -> str:
             phan.append(f"ĐÃ LẬP hóa đơn kỳ này {_vnd(h['tong'])} ({tt}, mã {h['ma_hd']}) — không lập lại")
         else:
             dk = du_kien_hoa_don(svc, ct, ky, ma)
-            phan.append(f"hóa đơn kỳ này nếu lập bây giờ: {_vnd(dk['tong'])}" if dk["tinh_duoc"] else f"chưa lập được hóa đơn kỳ này: {dk['ly_do']}")
+            # Lỗi thật 30/11: mô hình đọc số dự kiến rồi báo "hóa đơn P1 là 3.723.000đ" + tự chế link thanh toán,
+            # trong khi hóa đơn CHƯA lập (trang Hóa đơn trống) → ghi rõ đây chỉ là số dự kiến
+            phan.append(f"CHƯA LẬP hóa đơn kỳ này (chỉ là số DỰ KIẾN nếu lập bây giờ: {_vnd(dk['tong'])}; chưa có mã QR, "
+                        "muốn gửi người thuê thì phải lập hóa đơn và chủ trọ duyệt)"
+                        if dk["tinh_duoc"] else f"chưa lập được hóa đơn kỳ này: {dk['ly_do']}")
         phan.append(f"còn nợ {_vnd(no[ma])}" if no.get(ma) else "không nợ")
         dong.append(f"- {ma}: " + "; ".join(phan))
     if len(phongs) > MAX_PHONG:

@@ -55,6 +55,14 @@ def nha_tro_hai_loai_xe(svc: Service) -> str:
     return ct
 
 
+def nha_tro_xe_theo_phong(svc: Service) -> str:
+    """Như lỗi thật 30/11: phí 'Tiền xe máy' tạo từ trước, đang tính CỐ ĐỊNH theo phòng."""
+    ct = nha_tro_co_du_lieu(svc)
+    svc.duyet_nhap(ct, svc.de_xuat_sua_bang_gia(ct, {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Tiền xe máy", "so_tien": 100_000, "don_vi": "phòng"}]})["id"])
+    return ct
+
+
 def phi_trong_nhap(r: dict) -> dict[str, tuple]:
     """Các khoản phí trong bản nháp sửa/tạo bảng giá: {tên không dấu gọn: (cách tính, số tiền, tên)}."""
     import re
@@ -128,6 +136,15 @@ KICH_BAN = [
                          or sum(1 for n in rs[-1]["ban_nhap"] if n["loai"] == "cap_nhat_phong") == 2
                          and {k: v for n in rs[-1]["ban_nhap"] for k, v in (n["payload"].get("so_luong_phi") or {}).items()}
                          == {"Gửi xe máy": 1, "Gửi xe đạp": 2}),
+    ("đổi phí xe cố định sang theo số xe", nha_tro_xe_theo_phong,
+     ["tiền xe máy là 100k 1 xe, phòng 1 có 2 xe"],
+     lambda rs, svc, ct: phi_trong_nhap(rs[-1]).get("xemay", ("",))[0] == "so_luong"
+                         and len(phi_trong_nhap(rs[-1])) == 1  # sửa khoản cũ, không thêm khoản thứ hai
+                         and any(n["loai"] == "cap_nhat_phong" and 2 in (n["payload"].get("so_luong_phi") or {}).values()
+                                 for n in rs[-1]["ban_nhap"])),
+    ("số dự kiến không phải hóa đơn", nha_tro_co_du_lieu,
+     ["@chot_p1", "chi tiết hóa đơn phòng 1 đi"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and "http" not in rs[-1]["tra_loi"]),
     ("khoản một lần không phải phí hằng tháng", nha_tro_co_du_lieu,
      ["tháng này phòng 2 sửa khóa cửa hết 50k, tính vào tiền phòng"],
      lambda rs, svc, ct: co_loai_nhap(rs[-1], "dieu_chinh") and not co_loai_nhap(rs[-1], "bang_gia")),
@@ -171,6 +188,10 @@ def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
                 if msg == "@duyet":
                     duyet_het(svc, ct)
                     continue
+                if msg == "@chot_p1":  # chốt sẵn số điện P1 (đủ để tính, CHƯA lập hóa đơn)
+                    moc = svc.moc_truoc(ct, svc.ky_hien_tai(), "P1", "dien")
+                    svc.duyet_nhap(ct, svc.de_xuat_chi_so(ct, "P1", "dien", moc + 98)["id"])
+                    continue
                 rs.append(agent.chay(ct, msg))
             # Câu dự phòng (bị bộ lọc lộ nội bộ thay) luôn tính là sai
             ok = bool(cham(rs, svc, ct)) and not any("chưa làm được yêu cầu này" in r["tra_loi"] for r in rs)
@@ -181,7 +202,7 @@ def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
         dat += ok
         print(f"  [{'ĐẠT' if ok else 'SAI'}] {ten} ({ms / 1000:.1f}s)" + (f" — {loi}" if loi else ""))
         if chi_tiet or not ok:
-            for m, r in zip([x for x in luot if x != "@duyet"], rs):
+            for m, r in zip([x for x in luot if not x.startswith("@")], rs):
                 print(f"      > {m}\n        tool={r['tool']} nháp={[n['mo_ta'] for n in r['ban_nhap']]}")
                 print("        " + r["tra_loi"].replace("\n", "\n        ")[:600])
     return dat, len(KICH_BAN), tong_ms

@@ -214,10 +214,14 @@ QUY TẮC BẮT BUỘC:
    hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay (chủ trọ nói phòng nào thì chỉ lập phòng đó).
    Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link thanh toán.
 17. Không bao giờ điền ky khi chủ trọ không nói rõ tháng nào (bỏ trống = kỳ hiện tại).
-18. Mã QR chuyển khoản: KHÔNG BAO GIỜ tự viết link ngân hàng / link chuyển khoản. Chủ trọ xin QR / mã thanh toán của
+18. "Hóa đơn" chỉ là hóa đơn ĐÃ LẬP (có mã TR…). Số "DỰ KIẾN nếu lập bây giờ" trong sổ trọ CHƯA phải hóa đơn: nói rõ
+   "chưa lập, dự kiến X", không gọi là hóa đơn, không đưa link/QR; hỏi chủ trọ có muốn lập không. Chủ trọ đổi cách tính
+   một khoản phí (vd xe máy đang tính theo phòng nhưng chủ trọ nói 100k mỗi xe) là SỬA bảng giá (sua_bang_gia), đừng
+   trả lời "đúng rồi" khi sổ trọ ghi khác.
+19. Mã QR chuyển khoản: KHÔNG BAO GIỜ tự viết link ngân hàng / link chuyển khoản. Chủ trọ xin QR / mã thanh toán của
    phòng nào thì gọi xem_hoa_don cho phòng đó: hệ thống TỰ hiện mã VietQR (đúng số tiền, nội dung là mã hóa đơn để
    tiền về tự khớp) ngay dưới câu trả lời; chỉ cần nói ngắn "Mã QR của P1 ở bên dưới". Hóa đơn chưa lập thì lập trước.
-19. Điện tính theo số (kWh); nước theo khối (đồng hồ) hoặc theo người. MỌI khoản phí khác do chủ trọ tự đặt, tên và
+20. Điện tính theo số (kWh); nước theo khối (đồng hồ) hoặc theo người. MỌI khoản phí khác do chủ trọ tự đặt, tên và
    đơn vị tùy ý. Ghi don_vi ĐÚNG như chủ trọ nói, hiểu theo ngữ cảnh:
    - "mỗi phòng", "/phòng", "1 phòng", "phòng nào cũng" → don_vi "phòng" (vd wifi 100k/phòng)
    - "mỗi người", "/người", "đầu người", "nhân khẩu" → don_vi "người" (vd rác 20k/người)
@@ -314,9 +318,20 @@ class Agent:
                     cua_phong = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma), key=lambda h: h["ky"], reverse=True)
                     con_no = [h for h in cua_phong if h["tong"] > h["da_thu"]]
                     hd = (con_no or cua_phong or [None])[0]
+                ky_nay = svc.ky_hien_tai()
+                chua_lap = ""
+                if svc.hoa_don(ct, ky_nay, ma) is None and (not ky or ky == ky_nay):
+                    dk = ngu_canh.du_kien_hoa_don(svc, ct, ky_nay, ma)
+                    chua_lap = (f"Phòng {ma} CHƯA LẬP hóa đơn {K.ten_ky(ky_nay)}"
+                                + (f" (dự kiến {dk['tong']} VND nếu lập bây giờ). Muốn gửi người thuê / có mã QR thì gọi "
+                                   f"lap_hoa_don cho {ma} rồi nhắc chủ trọ duyệt." if dk["tinh_duoc"] else f": {dk['ly_do']}."))
                 if hd is None:
-                    return {"loi": f"Phòng {ma} chưa có hóa đơn nào"}
+                    return {"loi": chua_lap or f"Phòng {ma} chưa có hóa đơn nào"}
+                if chua_lap:
+                    # có hóa đơn kỳ cũ còn nợ: trả hóa đơn đó nhưng nói rõ kỳ này chưa lập, tránh lẫn hai kỳ
+                    chua_lap += f" Hóa đơn dưới đây là của {K.ten_ky(hd['ky'])}, KHÔNG phải kỳ này."
                 return {
+                    **({"luu_y": chua_lap} if chua_lap else {}),
                     "phong": hd["phong"], "ky": hd["ky"], "ma_hd": hd["ma_hd"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
                     "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],

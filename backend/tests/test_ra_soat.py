@@ -483,3 +483,61 @@ def test_duyet_lap_hoa_don_tra_ve_cac_hoa_don_vua_lap(svc):
     svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P2", "dien", _moc(svc, "P2") + 80)["id"])
     kq = svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])["id"])
     assert kq["hoa_don"] == [svc.hoa_don("ct1", svc.ky_hien_tai(), "P2")["ma_hd"]]
+
+
+# ---------- lỗi thật trên web 30/11: phí xe máy cũ tính theo phòng; số dự kiến bị nói thành hóa đơn ----------
+
+def _phi_xe_theo_phong(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Tiền xe máy", "so_tien": 100_000, "don_vi": "phòng"}]})["id"])
+
+
+def test_khai_so_xe_khi_phi_dang_tinh_theo_phong_thi_huong_dan_doi(svc):
+    _phi_xe_theo_phong(svc)
+    with pytest.raises(LoiNghiepVu, match="hiện tính mỗi phòng.*sua_bang_gia"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P1", {"so_luong_phi": [{"ten": "xe máy", "so_luong": 2}]})
+
+
+def test_doi_sang_theo_so_xe_va_khai_so_xe_cung_luot(svc):
+    """Bảng giá đổi trong bản nháp chưa duyệt → vẫn khai được số xe; duyệt theo thứ tự → hóa đơn đúng."""
+    _phi_xe_theo_phong(svc)
+    bg = svc.de_xuat_sua_bang_gia("ct1", {"phi": [{"ten": "xe máy", "so_tien": 100_000, "don_vi": "xe"}]})
+    assert "Tiền xe máy 100.000đ/xe" in bg["mo_ta"]  # giữ tên cũ, đổi cách tính
+    sl = svc.de_xuat_cap_nhat_phong("ct1", "P1", {"so_luong_phi": [{"ten": "xe máy", "so_luong": 2}]})
+    svc.duyet_nhap("ct1", bg["id"])
+    svc.duyet_nhap("ct1", sl["id"])
+    hd = _chot_va_lap(svc, "P1")
+    assert any(x["mo_ta"] == "Tiền xe máy (2 xe)" and x["thanh_tien"] == 200_000 for x in hd["dong"])
+
+
+def test_so_du_kien_khong_bi_coi_la_hoa_don(svc):
+    from app import ngu_canh
+
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P1", "dien", _moc(svc, "P1") + 98)["id"])
+    assert "P1: " in ngu_canh.anh_chup(svc, "ct1") and "CHƯA LẬP hóa đơn kỳ này (chỉ là số DỰ KIẾN" in ngu_canh.anh_chup(svc, "ct1")
+
+
+def test_xem_hoa_don_ky_nay_chua_lap_noi_ro(ctx):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    call(app, "POST", "/api/chi-so", {"phong": "P1", "loai": "dien", "gia_tri": s["phong"][0]["chi_so_truoc"]["dien"] + 98}, tok)
+    bedrock.them(goi_tool("xem_hoa_don", {"phong": "P1"}), tra_loi("ok"))
+    _, r = call(app, "POST", "/api/chat", {"text": "chi tiết hóa đơn phòng 1"}, tok)
+    kq = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
+    assert "CHƯA LẬP" in (kq.get("loi") or kq.get("luu_y")) and "lap_hoa_don" in (kq.get("loi") or kq.get("luu_y"))
+    assert r["qr"] == [] or kq.get("luu_y")  # chưa lập thì không có QR của kỳ này
+
+
+def test_them_xe_dap_khong_ghi_de_xe_may(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["Gửi xe"], "phi": [
+        {"ten": "Gửi xe máy", "so_tien": 100_000, "don_vi": "chiếc"}]})["id"])
+    d = svc.de_xuat_sua_bang_gia("ct1", {"phi": [{"ten": "xe đạp", "so_tien": 50_000, "don_vi": "chiếc"}]})
+    assert "thêm phí xe đạp" in d["mo_ta"]
+    svc.duyet_nhap("ct1", d["id"])
+    ten = [f["ten"] for f in svc.profile("ct1")["bang_gia"]["phi_co_dinh"]]
+    assert "Gửi xe máy" in ten and "xe đạp" in ten
+    with pytest.raises(LoiNghiepVu, match="khớp nhiều"):
+        svc.de_xuat_sua_bang_gia("ct1", {"bo_phi": ["xe"]})

@@ -110,6 +110,23 @@ def chuan_hoa_phi(f: dict) -> dict:
     return {"ten": ten, "so_tien": so_tien, "tinh_theo": theo, "theo_nguoi": theo == "nguoi", "don_vi": don_vi}
 
 
+def _khop_ten_phi(ten, phis: list[dict]) -> list[dict]:
+    """Khớp tên trùng hẳn trước; không có thì khớp theo từ ("xe máy" → "Gửi xe máy", không nhầm "Gửi xe đạp")."""
+    k = _khoa(ten)
+    khop = [f for f in phis if k and _khoa(f["ten"]) == k]
+    if khop:
+        return khop
+    # Cùng một khoản khi từ của tên này nằm TRỌN trong tên kia ("xe máy" ⊂ "Tiền xe máy", "máy lạnh" ⊂ "điều hòa máy lạnh").
+    # Chỉ chung MỘT từ thì KHÔNG khớp ("xe đạp" ≠ "Gửi xe máy") — nếu không, thêm phí xe đạp sẽ ghi đè phí xe máy.
+    tu = _tu_khoa(ten)
+    if not tu:
+        return []
+    diem = [(len(tu & _tu_khoa(f["ten"])), f) for f in phis
+            if _tu_khoa(f["ten"]) and (tu <= _tu_khoa(f["ten"]) or _tu_khoa(f["ten"]) <= tu)]
+    cao = max((d for d, _ in diem), default=0)
+    return [f for d, f in diem if cao and d == cao]
+
+
 _TU_CHUNG = {"gui", "phi", "tien", "giu", "su", "dung", "thue", "moi", "mot"}
 
 
@@ -410,23 +427,29 @@ class Service:
 
     def _phi_theo_so_luong(self, ct: str, ten) -> dict:
         """Tìm khoản phí theo số lượng trong bảng giá theo tên chủ trọ nói (không phân biệt hoa thường / dấu / cách)."""
+        # Bảng giá đang dùng + bảng giá trong bản nháp CHƯA duyệt (mới nhất): chủ trọ vừa đổi phí sang tính theo số xe
+        # và khai số xe trong CÙNG một lượt thì vẫn tạo được cả hai bản nháp (duyệt bảng giá trước).
         bg = self.profile(ct).get("bang_gia") or {}
-        phis = [f for f in map(chuan_hoa_phi, bg.get("phi_co_dinh") or []) if f["tinh_theo"] == "so_luong"]
-        co = ", ".join(f"{f['ten']} ({f['don_vi']})" for f in phis)
-        k = _khoa(ten)
-        khop = [f for f in phis if k and _khoa(f["ten"]) == k]
-        if not khop:
-            # Khớp theo từ: "xe máy" → "Gửi xe máy" (không nhầm sang "Gửi xe đạp"); bỏ các từ chung như gửi/phí/tiền
-            tu = _tu_khoa(ten)
-            diem = [(len(tu & _tu_khoa(f["ten"])), f) for f in phis]
-            cao = max((d for d, _ in diem), default=0)
-            khop = [f for d, f in diem if cao and d == cao]
-        if len(khop) == 1:
-            return khop[0]
+        for n in self.nhaps(ct):
+            if n["loai"] == "bang_gia":
+                bg = n["payload"]["bang_gia"]
+        tat_ca = list(map(chuan_hoa_phi, bg.get("phi_co_dinh") or []))
+        khop = _khop_ten_phi(ten, tat_ca)
         if len(khop) > 1:
             raise LoiNghiepVu(f"'{ten}' khớp nhiều khoản phí ({', '.join(f['ten'] for f in khop)}). Hỏi chủ trọ là khoản nào.")
-        raise LoiNghiepVu(f"Bảng giá chưa có khoản phí tính theo số lượng nào khớp '{ten}'"
-                          + (f" (đang có: {co})." if co else ". Thêm phí bằng sửa bảng giá trước, vd Gửi xe 100.000đ/chiếc."))
+        if khop and khop[0]["tinh_theo"] == "so_luong":
+            return khop[0]
+        if khop:
+            # Lỗi thật 30/11: phí "Tiền xe máy" tạo từ trước đang tính CỐ ĐỊNH theo phòng, mô hình cứ khai số xe
+            f = khop[0]
+            theo = "mỗi phòng (cố định)" if f["tinh_theo"] == "phong" else "theo số người"
+            raise LoiNghiepVu(
+                f"Phí '{f['ten']}' hiện tính {theo} ({mo_ta_phi(f)}), KHÔNG theo số lượng nên chưa khai số được. Nếu chủ trọ "
+                f"muốn tính theo số xe/chiếc: gọi sua_bang_gia với phi [{{ten: '{f['ten']}', so_tien: {f['so_tien']}, "
+                f"don_vi: 'chiếc'}}] RỒI gọi lại cap_nhat_phong (cả hai trong lượt này), báo chủ trọ duyệt bảng giá trước.")
+        co = ", ".join(f"{f['ten']} ({f['don_vi']})" for f in tat_ca if f["tinh_theo"] == "so_luong")
+        raise LoiNghiepVu(f"Bảng giá chưa có khoản phí nào khớp '{ten}'"
+                          + (f" (phí theo số lượng đang có: {co})." if co else ". Thêm phí bằng sua_bang_gia trước, vd Gửi xe 100.000đ/chiếc."))
 
     def chi_so_cho_duyet(self, ct: str, ky: str, ma: str, loai: str) -> int | None:
         """Chỉ số kỳ `ky` đang nằm trong bản nháp CHƯA duyệt (bản mới nhất), nếu có."""
@@ -476,16 +499,21 @@ class Service:
         if p.get("cach_tinh_nuoc") and p["cach_tinh_nuoc"] != moi["cach_tinh_nuoc"]:
             moi["cach_tinh_nuoc"] = p["cach_tinh_nuoc"]
             phan.append("nước tính " + ("theo khối (đồng hồ)" if p["cach_tinh_nuoc"] == "theo_khoi" else "theo người"))
-        bo = {_khoa(x) for x in p.get("bo_phi") or []}
-        if bo:
-            truoc = len(moi["phi_co_dinh"])
-            moi["phi_co_dinh"] = [f for f in moi["phi_co_dinh"] if _khoa(f["ten"]) not in bo]
-            if len(moi["phi_co_dinh"]) == truoc:
-                raise LoiNghiepVu("Không tìm thấy khoản phí cần bỏ: " + ", ".join(map(str, p["bo_phi"])))
-            phan.append("bỏ phí " + ", ".join(map(str, p["bo_phi"])))
+        for x in p.get("bo_phi") or []:
+            khop = _khop_ten_phi(x, moi["phi_co_dinh"])
+            if len(khop) != 1:
+                raise LoiNghiepVu(f"Không rõ khoản phí cần bỏ '{x}'" + (
+                    f" (khớp nhiều khoản: {', '.join(f['ten'] for f in khop)})" if khop else " (không có trong bảng giá)"))
+            moi["phi_co_dinh"] = [f for f in moi["phi_co_dinh"] if f is not khop[0]]
+            phan.append(f"bỏ phí {khop[0]['ten']}")
         for f in p.get("phi") or []:
             f = chuan_hoa_phi(f)
-            i = next((i for i, g in enumerate(moi["phi_co_dinh"]) if _khoa(g["ten"]) == _khoa(f["ten"])), None)
+            # Trùng khoản đã có (kể cả gọi tắt: "xe máy" = "Tiền xe máy") → SỬA khoản đó, không thêm khoản thứ hai
+            # (lỗi thật 30/11: sẽ tính tiền xe hai lần)
+            khop = _khop_ten_phi(f["ten"], moi["phi_co_dinh"])
+            if len(khop) > 1:
+                raise LoiNghiepVu(f"'{f['ten']}' khớp nhiều khoản phí ({', '.join(g['ten'] for g in khop)}). Hỏi chủ trọ sửa khoản nào.")
+            i = next((i for i, g in enumerate(moi["phi_co_dinh"]) if khop and g is khop[0]), None)
             if i is None:
                 moi["phi_co_dinh"].append(f)
                 phan.append(f"thêm phí {mo_ta_phi(f)}")
