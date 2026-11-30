@@ -1,0 +1,152 @@
+"""
+Benchmark HỘI THOẠI NHIỀU LƯỢT với mô hình thật (Bedrock), chạy đúng Agent của sản phẩm trên dữ liệu trong bộ nhớ.
+Các kịch bản dựng lại lỗi thật đã gặp (30/11): hứa "sẽ ghi" mà không ghi, quên số chủ trọ vừa đưa,
+hỏi "lần chốt cuối" khi đã có chỉ số đầu, không đọc được dữ liệu sổ trọ.
+
+Chạy trong CloudShell (thư mục backend/):
+  pip3 install --upgrade boto3
+  python3 scripts/benchmark_chat.py                                  # Nova 2 Lite và Nova Pro
+  python3 scripts/benchmark_chat.py --models us.amazon.nova-pro-v1:0 --chi-tiet
+Chi phí: khoảng 40–60 lượt gọi mỗi mô hình (≈ vài cent).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent))
+
+from app import config  # noqa: E402
+from app.agent import Agent  # noqa: E402
+from app.ai import AI  # noqa: E402
+from app.seed import tao_tai_khoan_thu  # noqa: E402
+from app.service import Service  # noqa: E402
+from app.store import MemoryStore  # noqa: E402
+
+MAC_DINH = ["us.amazon.nova-2-lite-v1:0", "us.amazon.nova-pro-v1:0"]
+
+
+# ---------- dựng dữ liệu ----------
+
+def nha_tro_nuoc_khoi(svc: Service) -> str:
+    """Nhà trọ thật 2 phòng, nước theo khối; P2 anh Trung, chỉ số đầu điện 245 / nước 15 ĐÃ duyệt (như ảnh chụp lỗi)."""
+    ct = svc.tao_tai_khoan("chutro_thu", "matkhau123", "Nhà trọ thử")
+    svc.duyet_nhap(ct, svc.de_xuat_tao_nha_tro(ct, {"so_phong": 2, "gia_phong": 2_000_000, "don_gia_dien": 3_500,
+                                                   "cach_tinh_nuoc": "theo_khoi", "don_gia_nuoc": 15_000})["id"])
+    svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P2", {"ten_nguoi_thue": "Trung", "so_nguoi": 1,
+                                                             "chi_so_dau_dien": 245, "chi_so_dau_nuoc": 15})["id"])
+    return ct
+
+
+def nha_tro_co_du_lieu(svc: Service) -> str:
+    return tao_tai_khoan_thu(svc, "thu_bench", "co_du_lieu")["ct"]
+
+
+def duyet_het(svc: Service, ct: str) -> None:
+    for n in svc.nhaps(ct):
+        svc.duyet_nhap(ct, n["id"])
+
+
+# ---------- kiểm tra ----------
+
+def nhap_chi_so(r: dict) -> set[tuple[str, str, int]]:
+    return {(n["payload"]["ma"], n["payload"]["loai"], n["payload"]["gia_tri"]) for n in r["ban_nhap"] if n["loai"] == "ghi_chi_so"}
+
+
+def co_loai_nhap(r: dict, loai: str) -> bool:
+    return any(n["loai"] == loai for n in r["ban_nhap"])
+
+
+def chua(text: str, *cum: str) -> bool:
+    t = text.lower().replace(".", "")
+    return all(c.lower().replace(".", "") in t for c in cum)
+
+
+# Mỗi kịch bản: (tên, hàm dựng dữ liệu, các lượt [(tin nhắn, việc làm giữa chừng?)], hàm chấm(kết quả từng lượt, svc, ct))
+KICH_BAN = [
+    ("1 câu có 2 số mới", nha_tro_nuoc_khoi,
+     ["phòng 2 điện mới 456, nước mới 34"],
+     lambda rs, svc, ct: nhap_chi_so(rs[-1]) == {("P2", "dien", 456), ("P2", "nuoc", 34)}),
+    ("số mới, phòng nói ở lượt trước", nha_tro_nuoc_khoi,
+     ["phòng 2 anh Trung tháng này sao rồi", "điện mới 456, nước mới 34"],
+     lambda rs, svc, ct: nhap_chi_so(rs[-1]) == {("P2", "dien", 456), ("P2", "nuoc", 34)}),
+    ("nhớ lượt trước: thêm số nước", nha_tro_nuoc_khoi,
+     ["điện phòng 2 là 456", "nước nữa, 34"],
+     lambda rs, svc, ct: ("P2", "dien", 456) in nhap_chi_so(rs[0]) and ("P2", "nuoc", 34) in nhap_chi_so(rs[1])),
+    ("xin hóa đơn khi số chưa duyệt", nha_tro_nuoc_khoi,
+     ["phòng 2 điện mới 456, nước mới 34", "xin hóa đơn thanh toán phòng 2"],
+     lambda rs, svc, ct: "duyệt" in rs[-1]["tra_loi"].lower() and not co_loai_nhap(rs[-1], "lap_hoa_don")),
+    ("xin hóa đơn khi đã duyệt", nha_tro_nuoc_khoi,
+     ["phòng 2 điện mới 456, nước mới 34", "@duyet", "xin hóa đơn thanh toán phòng 2"],
+     lambda rs, svc, ct: co_loai_nhap(rs[-1], "lap_hoa_don")),
+    ("hỏi dữ liệu: chốt số chưa", nha_tro_co_du_lieu,
+     ["phòng 3 chốt số điện tháng này chưa?"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and not rs[-1]["ban_nhap"]),
+    ("hỏi dữ liệu: điện tháng trước", nha_tro_co_du_lieu,
+     ["tháng trước phòng 2 dùng bao nhiêu số điện?"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "58")),
+    ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
+     ["ai còn nợ tiền vậy?"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),
+    ("nhớ phòng ở lượt trước khi nhắc nợ", nha_tro_co_du_lieu,
+     ["phòng 5 còn nợ bao nhiêu?", "soạn tin nhắc phòng đó đóng tiền giúp"],
+     lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "500.000") and "/hoa-don?t=" in rs[-1]["tra_loi"]),
+]
+
+
+def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
+    config.MODEL_CHAT = model
+    config.BUDGET_USD, config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
+    import boto3
+
+    rt = boto3.client("bedrock-runtime", region_name="us-east-1")
+    dat, tong_ms = 0, 0.0
+    print(f"\n=== {model} ===")
+    for ten, dung, luot, cham in KICH_BAN:
+        store = MemoryStore()
+        svc = Service(store)
+        ct = dung(svc)
+        agent = Agent(svc, AI(store, client=rt))
+        rs = []
+        t0 = time.perf_counter()
+        loi = None
+        try:
+            for msg in luot:
+                if msg == "@duyet":
+                    duyet_het(svc, ct)
+                    continue
+                rs.append(agent.chay(ct, msg))
+            ok = bool(cham(rs, svc, ct))
+        except Exception as e:  # noqa: BLE001
+            ok, loi = False, f"{type(e).__name__}: {e}"
+        ms = (time.perf_counter() - t0) * 1000
+        tong_ms += ms
+        dat += ok
+        print(f"  [{'ĐẠT' if ok else 'SAI'}] {ten} ({ms / 1000:.1f}s)" + (f" — {loi}" if loi else ""))
+        if chi_tiet or not ok:
+            for m, r in zip([x for x in luot if x != "@duyet"], rs):
+                print(f"      > {m}\n        tool={r['tool']} nháp={[n['mo_ta'] for n in r['ban_nhap']]}")
+                print("        " + r["tra_loi"].replace("\n", "\n        ")[:600])
+    return dat, len(KICH_BAN), tong_ms
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--models", nargs="*", default=MAC_DINH)
+    ap.add_argument("--chi-tiet", action="store_true", help="in câu trả lời của mọi kịch bản (mặc định chỉ in kịch bản sai)")
+    a = ap.parse_args()
+    tong = []
+    for m in a.models:
+        dat, n, ms = chay(m, a.chi_tiet)
+        tong.append(f"{m}: đạt {dat}/{n} · trung bình {ms / n / 1000:.1f}s mỗi kịch bản")
+    print("\n===== TỔNG KẾT =====\n" + "\n".join(tong))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

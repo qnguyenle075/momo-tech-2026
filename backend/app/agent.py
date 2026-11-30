@@ -25,8 +25,10 @@ MAX_VONG = 6
 MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc đã làm mỗi lượt)
 
 # Câu khẳng định đã thay đổi dữ liệu. Nếu xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa.
+# Câu nói đã làm / HỨA sẽ làm một thay đổi. Xuất hiện mà lượt này không có bản nháp nào → mô hình đang bịa
+# (lỗi thật 30/11: "Tôi sẽ ghi lại và lập hóa đơn ngay" nhưng không gọi tool nào).
 _NOI_DA_LAM = re.compile(
-    r"(đã|vừa)\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
+    r"(đã|vừa|sẽ|để\s+(em|tôi|mình))\s+(được\s+)?(ghi|tạo|trừ|cộng|cập nhật|thêm|lập|lưu|điều chỉnh|thiết lập|ghi nhận)", re.I
 )
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
@@ -34,9 +36,10 @@ _LO_NOI_BO = re.compile(
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc)\b", re.I
 )
 NHAC_CHUA_GOI_TOOL = (
-    "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã thực hiện "
-    "thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Hãy gọi đúng tool ngay bây giờ. Nếu thiếu thông tin "
-    "thì hỏi lại chủ trọ MỘT câu ngắn, tự nhiên, bằng tiếng Việt. Tuyệt đối không nhắc tới 'tool', tên hàm hay hệ thống."
+    "(Hệ thống — thông báo nội bộ, KHÔNG nhắc lại hay giải thích với chủ trọ) Câu trả lời vừa rồi nói đã làm hoặc SẼ làm "
+    "một thay đổi nhưng chưa gọi tool nào nên chưa có gì được lưu. Gọi đúng tool NGAY BÂY GIỜ, dùng mọi con số chủ trọ đã "
+    "đưa (kể cả ở các lượt trước trong hội thoại, vd 'điện mới 456, nước mới 34' → ghi_chi_so cho từng số). Chỉ khi thật "
+    "sự thiếu số nào thì hỏi lại đúng số đó, MỘT câu ngắn. Tuyệt đối không nhắc tới 'tool', tên hàm hay hệ thống."
 )
 
 
@@ -142,8 +145,13 @@ QUY TẮC BẮT BUỘC:
 14. Chủ trọ nói thông tin đã có ("có rồi mà", "nhập rồi"…): KHÔNG lặp lại câu cũ. Gọi xem_phong để kiểm tra, rồi nói rõ
    hệ thống đang có gì và thiếu gì. Nếu thứ đó đang nằm trong bản nháp CHƯA duyệt thì nhắc chủ trọ vào Chờ duyệt bấm Duyệt.
    Nếu thật sự chưa có thì xin lại đúng con số còn thiếu (vd "chỉ số nước lúc bắt đầu của P2") và tạo bản nháp ngay khi được cho.
-15. Một tin nhắn có nhiều số (vd "điện mới 456, nước mới 34") thì gọi tool cho TỪNG số. Thiếu chỉ số đầu của loại nào thì
+15. Số chủ trọ gọi là "mới", "hiện tại", "tháng này", "bây giờ" = chỉ số KỲ NÀY → gọi ghi_chi_so NGAY với số đó.
+   Mốc để trừ (chỉ số đầu hoặc số chốt kỳ trước) đã có sẵn trong SỔ TRỌ: KHÔNG bao giờ hỏi "lần chốt cuối" nếu sổ đã có mốc.
+   Một tin nhắn có nhiều số (vd "điện mới 456, nước mới 34") thì gọi tool cho TỪNG số. Thiếu chỉ số đầu của loại nào thì
    vẫn ghi các loại khác, chỉ hỏi phần thiếu. Chủ trọ cho cả chỉ số đầu và chỉ số mới thì tạo cả hai bản nháp.
+16. Chủ trọ xin hóa đơn / lập hóa đơn: hóa đơn chỉ lập được khi chỉ số kỳ này ĐÃ DUYỆT. Nếu số kỳ này đang nằm trong
+   bản nháp chưa duyệt thì nói rõ "anh/chị duyệt chỉ số ở Chờ duyệt trước, rồi em lập hóa đơn"; nếu chưa có số thì
+   hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay.
 
 {ngu_canh.anh_chup(svc, ct)}"""
 

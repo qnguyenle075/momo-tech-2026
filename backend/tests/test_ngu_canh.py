@@ -19,7 +19,7 @@ def test_system_prompt_co_so_tro_hien_tai(ctx):
     call(app, "POST", "/api/chat", {"text": "phòng 2 chốt số chưa"}, tok)
     sp = _system(bedrock)
     assert "SỔ TRỌ HIỆN TẠI" in sp
-    assert "P2: Trần Thị Bình" in sp and "điện kỳ trước 12180, kỳ này chưa chốt" in sp
+    assert "P2: Trần Thị Bình" in sp and "điện: mốc 12180 (số chốt tháng 10/2026, đã đủ để tính) → số mới kỳ này CHƯA CÓ" in sp
     assert "còn nợ 2.873.000đ" in sp  # nợ từng phòng, không bắt mô hình tự cộng
     assert "Bảng giá: phòng 2.500.000đ/tháng; điện 3.500đ/số; nước 100.000đ/người" in sp and "Wifi 50.000đ/phòng" in sp
     assert "chưa lập được hóa đơn kỳ này: chưa có chỉ số điện" in sp  # biết vì sao chưa lập được
@@ -67,7 +67,7 @@ def test_thay_ca_nuoc_va_chi_so_dau_con_thieu(ctx):
     bedrock.them(goi_tool("xem_phong", {"phong": "P2"}), tra_loi("P2 đã có chỉ số đầu điện 245, còn thiếu chỉ số đầu nước."))
     call(app, "POST", "/api/chat", {"text": "có rồi mà"}, tok)
     sp = _system(bedrock, -2)
-    assert "điện kỳ trước 245, kỳ này chưa chốt" in sp and "nước kỳ trước CHƯA CÓ chỉ số đầu" in sp
+    assert "điện: mốc 245 (chỉ số đầu, đã đủ để tính) → số mới kỳ này CHƯA CÓ" in sp and "nước: mốc CHƯA CÓ (cần chỉ số đầu)" in sp
     assert "nước 15.000đ/khối (theo đồng hồ" in sp
     kq = _tool_kq(bedrock)
     assert kq["chi_so_dau_da_nhap"]["dien"] == 245 and kq["chi_so_dau_da_nhap"]["nuoc"] is None
@@ -145,3 +145,22 @@ def test_khong_lo_ghi_chu_noi_bo(ctx):
     bedrock.them(tra_loi("Theo SỔ TRỌ HIỆN TẠI thì P2 nợ."))
     _, r = call(app, "POST", "/api/chat", {"text": "ai nợ"}, tok)
     assert "SỔ TRỌ" not in r["tra_loi"]
+
+
+def test_hua_se_ghi_ma_khong_goi_tool_thi_bi_bat_lam(ctx):
+    """Lỗi thật 30/11: 'Tôi sẽ ghi lại và lập hóa đơn ngay' nhưng không gọi tool → số 456/34 không được ghi."""
+    app, bedrock = ctx
+    tok = _nha_tro_nuoc_theo_khoi(app, bedrock)
+    bedrock.them(goi_tool("cap_nhat_phong", {"phong": "P2", "chi_so_dau_nuoc": 15}), tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "nước đầu phòng 2 là 15"}, tok)
+    duyet_het(app, tok)
+    bedrock.them(
+        tra_loi("Bạn vừa cho biết điện mới 456, nước mới 34. Tôi sẽ ghi lại và lập hóa đơn ngay."),  # hứa suông
+        goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": 456}),
+        goi_tool("ghi_chi_so", {"phong": "P2", "loai": "nuoc", "gia_tri": 34}),
+        tra_loi("Đã tạo 2 bản nháp chỉ số cho P2, anh duyệt giúp em."),
+    )
+    _, r = call(app, "POST", "/api/chat", {"text": "phòng 2 điện mới 456, nước mới 34"}, tok)
+    assert sorted((n["payload"]["loai"], n["payload"]["gia_tri"]) for n in r["ban_nhap"]) == [("dien", 456), ("nuoc", 34)]
+    nhac = bedrock.calls[-3]["messages"][-1]["content"][0]["text"]
+    assert nhac.startswith("(Hệ thống") and "lượt trước" in nhac

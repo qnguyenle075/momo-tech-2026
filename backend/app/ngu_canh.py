@@ -53,14 +53,27 @@ def du_kien_hoa_don(svc: Service, ct: str, ky: str, ma: str) -> dict:
     return {"tinh_duoc": True, "tong": hd.tong, "dong": [{"mo_ta": d.mo_ta, "thanh_tien": d.thanh_tien} for d in hd.dong]}
 
 
+def _nguon_moc(svc: Service, ct: str, ky: str, ma: str, loai: str) -> str:
+    """Mốc lấy từ kỳ nào: 'chốt tháng X' hoặc 'chỉ số đầu' (phòng mới) — để mô hình không hỏi lại 'lần chốt cuối'."""
+    k = ky
+    for _ in range(24):
+        k = K.ky_truoc(k)
+        if svc.chi_so(ct, k, ma, loai) is not None:
+            return f"số chốt {K.ten_ky(k)}"
+    return "chỉ số đầu"
+
+
 def _dong_chi_so(svc: Service, ct: str, ky: str, ma: str, loai: str) -> str:
     moc = svc.moc_truoc(ct, ky, ma, loai)
     nay = svc.chi_so(ct, ky, ma, loai)
     ten = TEN_LOAI[loai]
-    moc_s = f"{moc}" if moc is not None else "CHƯA CÓ chỉ số đầu"
+    if moc is None:
+        moc_s = "mốc CHƯA CÓ (cần chỉ số đầu)"
+    else:
+        moc_s = f"mốc {moc} ({_nguon_moc(svc, ct, ky, ma, loai)}, đã đủ để tính)"
     if nay is None:
-        return f"{ten} kỳ trước {moc_s}, kỳ này chưa chốt"
-    return f"{ten} kỳ trước {moc_s}, kỳ này {nay}" + (f" (dùng {nay - moc})" if moc is not None else "")
+        return f"{ten}: {moc_s} → số mới kỳ này CHƯA CÓ"
+    return f"{ten}: {moc_s} → số mới kỳ này {nay}" + (f" (dùng {nay - moc})" if moc is not None else "")
 
 
 def anh_chup(svc: Service, ct: str) -> str:
