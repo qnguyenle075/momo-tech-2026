@@ -32,8 +32,8 @@ export default function TongQuan() {
     <>
       <TieuDe ten={`Kỳ thu ${ky}`} mo_ta={state.nha_tro.ten} />
 
-      {/* Con số trên một tấm giấy (Ink: figures in plain black on a paper-2 well); teal chỉ khi đã thu đủ */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-xl border border-vach bg-mat p-5 md:grid-cols-4">
+      {/* Con số in thẳng trên giấy, ngăn bằng đường kẻ; san hô chỉ khi đã thu xong */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-vach py-5 md:grid-cols-4">
         <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng, cộng mọi kỳ` : "Không ai nợ"} />
         <Stat label={`Đã thu ${ky}`} value={vnd(t.daThu)} hint={t.phaiThu ? `Trên ${vnd(t.phaiThu)}` : "Chưa lập hóa đơn"} tone={t.phaiThu && t.daThu >= t.phaiThu ? "good" : "default"} />
         <Stat label="Đã lập hóa đơn" value={`${t.daLap}/${t.dangO}`} hint={`Đã chốt số ${t.daChot}/${t.dangO} phòng`} />
@@ -42,12 +42,15 @@ export default function TongQuan() {
 
       <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <section className="min-w-0">
-          <h2 className="mb-3 font-bien text-2xl">Sổ phòng {ky}</h2>
-          <DayPhong state={state} />
+          {/* Dấu ấn của màn hình: sổ phòng in trên một tờ giấy cotton */}
+          <div className="giay-cotton-phang px-4 pb-2 pt-5 sm:px-6">
+            <h2 className="mb-4 font-bien text-2xl">Sổ phòng {ky}</h2>
+            <DayPhong state={state} />
+          </div>
         </section>
 
         <section className="min-w-0">
-          <h2 className="mb-3 font-bien text-2xl">Việc cần làm</h2>
+          <h2 className="mb-4 mt-5 font-bien text-2xl">Việc cần làm</h2>
           {viec.length === 0 ? (
             <p className="border-t border-muc pt-3 text-muc-2">Không còn việc gì. Tiền đã thu đủ, số đã chốt.</p>
           ) : (

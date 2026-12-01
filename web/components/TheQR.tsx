@@ -42,7 +42,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
     <div className="mt-3 flex gap-3 border-t border-vach pt-3">
       <div className="w-32 shrink-0">
         {conLai <= 0 ? (
-          <div className="grid aspect-square place-items-center rounded-md bg-xanh-nen text-center text-sm font-medium text-xanh">Đã thu đủ</div>
+          <div className="grid aspect-square place-items-center rounded-md bg-mat text-center text-sm font-medium text-da-thu">Đã thu đủ</div>
         ) : !nh ? (
           <div className="grid aspect-square place-items-center rounded-md bg-mat p-2 text-center text-xs text-muc-2">
             Chưa cài tài khoản nhận tiền.{" "}

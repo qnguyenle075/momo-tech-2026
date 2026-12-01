@@ -46,9 +46,10 @@ function Khung({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1">
       {/* Máy tính: cột điều hướng nền trung tính; xanh biển số chỉ cho logo và mục đang mở */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-vach bg-mat lg:flex">
+      {/* Coral: thanh bên là mặt bàn nỉ; mục đang mở là một thẻ cotton đặt trên bàn */}
+      <aside className="ban sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-vach lg:flex">
         <div className="px-5 pb-5 pt-6">
-          <Logo className="text-2xl" />
+          <Logo className="text-[1.6rem]" />
           <p className="mt-4 line-clamp-2 font-semibold leading-snug">{state.nha_tro.ten}</p>
           <p className="text-sm text-muc-2">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
           {state.nha_tro.thu_nghiem && <p className="mt-1 text-xs text-muc-3">Tài khoản thử nghiệm, dữ liệu giả</p>}
@@ -63,7 +64,7 @@ function Khung({ children }: { children: ReactNode }) {
                 className={cn(
                   // Ink: trạng thái là nền nhạt, cùng một độ đậm chữ; không tô màu chính cho mục điều hướng
                   "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-medium",
-                  mo ? "bg-giay text-muc ring-1 ring-inset ring-vach" : "text-muc-2 hover:bg-mat-2 hover:text-muc",
+                  mo ? "giay-cotton-phang text-in" : "text-muc-2 transition-colors duration-[120ms] hover:bg-mat-2/70 hover:text-muc",
                 )}
               >
                 <m.icon className="h-[18px] w-[18px]" />

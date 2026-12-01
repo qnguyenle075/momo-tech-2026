@@ -28,16 +28,19 @@ export default function BatDau() {
     }
   }
 
-  const input = "w-full rounded-xl border-0 bg-giay px-3.5 py-2.5 ring-1 ring-inset ring-vach-dam placeholder:text-muc-3 focus:ring-2 focus:ring-bien-600 outline-none";
+  // Coral: ô nhập cao 48px, bo 6px, viền mực mờ 1px không đổi bề dày; focus là viền ngoài (base.css), không đổi viền
+  const input = "min-h-12 w-full rounded-[6px] border border-vach-dam bg-cotton px-3.5 text-base text-in placeholder:text-muc-3";
 
   return (
     <div className="max-w-md">
-      <div className="flex gap-1 text-sm">
+      {/* rãnh ép vào giấy, thẻ cotton chạy tới lựa chọn */}
+      <div className="ranh inline-flex gap-1 p-1 text-sm">
         {(["dang-nhap", "dang-ky"] as const).map((f) => (
           <button
             key={f}
+            type="button"
             onClick={() => setMoForm(f)}
-            className={cn("rounded-lg px-3 py-1.5 font-medium", moForm === f ? "bg-muc text-tren-bien" : "text-muc-2 hover:bg-giay")}
+            className={cn("rounded-[8px] px-3.5 py-1.5 font-medium", moForm === f ? "nut-cotton text-in" : "text-muc-2 transition-colors duration-[120ms] hover:text-muc")}
           >
             {f === "dang-nhap" ? "Đăng nhập" : "Đăng ký"}
           </button>
@@ -45,7 +48,7 @@ export default function BatDau() {
       </div>
 
       <form
-        className="mt-3 space-y-2.5 rounded-2xl bg-giay/80 p-4 shadow-sm ring-1 ring-muc/5"
+        className="giay-cotton mt-4 space-y-3 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           chay(() =>
@@ -56,17 +59,18 @@ export default function BatDau() {
           );
         }}
       >
-        {moForm === "dang-ky" && <input className={input} placeholder="Tên nhà trọ" value={tenNha} onChange={(e) => setTenNha(e.target.value)} />}
-        <input className={input} placeholder="Tên đăng nhập" autoComplete="username" value={tenDn} onChange={(e) => setTenDn(e.target.value)} />
+        {moForm === "dang-ky" && <input className={input} aria-label="Tên nhà trọ" placeholder="Tên nhà trọ" value={tenNha} onChange={(e) => setTenNha(e.target.value)} />}
+        <input className={input} aria-label="Tên đăng nhập" placeholder="Tên đăng nhập" autoComplete="username" value={tenDn} onChange={(e) => setTenDn(e.target.value)} />
         <input
           className={input}
+          aria-label="Mật khẩu"
           placeholder="Mật khẩu (ít nhất 8 ký tự)"
           type="password"
           autoComplete={moForm === "dang-ky" ? "new-password" : "current-password"}
           value={mk}
           onChange={(e) => setMk(e.target.value)}
         />
-        <Button type="submit" variant="dark" className="w-full" disabled={dangTai}>
+        <Button type="submit" variant="dark" size="lg" className="w-full" disabled={dangTai}>
           {dangTai && <LoaderCircle className="h-4 w-4 animate-spin" />}
           {moForm === "dang-ky" ? "Đăng ký" : "Đăng nhập"}
         </Button>

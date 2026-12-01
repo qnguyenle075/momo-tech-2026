@@ -36,12 +36,13 @@ export default function HoaDon() {
     <>
       <TieuDe ten="Hóa đơn" mo_ta="Sổ thu tiền theo từng kỳ" />
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      {/* Rãnh ép vào giấy, thẻ cotton chạy tới kỳ đang chọn (Coral) */}
+      <div className="ranh inline-flex max-w-full gap-1 overflow-x-auto p-1">
         {kys.map((k) => (
           <button
             key={k}
             onClick={() => setChon(k)}
-            className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium", ky === k ? "bg-muc text-tren-bien" : "bg-mat-2 text-muc-2 hover:bg-vach")}
+            className={cn("whitespace-nowrap rounded-[8px] px-3.5 py-1.5 text-sm font-medium", ky === k ? "nut-cotton text-in" : "text-muc-2 transition-colors duration-[120ms] hover:text-muc")}
           >
             {tenKy(k)}
           </button>

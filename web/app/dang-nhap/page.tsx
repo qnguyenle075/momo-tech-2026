@@ -5,14 +5,14 @@ import { Logo } from "@/components/ui";
 export default function DangNhap() {
   return (
     <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="hidden flex-col justify-between bg-bien-700 p-10 text-tren-bien lg:flex">
+      <section className="hidden flex-col justify-between bg-bang p-10 text-chu-bang lg:flex">
         <Link href="/">
           <Logo sang />
         </Link>
         <p className="max-w-md font-bien text-5xl font-semibold leading-[1.05]">Sổ thu tiền trọ của bạn, có người ghi hộ.</p>
         <p className="text-sm text-bien-100">Bài dự thi MoMo Tech Contest 2026</p>
       </section>
-      <section className="flex flex-col px-5 py-8 sm:px-10">
+      <section className="ban flex flex-col px-5 py-8 sm:px-10">
         <Link href="/" className="lg:hidden">
           <Logo />
         </Link>

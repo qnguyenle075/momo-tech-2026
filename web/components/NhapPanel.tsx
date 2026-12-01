@@ -80,8 +80,8 @@ export default function NhapPanel({
 
   const theQR =
     vuaLap.length > 0 ? (
-      <div className="mb-4 rounded-lg border-l-4 border-xanh bg-xanh-nen/60 p-3">
-        <p className="font-semibold text-xanh">
+      <div className="giay-cotton-phang mb-4 p-4">
+        <p className="font-semibold text-in">
           Đã lập {vuaLap.length} hóa đơn. Mã QR để gửi người thuê:
         </p>
         <div className="grid gap-x-3 sm:grid-cols-2">

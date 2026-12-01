@@ -1,60 +1,60 @@
-/* Hallmark · shape: app screen · genre: editorial · theme: Ink (deal 3/3, seed tool-small-vietnamese-landlords-ccbf·464513f3·2026-12-01·r0) · redesign: full
- * nav: kept shell (sidebar on desktop, top bar and bottom tabs on phone), restyled flat paper · signature: the room ledger, a ruled list of rooms with state pills · states: loading, empty, error, full · ink: paper
- * axes: light/grotesk-sans/chromatic-teal · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: S, a ledger could be any tool; it carries this one's own rows (room, tenant, meter, paid or not) and the meter in mono */
-/* Hallmark · waive 22 · ink and greys at zero chroma · a landlord's ledger is printed in plain black, the theme's notice-board ink */
+/* Hallmark · shape: app screens + Desk landing · genre: modern-minimal · theme: Coral (deal 1/3, seed tool-small-vietnamese-landlords-ccbf·464513f3·2026-12-01·r0, genre modern-minimal) · redesign: full
+ * hero: Desk (the landlord's paperwork on a felt desk) · nav: kept shell, desk sidebar with the open page as a letterpress card · footer: two plain lines · imagery: the product (captures) and built stationery · signature: the invoice on cotton with "Đã thu" pressed in coral
+ * faces: Hanken Grotesk for General Sans (no Vietnamese glyphs), Geist Mono for figures · states: loading, empty, error, full
+ * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: R, stationery everywhere would turn into a toy; cotton only where a record lives (invoice, ledger, cards), screens stay plain paper */
 @import "tailwindcss";
 @import "./tokens.css" layer(theme);
 @import "./base.css" layer(base);
 
-/* Tên lớp cũ của dự án (giay, muc, bien...) trỏ vào token của Ink: mọi màn hình đổi hệ màu mà không đổi tên lớp.
-   Ink: giấy trắng, mực không sắc, một teal chỉ nghĩa là "đã vào" (đã thu, tiền về); không màu thứ hai, chưa thu là viền rỗng. */
+/* Tên lớp cũ của dự án trỏ vào token Coral. Coral: giấy xám ấm; mực ấm; san hô CHỈ cho con dấu "Đã thu" ép vào giấy,
+   gạch chân link và viền focus; trạng thái khác là viền mực; đỏ chỉ cho lỗi thật. */
 @theme inline {
-  --font-sans: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
-  --font-bien: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif; /* tiêu đề, con số lớn: Epilogue 700 */
-  --font-so: var(--font-plex-mono), ui-monospace, monospace; /* chỉ số đồng hồ: con số so theo cột */
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-bien: var(--font-hanken), ui-sans-serif, system-ui, sans-serif; /* tiêu đề, con số lớn: 600 */
+  --font-so: var(--font-geist-mono), ui-monospace, monospace; /* con số theo cột: chỉ số đồng hồ, tiền trong bảng */
 
   --color-giay: var(--color-paper);
   --color-mat: var(--color-paper-2);
   --color-mat-2: var(--color-paper-3);
   --color-vach: var(--color-rule);
-  --color-vach-nhat: var(--color-rule-2);
-  --color-vach-dam: var(--color-field-edge);
+  --color-vach-nhat: var(--color-rule);
+  --color-vach-dam: var(--color-muted);
   --color-muc: var(--color-ink);
   --color-muc-2: var(--color-ink-2);
   --color-muc-3: var(--color-muted);
 
-  /* "bien" từng là xanh biển số; trong Ink nút chính và mục đang chọn là mực */
+  --color-cotton: var(--color-cotton);
+  --color-ban: var(--color-desk);
+  --color-in: var(--color-print);
+  --color-bang: var(--color-board);
+  --color-chu-bang: var(--color-board-type);
+  --color-da-thu: var(--color-paid);
+  --color-san-ho: var(--color-accent-2);
+
+  /* "bien" từng là xanh biển số; trong Coral nút chính là tấm mực (board) */
   --color-bien-50: var(--color-paper-2);
   --color-bien-100: var(--color-paper-3);
   --color-bien-200: var(--color-rule);
-  --color-bien-600: var(--color-ink);
-  --color-bien-700: var(--color-ink);
+  --color-bien-600: var(--color-board);
+  --color-bien-700: var(--color-board);
   --color-bien-800: var(--color-ink-2);
   --color-bien-900: var(--color-ink);
-  --color-tren-bien: var(--color-accent-ink);
+  --color-tren-bien: var(--color-board-type);
 
-  /* trạng thái: teal = đã vào; lỗi thật mới dùng màu lỗi; chờ / chưa = mực và viền */
-  --color-xanh: var(--color-accent-soft-ink);
-  --color-xanh-nen: var(--color-accent-soft);
-  --color-teal: var(--color-accent);
+  --color-xanh: var(--color-paid);
+  --color-xanh-nen: var(--color-cotton);
+  --color-teal: var(--color-paid);
   --color-dau: var(--color-error);
   --color-dau-nen: var(--color-paper-2);
   --color-vang: var(--color-ink-2);
   --color-vang-nen: var(--color-paper-2);
-  --color-vang-vien: var(--color-rule);
-  --color-cua: var(--color-paper-2);
+  --color-vang-vien: var(--color-rule-2);
+  --color-cua: var(--color-cotton);
   --color-cong-to: var(--color-ink);
 }
 
-:root {
-  --color-field-edge: oklch(62% 0 0); /* viền ô nhập: 3:1 trên giấy */
-  --font-display: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-display);
-  --font-outlier: var(--font-plex-mono), ui-monospace, monospace;
-}
-
-/* Tiêu đề Ink: Epilogue 700, siết chữ, viết thường có hoa đầu. Tiêu đề trong ứng dụng không bị giới hạn bề rộng. */
+/* Tiêu đề Coral: 600, siết chữ, viết thường có hoa đầu. Trong ứng dụng không giới hạn bề rộng tiêu đề. */
 .font-bien {
   font-weight: var(--display-weight);
   letter-spacing: var(--tracking-display);
@@ -65,17 +65,87 @@ h3 {
   max-width: none;
 }
 
-/* Liên kết trong nội dung: mực 600 gạch chân, chuyển teal khi trỏ */
+/* Mặt bàn nỉ, sáng từ bên trái */
+.ban {
+  background-color: var(--color-desk);
+  background-image: radial-gradient(90% 120% at 0% 30%, var(--color-cotton), transparent 62%), var(--tex-desk);
+}
+
+/* Tờ giấy cotton: mép sáng trên-trái, mép tối dưới-phải, bóng đổ sang phải. Chỉ dùng nơi có một bản ghi (hóa đơn, sổ, thẻ). */
+.giay-cotton {
+  background-color: var(--color-cotton);
+  background-image: linear-gradient(100deg, var(--color-cotton), transparent 45%), var(--tex-cotton);
+  color: var(--color-print);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+  border-radius: var(--radius-stock);
+}
+/* Giấy cotton nằm phẳng trong màn hình làm việc: mép giấy, bóng rất nhẹ */
+.giay-cotton-phang {
+  background-color: var(--color-cotton);
+  background-image: linear-gradient(100deg, var(--color-cotton), transparent 45%), var(--tex-cotton);
+  color: var(--color-print);
+  box-shadow: var(--edge-stock);
+  border-radius: var(--radius-stock);
+}
+
+/* Nút: thẻ in nổi. Thẻ mực (chính) và thẻ cotton (phụ); trỏ vào thì nhấc 1px, bấm thì ấn xuống. */
+.nut-the {
+  transition-property: transform, box-shadow, background-color;
+  transition-duration: var(--dur-short);
+  transition-timing-function: var(--ease-out);
+}
+.nut-the:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.nut-the:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.nut-muc {
+  background: var(--color-board);
+  color: var(--color-board-type);
+  text-shadow: 0 -0.75px 0 var(--color-ink);
+  box-shadow: var(--cast-stock);
+}
+.nut-muc:hover:not(:disabled) {
+  box-shadow: var(--cast-stock-lift);
+}
+.nut-cotton {
+  background-color: var(--color-cotton);
+  background-image: var(--tex-cotton);
+  color: var(--color-print);
+  text-shadow: 0.5px 0.75px 0 var(--color-cotton);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+}
+.nut-cotton:hover:not(:disabled) {
+  box-shadow: var(--edge-stock), var(--cast-stock-lift);
+}
+
+/* Rãnh ép vào giấy (chọn 2 đến 4 lựa chọn, ví dụ các kỳ hóa đơn) */
+.ranh {
+  box-shadow: var(--press-groove);
+  border-radius: 12px;
+  background: var(--color-paper-2);
+}
+
+/* Con dấu "Đã thu": chữ 600 màu san hô ép vào giấy (bộ lọc SVG #ep-muc trong layout.tsx), nghiêng vài độ */
+.dau-ep {
+  display: inline-block;
+  color: var(--color-paid);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transform: rotate(-4deg);
+  filter: url(#ep-muc);
+}
+
+/* Liên kết: gạch chân chuyển san hô khi trỏ */
 a.underline:hover {
-  text-decoration-color: var(--color-accent);
+  text-decoration-color: var(--color-accent-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .nut-the:hover:not(:disabled),
+  .nut-the:active:not(:disabled) {
+    transform: none;
   }
 }

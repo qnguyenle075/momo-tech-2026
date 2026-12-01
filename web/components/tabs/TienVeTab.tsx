@@ -231,7 +231,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
               <li key={g.id} className="flex items-start gap-3 px-1 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold tabular-nums text-xanh">+{vnd(g.so_tien)}</p>
+                    <p className="font-so font-medium tabular-nums">+{vnd(g.so_tien)}</p>
                     <TrangThaiGD g={g} />
                   </div>
                   <p className="truncate text-sm text-muc-2">“{g.noi_dung}”</p>

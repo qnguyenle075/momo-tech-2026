@@ -53,16 +53,20 @@ function ChiTiet() {
         <ArrowLeft className="h-4 w-4" /> Hóa đơn
       </Link>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+      {/* Dấu ấn: tờ hóa đơn bằng giấy cotton đặt trên mặt bàn, con dấu "Đã thu" ép mực san hô */}
+      <div className="ban grid grid-cols-1 gap-8 rounded-xl p-4 sm:p-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         {/* Tờ hóa đơn */}
-        <article className="relative rounded-xl border border-vach bg-giay p-5 sm:p-7">
-          <ConDau trangThai={h.trang_thai} className="absolute right-4 top-4 scale-125" />
-          <div className="flex items-center gap-3">
-            <PhongTag ma={h.phong} lon />
-            <div>
-              <p className="font-bien text-3xl font-semibold leading-none">{tenKy(h.ky)}</p>
-              <p className="mt-1 text-muc-2">{h.ten_nguoi_thue}</p>
+        <article className="giay-cotton relative p-6 sm:p-9">
+          {/* con dấu nằm cùng hàng với tiêu đề, xuống dòng khi hẹp: không bao giờ đè lên chữ */}
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="flex items-center gap-3">
+              <PhongTag ma={h.phong} lon />
+              <div>
+                <p className="whitespace-nowrap font-bien text-[1.6rem] font-semibold leading-none sm:text-3xl">{tenKy(h.ky)}</p>
+                <p className="mt-1 text-muc-2">{h.ten_nguoi_thue}</p>
+              </div>
             </div>
+            <ConDau trangThai={h.trang_thai} lon className="mt-1" />
           </div>
 
           <table className="mt-6 w-full text-[15px]">
@@ -78,7 +82,7 @@ function ChiTiet() {
                 <td className="pt-3 text-right font-bien text-2xl font-semibold tabular-nums">{vnd(h.tong)}</td>
               </tr>
               {h.da_thu > 0 && (
-                <tr className="text-xanh">
+                <tr className="text-muc-2">
                   <td className="py-1">Đã thu</td>
                   <td className="py-1 text-right tabular-nums">−{vnd(h.da_thu)}</td>
                 </tr>

@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Epilogue, IBM_Plex_Mono } from "next/font/google";
+import { Geist_Mono, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
 
-// Theme Ink (Hallmark): Epilogue 700 cho tiêu đề và con số lớn, 400 cho nội dung; IBM Plex Mono chỉ cho chỉ số đồng hồ
-const font = Epilogue({
-  variable: "--font-epilogue",
+// Theme Coral (Hallmark): General Sans không có chữ tiếng Việt nên dùng Hanken Grotesk (400, 500, 600);
+// Geist Mono cho con số theo cột (chỉ số đồng hồ, tiền trong bảng)
+const font = Hanken_Grotesk({
+  variable: "--font-hanken",
   subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
 });
-const so = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
+const so = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["vietnamese", "latin"],
   weight: ["400", "500"],
 });
@@ -19,12 +20,30 @@ export const metadata: Metadata = {
   description: "Chụp công tơ, nhắn một câu: lập hóa đơn, gửi mã QR, đối soát tiền về cho chủ trọ.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fdfdfc" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f4f1ee" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className={`${font.variable} ${so.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-giay text-muc">{children}</body>
+      <body className="flex min-h-full flex-col bg-giay text-muc">
+        {/* Bộ lọc "ép mực" cho con dấu Đã thu: đẩy một bờ tối vào nét chữ, mực loang không đều */}
+        <svg aria-hidden="true" width="0" height="0" className="absolute">
+          <filter id="ep-muc">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="nhieu" />
+            <feColorMatrix in="nhieu" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.35" result="loang" />
+            <feComposite in="SourceGraphic" in2="loang" operator="in" result="muc" />
+            <feOffset in="SourceAlpha" dx="0.6" dy="0.8" result="lech" />
+            <feComposite in="SourceAlpha" in2="lech" operator="out" result="bo" />
+            <feFlood floodOpacity="0.28" result="toi" />
+            <feComposite in="toi" in2="bo" operator="in" result="bo-toi" />
+            <feMerge>
+              <feMergeNode in="muc" />
+              <feMergeNode in="bo-toi" />
+            </feMerge>
+          </filter>
+        </svg>
+        {children}
+      </body>
     </html>
   );
 }
