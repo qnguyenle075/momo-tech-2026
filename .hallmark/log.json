@@ -1,5 +1,56 @@
 [
  {
+  "shape": "Desk landing + three-panel month",
+  "theme": "coral",
+  "axes": "light/grotesk-sans/warm",
+  "hero": "Desk",
+  "nav": "wordmark and one link",
+  "footer": "wordmark and one line",
+  "imagery": "real meter photo, product captures, built chat and ledger",
+  "photos": 0,
+  "entry": "landing refresh",
+  "fingerprint": "coral-desk-meter-month",
+  "sections": [
+   "hero",
+   "mot-thang",
+   "nhan-nhu-nhan-tin",
+   "tong-quan-capture",
+   "tien-ve",
+   "board-an-toan",
+   "footer"
+  ],
+  "signature": "invoice on cotton with Đã thu pressed in coral; meter photo to draft to tenant QR",
+  "waived": [],
+  "prompt": "chuẩn hóa lại landing page cho hấp dẫn hơn",
+  "date": "2026-12-01",
+  "mode": "build"
+ },
+ {
+  "shape": "app screens + Desk landing",
+  "theme": "coral",
+  "axes": "light/grotesk-sans/warm",
+  "hero": "Desk",
+  "nav": "kept shell, desk sidebar",
+  "footer": "two plain lines",
+  "imagery": "product captures + built stationery",
+  "photos": 0,
+  "entry": "redesign",
+  "fingerprint": "coral-desk-invoice-stamp",
+  "sections": [
+   "hero",
+   "nhan-nhu-nhan-tin",
+   "tong-quan-capture",
+   "nguoi-thue-capture",
+   "board-statement",
+   "footer"
+  ],
+  "signature": "invoice on cotton with Đã thu pressed in coral",
+  "waived": [],
+  "prompt": "vẽ lại tất cả các trang cho đẹp hơn",
+  "date": "2026-12-01",
+  "mode": "build"
+ },
+ {
   "mode": "redesign",
   "depth": "full",
   "scope": "site",

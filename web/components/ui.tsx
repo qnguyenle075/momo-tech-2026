@@ -172,7 +172,7 @@ export function Logo({ className, sang }: { className?: string; sang?: boolean }
   return (
     <span className={cn("inline-flex items-center gap-[0.38em] font-bien text-xl leading-none", className)}>
       <DauHinh sang={sang} />
-      Trọ Nhàn
+      TRỌ NHÀN
     </span>
   );
 }
