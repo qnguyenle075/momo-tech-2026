@@ -12,13 +12,14 @@ const VIEC = [
 export default function DangNhap() {
   return (
     <main className="grid flex-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <section className="hidden flex-col justify-between bg-bang px-12 py-12 text-chu-bang lg:flex xl:px-16">
+      <section className="hidden flex-col bg-bang px-12 py-12 text-chu-bang lg:flex xl:px-16">
         <Link href="/">
           <Logo sang className="text-3xl" />
         </Link>
-        <div>
-          <p className="max-w-[16ch] font-bien text-6xl leading-[1.04]">Sổ thu tiền trọ của bạn, có người ghi hộ.</p>
-          <ol className="mt-12 max-w-lg border-t border-chu-bang/25">
+        {/* khối chữ nằm giữa chiều cao, ngang hàng với form bên phải */}
+        <div className="my-auto py-10">
+          <p className="max-w-[16ch] font-bien text-6xl leading-[1.04] 2xl:text-7xl">Sổ thu tiền trọ của bạn, có người ghi hộ.</p>
+          <ol className="mt-12 max-w-lg border-t border-chu-bang/25 2xl:max-w-2xl">
             {VIEC.map(([viec, mo_ta], i) => (
               <li key={viec} className="grid grid-cols-[2.25rem_minmax(0,1fr)] border-b border-chu-bang/25 py-4">
                 <span className="font-bien text-xl">{i + 1}</span>
