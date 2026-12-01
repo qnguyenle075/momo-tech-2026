@@ -14,6 +14,17 @@ def now_vn() -> datetime:
     return datetime.now(VN)
 
 
+# Chủ trọ chốt số và thu tiền CUỐI tháng hoặc ĐẦU tháng sau cho tháng vừa qua (30/11 hay 01/12 đều là thu tiền
+# tháng 11). Ngày 1..NGAY_CUOI_THU_KY_TRUOC của tháng vẫn thuộc kỳ tháng TRƯỚC; từ ngày sau đó là kỳ tháng này.
+NGAY_CUOI_THU_KY_TRUOC = 15
+
+
+def ky_thu(dt: datetime) -> str:
+    """Kỳ đang chốt số / thu tiền tại thời điểm dt: 01/12 → 2026-11; 20/11 → 2026-11; 30/11 → 2026-11."""
+    k = ky_cua(dt)
+    return ky_truoc(k) if dt.day <= NGAY_CUOI_THU_KY_TRUOC else k
+
+
 def ky_cua(dt: datetime) -> str:
     return f"{dt.year:04d}-{dt.month:02d}"
 

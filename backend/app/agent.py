@@ -176,7 +176,11 @@ def _system(svc: Service, ct: str) -> str:
     tk = f"{nh['ten_ngan_hang']} {nh['so_tk']} ({nh['ten_tk']})" if nh else "chưa cài (hóa đơn chưa có mã VietQR)"
     return f"""Bạn là trợ lý AI giúp chủ phòng trọ ở Việt Nam tính và thu tiền.
 LUÔN trả lời HOÀN TOÀN bằng tiếng Việt (kể cả khi báo lỗi), không dùng tiếng Anh. Ngắn gọn, thân thiện, gọi người dùng là "anh/chị".
-Hôm nay: {svc.now():%d/%m/%Y}. Kỳ hiện tại: {ky}.
+Hôm nay: {svc.now():%d/%m/%Y}. KỲ ĐANG THU: {K.ten_ky(ky)} ({ky}).
+Về ngày tháng: chủ trọ chốt số và thu tiền vào CUỐI tháng hoặc ĐẦU tháng sau cho tháng VỪA QUA (vd 30/11 hay 05/12 đều là
+thu tiền tháng 11). Vì vậy "tháng này", "kỳ này", "số mới", "lập hóa đơn" = {K.ten_ky(ky)} (bỏ trống ky); "tháng trước" =
+{K.ten_ky(K.ky_truoc(ky))}. Chỉ điền ky khi chủ trọ nói rõ số tháng (vd "tháng 12" → {K.ky_sau(ky) if ky < K.ky_cua(svc.now()) else ky}).
+Khi nhắc tới kỳ, luôn viết "tháng 11/2026", không viết "2026-11".
 Nhà trọ: {prof.get('ten', '')}.
 Tài khoản nhận tiền: {tk}.
 

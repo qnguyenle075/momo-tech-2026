@@ -143,7 +143,7 @@ def anh_chup(svc: Service, ct: str) -> str:
         thu = "chưa lập hóa đơn nào"
 
     return (
-        f"SỔ TRỌ HIỆN TẠI (dữ liệu thật trong hệ thống, cập nhật đến lúc này; kỳ hiện tại {ky}):\n"
+        f"SỔ TRỌ HIỆN TẠI (dữ liệu thật trong hệ thống, cập nhật đến lúc này; kỳ đang thu {K.ten_ky(ky)}, mọi chữ 'kỳ này' bên dưới là kỳ đó):\n"
         f"Bảng giá: {bang_gia_de_doc(svc.profile(ct).get('bang_gia'))}.\n"
         + ("\n".join(dong) if dong else "- chưa có phòng nào")
         + f"\nBản nháp đang chờ chủ trọ duyệt, CHƯA có hiệu lực ({len(nhaps)}):\n" + "\n".join(ds_nhap)

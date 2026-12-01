@@ -36,7 +36,7 @@ def test_ky_sai_dang_bi_tu_choi(svc, ky):
 
 def test_ky_tuong_lai_bi_tu_choi(svc):
     with pytest.raises(LoiNghiepVu, match="chưa tới"):
-        svc.de_xuat_dieu_chinh("ct1", "P2", "x", 10_000, ky=K.ky_sau(svc.ky_hien_tai()))
+        svc.de_xuat_dieu_chinh("ct1", "P2", "x", 10_000, ky=K.ky_sau(svc.thang_lich()))
 
 
 # ---------- chỉ số ----------
@@ -692,3 +692,50 @@ def test_chuyen_lich_su_chat_cu_thanh_phien(ctx):
     _, ds = call(app, "GET", "/api/phien", token=tok)
     assert ds["phien"][0]["tieu_de"] == "Trò chuyện trước đây" and ds["phien"][0]["so_tin"] == 2
     assert app.store.get(f"CT#{_ct(tok)}", "CHAT") is None
+
+
+
+# ---------- kỳ ĐANG THU: cuối tháng 11 / đầu tháng 12 đều là thu tiền tháng 11 ----------
+
+@pytest.mark.parametrize("ngay, ky", [
+    ("2026-11-30", "2026-11"), ("2026-12-01", "2026-11"), ("2026-12-05", "2026-11"), ("2026-12-15", "2026-11"),
+    ("2026-12-16", "2026-12"), ("2026-11-20", "2026-11"), ("2027-01-03", "2026-12"), ("2026-01-10", "2025-12"),
+])
+def test_ky_thu_theo_ngay(ngay, ky):
+    from datetime import datetime
+
+    assert K.ky_thu(datetime.fromisoformat(ngay + "T09:00:00+07:00")) == ky
+
+
+def _svc_ngay(ngay: str) -> Service:
+    from datetime import datetime
+
+    s = Service(MemoryStore(), now=lambda: datetime.fromisoformat(ngay + "T09:00:00+07:00"))
+    dung_kich_ban(s, "ct1", "co_du_lieu")
+    return s
+
+
+def test_dau_thang_12_chot_so_vao_ky_thang_11():
+    """Lỗi thật 01/12: chốt số / lập hóa đơn hôm 01/12 bị tính là tháng 12 → hóa đơn sai tháng, mất mốc tháng 11."""
+    s = _svc_ngay("2026-12-01")
+    d = s.de_xuat_chi_so("ct1", "P2", "dien", s.moc_truoc("ct1", "2026-11", "P2", "dien") + 80)
+    assert d["payload"]["ky"] == "2026-11" and "tháng 11/2026" in d["mo_ta"]
+    s.duyet_nhap("ct1", d["id"])
+    lap = s.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
+    assert lap["payload"]["ky"] == "2026-11" and "tháng 11/2026" in lap["mo_ta"]
+
+
+def test_dau_thang_van_ghi_duoc_cho_thang_lich_nhung_khong_qua():
+    s = _svc_ngay("2026-12-02")
+    assert s.de_xuat_dieu_chinh("ct1", "P2", "x", 10_000, ky="2026-12")["payload"]["ky"] == "2026-12"
+    with pytest.raises(LoiNghiepVu, match="chưa tới"):
+        s.de_xuat_dieu_chinh("ct1", "P2", "x", 10_000, ky="2027-01")
+
+
+def test_prompt_noi_ro_ky_dang_thu():
+    from app.agent import _system
+
+    sp = _system(_svc_ngay("2026-12-01"), "ct1")
+    assert "Hôm nay: 01/12/2026. KỲ ĐANG THU: tháng 11/2026 (2026-11)" in sp
+    assert '"tháng trước" = tháng 10/2026' in " ".join(sp.split())
+    assert '"tháng 12" → 2026-12' in sp

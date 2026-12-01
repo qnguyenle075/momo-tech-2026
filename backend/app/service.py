@@ -180,6 +180,10 @@ class Service:
     # ---------- cơ bản ----------
 
     def ky_hien_tai(self) -> str:
+        """Kỳ ĐANG THU (không phải tháng theo lịch): đầu tháng 12 vẫn là kỳ tháng 11 — xem ky.ky_thu."""
+        return K.ky_thu(self.now())
+
+    def thang_lich(self) -> str:
         return K.ky_cua(self.now())
 
     def profile(self, ct: str) -> dict:
@@ -398,8 +402,8 @@ class Service:
         ky = str(ky).strip() if ky else hien_tai
         if not K.hop_le(ky):
             raise LoiNghiepVu(f"Kỳ '{ky}' không hợp lệ (cần dạng YYYY-MM). Bỏ trống để dùng kỳ hiện tại {hien_tai}.")
-        if ky > hien_tai:
-            raise LoiNghiepVu(f"Kỳ {ky} chưa tới (kỳ hiện tại {hien_tai}). Bỏ trống để dùng kỳ hiện tại.")
+        if ky > max(hien_tai, self.thang_lich()):  # đầu tháng 12: kỳ đang thu là 11, chủ trọ vẫn ghi được cho tháng 12
+            raise LoiNghiepVu(f"Kỳ {ky} chưa tới (kỳ đang thu {hien_tai}). Bỏ trống để dùng kỳ đang thu.")
         return ky
 
     def _chi_so_dau_dang_cho(self, ct: str, ma: str, loai: str) -> int | None:
