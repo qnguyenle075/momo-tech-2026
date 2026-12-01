@@ -232,7 +232,7 @@ class App:
         return {"da_ghi": True, "thong_bao": f"{d['mo_ta']}. {kq['ket_qua']}."}
 
     def tra_phong(self, req, ma):
-        """Chủ trọ tự bấm "Trả phòng" (không qua AI): xóa thông tin người thuê, phòng thành trống. Hóa đơn cũ giữ nguyên."""
+        """Chủ trọ tự bấm "Trả phòng" (không qua AI). Chỉ khi đã trả đủ tiền: xóa người thuê và hóa đơn, giữ chỉ số."""
         d = self.svc.de_xuat_cap_nhat_phong(req["ct"], ma, {"tra_phong": True})
         kq = self.svc.duyet_nhap(req["ct"], d["id"])
         return {"ok": True, "thong_bao": kq["ket_qua"], "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}

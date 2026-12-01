@@ -1,44 +1,49 @@
-"""Trả phòng giữ nguyên hóa đơn của người cũ (lỗi thật 01/12: hóa đơn bị tính lại theo phòng trống, có thể bị người mới đè)."""
+"""Trả phòng (quyết định 01/12): chỉ khi đã trả đủ tiền; duyệt thì xóa mọi hóa đơn của phòng, chỉ giữ chỉ số công tơ."""
 
 import pytest
 
 from app.seed import dung_kich_ban
-from app.service import Service
+from app.service import LoiNghiepVu, Service
 from app.store import MemoryStore
 
 
 @pytest.fixture
 def svc():
     s = Service(MemoryStore())
-    dung_kich_ban(s, "ct1", "co_du_lieu")
+    dung_kich_ban(s, "ct1", "co_du_lieu")  # P2 còn nợ tháng 10; P3 đã trả đủ
     return s
 
 
-def _chot_va_lap(svc, ma, them=80):
-    moc = svc.moc_truoc("ct1", svc.ky_hien_tai(), ma, "dien")
-    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", ma, "dien", moc + them)["id"])
-    svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=[ma])["id"])
-    return svc.hoa_don("ct1", svc.ky_hien_tai(), ma)
+def _cua(svc, ma):
+    return [h for h in svc.hoa_dons("ct1") if h["phong"] == ma]
 
 
-def test_tra_phong_khong_doi_hoa_don_nguoi_cu_va_nguoi_moi_co_hoa_don_rieng(svc):
-    cu = _chot_va_lap(svc, "P3")  # Lê Hoàng Cường, 3 người, chưa trả
-    svc.duyet_nhap("ct1", svc.de_xuat_cap_nhat_phong("ct1", "P3", {"tra_phong": True})["id"])
-    ky = svc.ky_hien_tai()
-    assert svc.hoa_don("ct1", ky, "P3") is None  # phòng trống: không còn "hóa đơn tháng của phòng"
-    _, giu = svc.tra_hoa_don_theo_ma(cu["ma_hd"])
-    assert giu["nguoi_cu"] and giu["tong"] == cu["tong"] and giu["ten_nguoi_thue"] == cu["ten_nguoi_thue"]
-    assert svc.tra_hoa_don_theo_token(cu["token"])[1]["ma_hd"] == cu["ma_hd"]  # link người cũ vẫn mở được
-    assert any(x["ma_hd"] == cu["ma_hd"] for x in svc.cong_no("ct1")["chi_tiet"])  # vẫn trong sổ nợ
+def test_con_no_thi_khong_cho_tra_phong(svc):
+    with pytest.raises(LoiNghiepVu, match="còn nợ 2.873.000đ"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
 
-    # người mới vào cùng kỳ, lập hóa đơn: KHÔNG đè hóa đơn người cũ
-    svc.duyet_nhap("ct1", svc.de_xuat_cap_nhat_phong("ct1", "P3", {"ten_nguoi_thue": "Người Mới", "so_nguoi": 1})["id"])
-    svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=["P3"])["id"])
-    moi = svc.hoa_don("ct1", ky, "P3")
-    assert moi["ma_hd"] != cu["ma_hd"] and moi["ten_nguoi_thue"] == "Người Mới"
-    assert svc.tra_hoa_don_theo_ma(cu["ma_hd"])[1]["tong"] == cu["tong"]
 
-    # người cũ trả nợ sau khi đã dọn đi: ghi thu đúng hóa đơn của họ
-    svc.ghi_thu("ct1", cu["ma_hd"], cu["tong"])
-    assert svc.tra_hoa_don_theo_ma(cu["ma_hd"])[1]["trang_thai"] == "da_thu"
-    assert svc.hoa_don("ct1", ky, "P3")["trang_thai"] == "chua_thu"
+def test_tra_du_roi_tra_phong_xoa_het_hoa_don_giu_chi_so(svc):
+    cu = _cua(svc, "P3")
+    assert cu and all(h["trang_thai"] == "da_thu" for h in cu)
+    chi_so_truoc = svc.chi_so_truoc("ct1", svc.ky_hien_tai(), "P3", "dien")
+    d = svc.de_xuat_cap_nhat_phong("ct1", "P3", {"tra_phong": True})
+    assert f"{len(cu)} hóa đơn cũ" in d["mo_ta"] and "giữ chỉ số" in d["mo_ta"]
+    assert _cua(svc, "P3")  # chưa duyệt thì chưa xóa
+    svc.duyet_nhap("ct1", d["id"])
+    assert _cua(svc, "P3") == []
+    for h in cu:  # mã chuyển khoản và link cũng không còn
+        assert svc.tra_hoa_don_theo_ma(h["ma_hd"]) is None and svc.tra_hoa_don_theo_token(h["token"]) is None
+    r = svc.phong("ct1", "P3")
+    assert r["ten_nguoi_thue"] is None
+    assert svc.chi_so_truoc("ct1", svc.ky_hien_tai(), "P3", "dien") == chi_so_truoc  # chỉ số giữ nguyên
+
+
+def test_lap_hoa_don_sau_khi_soan_nhap_tra_phong_thi_chan_khi_duyet(svc):
+    d = svc.de_xuat_cap_nhat_phong("ct1", "P3", {"tra_phong": True})
+    moc = svc.moc_truoc("ct1", svc.ky_hien_tai(), "P3", "dien")
+    svc.duyet_nhap("ct1", svc.de_xuat_chi_so("ct1", "P3", "dien", moc + 50)["id"])
+    svc.duyet_nhap("ct1", svc.de_xuat_lap_hoa_don("ct1", phongs=["P3"])["id"])  # hóa đơn mới, chưa trả
+    with pytest.raises(LoiNghiepVu, match="còn nợ"):
+        svc.duyet_nhap("ct1", d["id"])
+    assert svc.phong("ct1", "P3")["ten_nguoi_thue"]  # không đổi gì

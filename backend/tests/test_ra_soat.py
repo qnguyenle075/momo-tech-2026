@@ -769,19 +769,21 @@ def test_prompt_noi_ro_ky_dang_thu():
 
 # ---------- xóa thông tin người thuê: trả phòng, xóa SĐT / giá riêng ----------
 
-def test_tra_phong_xoa_thong_tin_giu_hoa_don(svc):
-    no_truoc = [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]]
+def test_tra_phong_xoa_thong_tin(svc):
+    """01/12: còn nợ thì không cho trả phòng (xem tests/test_tra_phong_hoa_don.py); P2 trả đủ rồi mới trả phòng."""
+    with pytest.raises(LoiNghiepVu, match="còn nợ"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
+    for h in svc.hoa_dons("ct1"):
+        if h["phong"] == "P2" and h["tong"] > h["da_thu"]:
+            svc.ghi_thu("ct1", h["ma_hd"], h["tong"] - h["da_thu"])
     d = svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
-    assert "trả phòng" in d["mo_ta"] and d["canh_bao"][0]["ma"] == "CON_NO"  # P2 còn nợ → nhắc thu tiếp
+    assert "trả phòng" in d["mo_ta"]
     assert svc.phong("ct1", "P2")["ten_nguoi_thue"]  # chưa duyệt thì chưa xóa
     svc.duyet_nhap("ct1", d["id"])
     r = svc.phong("ct1", "P2")
     assert (r["ten_nguoi_thue"], r["sdt"], r["so_nguoi"], r["so_luong_phi"]) == (None, None, 1, {})
     assert r["chi_so_dau"]["dien"] is not None  # chỉ số giữ nguyên
-    # nợ của người cũ giữ NGUYÊN (hóa đơn được chốt sang khóa "người thuê cũ", không bị tính lại theo phòng trống)
-    cot = lambda h: (h["ma_hd"], h["ten_nguoi_thue"], h["dong"], h["tong"], h["da_thu"])  # noqa: E731
-    sau = [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]]
-    assert sorted(map(cot, sau)) == sorted(map(cot, no_truoc)) and all(h["nguoi_cu"] for h in sau)
+    assert [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2"] == []
     with pytest.raises(LoiNghiepVu, match="đang trống"):
         svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
 
@@ -804,7 +806,10 @@ def test_xoa_rieng_sdt_va_gia_rieng(svc):
 def test_nut_tra_phong_khong_qua_ai(ctx):
     app, bedrock = ctx
     tok = tai_khoan_thu(app)
-    st, r = call(app, "POST", "/api/phong/P2/tra-phong", {}, tok)
+    st, r = call(app, "POST", "/api/phong/P2/tra-phong", {}, tok)  # P2 còn nợ → chặn
+    assert st == 400 and "còn nợ" in r["loi"]
+    st, r = call(app, "POST", "/api/phong/P3/tra-phong", {}, tok)  # P3 đã trả đủ → trả phòng, xóa hóa đơn
     _, s = call(app, "GET", "/api/state", token=tok)
-    assert st == 200 and "còn nợ" in r["canh_bao"][0] and bedrock.calls == []
-    assert s["phong"][1]["ten_nguoi_thue"] is None and s["ban_nhap"] == []
+    assert st == 200 and bedrock.calls == []
+    assert s["phong"][2]["ten_nguoi_thue"] is None and s["ban_nhap"] == []
+    assert [h for h in s["hoa_don"] if h["phong"] == "P3"] == []

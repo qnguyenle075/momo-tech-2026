@@ -147,19 +147,19 @@ function ChiTiet() {
   );
 }
 
-/** Người thuê dọn đi: xóa tên, SĐT, số người, số xe. Chỉ số và hóa đơn cũ giữ nguyên (còn nợ thì vẫn thu tiếp). */
+/** Người thuê dọn đi: chỉ khi đã trả đủ tiền. Xóa thông tin người thuê và mọi hóa đơn của phòng; chỉ số công tơ giữ nguyên. */
 function TraPhong({ ma, ten, conNo }: { ma: string; ten: string; conNo: number }) {
   const { taiLai } = useNhaTro();
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState("");
 
   async function traPhong() {
-    const no = conNo > 0 ? `
-
-${ma} còn nợ ${vnd(conNo)}. Hóa đơn cũ vẫn giữ để thu tiếp.` : "";
-    if (!confirm(`${ten} trả phòng ${ma}?
-
-Xóa tên, số điện thoại, số người, số xe. Phòng thành trống. Chỉ số và hóa đơn cũ giữ nguyên.${no}`)) return;
+    if (
+      !confirm(
+        `${ten} trả phòng ${ma}?\n\nXóa tên, số điện thoại, số người, số xe và mọi hóa đơn của phòng. Phòng thành trống, chỉ giữ chỉ số công tơ. Không hoàn tác được.`,
+      )
+    )
+      return;
     setDang(true);
     setLoi("");
     try {
@@ -176,10 +176,15 @@ Xóa tên, số điện thoại, số người, số xe. Phòng thành trống. 
     <section className="giay-cotton-phang px-6 py-6 sm:px-8">
       <h2 className="font-bien text-[1.75rem]">Người thuê dọn đi</h2>
       <p className="mt-2 text-[15px] text-muc-2">
-        Xóa thông tin {ten} để phòng thành trống. Chỉ số đồng hồ và hóa đơn cũ giữ nguyên. Muốn sửa từng mục (số điện thoại, số
+        Xóa thông tin {ten} và hóa đơn của phòng, phòng thành trống, chỉ giữ chỉ số công tơ. Muốn sửa từng mục (số điện thoại, số
         người), nhắn trợ lý.
       </p>
-      <Button variant="secondary" className="mt-4" onClick={traPhong} disabled={dang}>
+      {conNo > 0 && (
+        <p className="mt-2 text-[15px] font-semibold">
+          {ma} còn nợ {vnd(conNo)}. Thu đủ (ghi thu hoặc duyệt biên lai) rồi mới trả phòng được.
+        </p>
+      )}
+      <Button variant="secondary" className="mt-4" onClick={traPhong} disabled={dang || conNo > 0}>
         {dang ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4" />} Trả phòng
       </Button>
       {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}

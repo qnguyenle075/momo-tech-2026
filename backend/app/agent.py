@@ -179,7 +179,8 @@ TOOLS = [
         "chi_so_dau_nuoc": {"type": "integer", "description": "Chỉ số nước lúc bắt đầu (hoặc chỉ số nước tháng trước)"},
         "tra_phong": {"type": "boolean", "description": "CHỈ true khi chủ trọ nói rõ người thuê DỌN ĐI / trả phòng / chuyển đi "
                       "(KHÔNG phải 'trả tiền': đó là ghi_thu_tien): xóa tên, SĐT, số người, "
-                      "số xe; phòng thành trống (chỉ số và hóa đơn cũ giữ nguyên). Đổi người thuê: tra_phong + ten_nguoi_thue mới"},
+                      "số xe và MỌI hóa đơn của phòng; phòng thành trống, chỉ giữ chỉ số công tơ. CHỈ được khi phòng đã trả đủ tiền "
+                      "(còn nợ thì hệ thống báo lỗi: nói chủ trọ thu đủ trước). Đổi người thuê: tra_phong + ten_nguoi_thue mới"},
         "xoa": {"type": "array", "items": {"type": "string", "enum": ["sdt", "gia_phong"]},
                 "description": "Xóa riêng: sdt = số điện thoại, gia_phong = giá phòng riêng (về giá chung)"},
         "so_luong_phi": {"type": "array", "description": "Số lượng cho phí tính theo số lượng, vd [{ten: 'Gửi xe', so_luong: 2}]",

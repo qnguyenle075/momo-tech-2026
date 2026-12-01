@@ -631,16 +631,16 @@ class Service:
         p: dict = {"ma": r["ma"]}
         phan = []
         canh_bao: list[dict] = []
-        # Người thuê dọn đi: xóa thông tin người thuê, phòng thành trống. Chỉ số và hóa đơn cũ GIỮ NGUYÊN (còn nợ thì thu tiếp).
+        # Người thuê dọn đi (quyết định 01/12): chỉ được khi đã trả ĐỦ tiền. Duyệt thì xóa thông tin người thuê và
+        # MỌI hóa đơn của phòng; phòng trống làm lại từ đầu, chỉ giữ chỉ số công tơ.
         if thay_doi.get("tra_phong"):
             if not r.get("ten_nguoi_thue"):
                 raise LoiNghiepVu(f"Phòng {r['ma']} đang trống, không có người thuê để trả phòng")
+            self._chan_tra_phong_khi_con_no(ct, r["ma"])
             p["tra_phong"] = True
-            phan.append(f"trả phòng, xóa thông tin {r['ten_nguoi_thue']} (tên, SĐT, số người, số xe), phòng thành trống")
-            no = sum(h["tong"] - h["da_thu"] for h in self.hoa_dons(ct) if h["phong"] == r["ma"] and h["tong"] > h["da_thu"])
-            if no:
-                canh_bao.append({"ma": "CON_NO", "muc": "canh_bao", "thong_diep":
-                                 f"{r['ma']} còn nợ {vnd(no)}. Hóa đơn cũ vẫn giữ để thu tiếp."})
+            so_hd = sum(1 for h in self.hoa_dons(ct) if h["phong"] == r["ma"])
+            phan.append(f"trả phòng, xóa thông tin {r['ten_nguoi_thue']} (tên, SĐT, số người, số xe)"
+                        + (f" và {so_hd} hóa đơn cũ" if so_hd else "") + ", phòng thành trống, giữ chỉ số công tơ")
         for k in thay_doi.get("xoa") or []:
             ten = {"sdt": "số điện thoại", "gia_phong": "giá phòng riêng"}.get(k)
             if ten is None:
@@ -869,7 +869,8 @@ class Service:
     def _ap_cap_nhat_phong(self, ct: str, p: dict) -> str:
         r = self.phong(ct, p["ma"])
         if p.get("tra_phong"):  # làm TRƯỚC: cùng bản nháp có thể kèm người thuê mới (đổi người thuê)
-            self._chot_hoa_don_nguoi_cu(ct, r["ma"])
+            self._chan_tra_phong_khi_con_no(ct, r["ma"])  # từ lúc soạn nháp tới lúc duyệt có thể đã lập hóa đơn mới
+            self._xoa_hoa_don_phong(ct, r["ma"])
             r.update(ten_nguoi_thue=None, sdt=None, so_nguoi=1, so_luong_phi={})
         for k in p.get("xoa") or []:
             r[k] = None
@@ -883,22 +884,31 @@ class Service:
         self.luu_phong(ct, r)
         return f"Đã cập nhật {r['ma']}" + self._tinh_lai_bao(ct, self.ky_hien_tai(), r["ma"])
 
-    def _chot_hoa_don_nguoi_cu(self, ct: str, ma: str) -> int:
-        """Trả phòng: chốt mọi hóa đơn tháng của phòng thành hóa đơn của NGƯỜI THUÊ CŨ (khóa riêng, như hóa đơn riêng).
-        Giữ nguyên số tiền, tên, mã chuyển khoản, link; vẫn trong sổ nợ để thu tiếp. Không bị tính lại khi phòng trống
-        hay lập hóa đơn cho người mới cùng kỳ (lỗi thật 01/12: trả phòng làm hóa đơn người cũ bị tính lại theo phòng trống)."""
+    def _chan_tra_phong_khi_con_no(self, ct: str, ma: str) -> None:
+        no = sum(int(h["tong"]) - int(h["da_thu"]) for h in self.hoa_dons(ct) if h["phong"] == ma and h["tong"] > h["da_thu"])
+        if no:
+            raise LoiNghiepVu(f"{ma} còn nợ {vnd(no)}. Người thuê phải trả đủ (ghi thu hoặc duyệt biên lai) rồi mới trả phòng được")
+
+    def _xoa_hoa_don_phong(self, ct: str, ma: str) -> int:
+        """Trả phòng (đã trả đủ tiền): xóa MỌI hóa đơn của phòng (cả hóa đơn riêng), mã chuyển khoản và link của chúng,
+        khoản cộng/trừ từ kỳ đang thu trở đi, và bản nháp đang chờ gắn với phòng. Chỉ số công tơ giữ nguyên."""
         n = 0
         for h in self.hoa_dons(ct):
-            if h["phong"] != ma or h.get("sk"):
+            if h["phong"] != ma:
                 continue
-            sk = f"HD#{h['ky']}#{ma}#C{_id()[:8]}"
-            moi = {**h, "sk": sk, "nguoi_cu": True}
-            ref = {"ct": ct, "ky": h["ky"], "ma": ma, "sk": sk}
-            self.s.put(_pk(ct), sk, moi)
-            self.s.put(f"MAHD#{h['ma_hd']}", "-", ref)
-            self.s.put(f"TOKEN#{h['token']}", "-", ref)
-            self.s.delete(_pk(ct), f"HD#{h['ky']}#{ma}")
+            self.s.delete(_pk(ct), h.get("sk") or f"HD#{h['ky']}#{ma}")
+            self.s.delete(f"MAHD#{h['ma_hd']}", "-")
+            self.s.delete(f"TOKEN#{h['token']}", "-")
             n += 1
+        ky = self.ky_hien_tai()
+        for sk in self.s.keys(_pk(ct)):  # khóa DC#{ky}#{phong}#{id}
+            if sk.startswith("DC#"):
+                _, k, m, _ = sk.split("#", 3)
+                if m == ma and k >= ky:
+                    self.s.delete(_pk(ct), sk)
+        for d in self.nhaps(ct):
+            if d["loai"] in ("thu_tien", "huy_thu", "bien_lai", "hoa_don_rieng", "dieu_chinh") and d["payload"].get("ma") == ma:
+                self.s.delete(_pk(ct), f"NHAP#{d['id']}")
         return n
 
     def _ap_dieu_chinh(self, ct: str, p: dict) -> str:
