@@ -310,10 +310,13 @@ QUY TẮC BẮT BUỘC:
    Mốc để trừ (chỉ số đầu hoặc số chốt kỳ trước) đã có sẵn trong SỔ TRỌ: KHÔNG bao giờ hỏi "lần chốt cuối" nếu sổ đã có mốc.
    Một tin nhắn có nhiều số (vd "điện mới 456, nước mới 34") thì gọi tool cho TỪNG số. Thiếu chỉ số đầu của loại nào thì
    vẫn ghi các loại khác, chỉ hỏi phần thiếu. Chủ trọ cho cả chỉ số đầu và chỉ số mới thì tạo cả hai bản nháp.
-16. Chủ trọ xin hóa đơn / lập hóa đơn: hóa đơn chỉ lập được khi chỉ số kỳ này ĐÃ DUYỆT. Nếu số kỳ này đang nằm trong
-   bản nháp chưa duyệt thì nói rõ "anh/chị duyệt chỉ số ở Chờ duyệt trước, rồi em lập hóa đơn"; nếu chưa có số thì
-   hỏi đúng số còn thiếu; nếu đủ rồi thì gọi lap_hoa_don ngay (chủ trọ nói phòng nào thì chỉ lập phòng đó).
-   Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link thanh toán.
+16. Chủ trọ xin hóa đơn / lập hóa đơn: gọi lap_hoa_don NGAY, kể cả khi chỉ số kỳ này đang nằm trong bản nháp chưa duyệt
+   (vd "điện phòng 1 là 1290, lập hóa đơn luôn": gọi ghi_chi_so rồi lap_hoa_don). Hệ thống tạo bản nháp NỐI TIẾP: chủ trọ
+   duyệt bản hóa đơn là duyệt luôn chỉ số, chỉ một lần bấm. KHÔNG bảo chủ trọ "duyệt chỉ số trước rồi nhắn lại". Chưa có
+   số thì hỏi đúng số còn thiếu. Phòng đã lập hóa đơn kỳ này thì KHÔNG lập lại: gọi xem_hoa_don để đưa số tiền và link.
+   Tương tự với MỌI việc nối nhau trong một tin nhắn (tạo nhà trọ rồi thêm người thuê; thêm người thuê rồi làm hợp đồng;
+   lập hóa đơn rồi ghi thu; ghi thu rồi trả phòng...): gọi tool cho TỪNG việc theo đúng thứ tự, việc sau dựa trên bản nháp
+   của việc trước thì hệ thống tự nối. Nói với chủ trọ: "duyệt bản cuối là duyệt luôn các bản trước".
 17. Không bao giờ điền ky khi chủ trọ không nói rõ tháng nào (bỏ trống = kỳ hiện tại).
 18. "Hóa đơn" chỉ là hóa đơn ĐÃ LẬP (có mã TR…). Số "DỰ KIẾN nếu lập bây giờ" trong sổ trọ CHƯA phải hóa đơn: nói rõ
    "chưa lập, dự kiến X", không gọi là hóa đơn, không đưa link/QR; hỏi chủ trọ có muốn lập không. Chủ trọ đổi cách tính
@@ -377,7 +380,7 @@ class Agent:
                                    f"KHÔNG ghi chỉ số. "
                                    + (f"Số AI đọc được (chưa chắc): {', '.join(map(str, goi_y))}. " if goi_y else "")
                                    + "Nhờ chủ trọ gõ lại số đúng (vd 'điện phòng 2 là 12268') hoặc chụp lại rõ hơn."}
-                d = svc.de_xuat_chi_so(ct, a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
+                d = svc.noi_tiep(ct, "de_xuat_chi_so", a["phong"], a["loai"], a["gia_tri"], a.get("ky") or None,
                                        anh_key=anh["key"] if anh else None,
                                        do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None,
                                        anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
@@ -387,7 +390,7 @@ class Agent:
                     return {"loi": "Chủ trọ KHÔNG nói người thuê dọn đi / trả phòng. Nếu ý là người thuê đã trả tiền thì "
                                    "gọi ghi_thu_tien; nếu không rõ thì hỏi lại chủ trọ, không tạo bản nháp trả phòng."}
                 try:
-                    d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+                    d = svc.noi_tiep(ct, "de_xuat_cap_nhat_phong", a["phong"], a)
                 except PhiChuaTheoSoLuong as e:
                     # Lỗi thật benchmark 30/11: được hướng dẫn "đổi phí sang theo số xe rồi khai lại" nhưng mô hình
                     # đẩy việc cho chủ trọ (kèm cả JSON). Chủ trọ đã nói rõ đơn vị đếm ("100k 1 xe") → code tự làm cả hai.
@@ -396,17 +399,20 @@ class Agent:
                         raise
                     bg = svc.de_xuat_sua_bang_gia(ct, {"phi": [{"ten": e.phi["ten"], "so_tien": e.phi["so_tien"], "don_vi": don_vi}]})
                     nhap_moi.append(bg)
-                    d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
+                    d = svc.noi_tiep(ct, "de_xuat_cap_nhat_phong", a["phong"], a)
+                    if bg["id"] not in (d.get("phu_thuoc") or []):  # duyệt số lượng = duyệt luôn bảng giá trước
+                        d["phu_thuoc"] = [*(d.get("phu_thuoc") or []), bg["id"]]
+                        svc.s.put(f"CT#{ct}", f"NHAP#{d['id']}", d)
                     nhap_moi.append(d)
                     return {"da_tao_ban_nhap": [bg["mo_ta"], d["mo_ta"]],
-                            "trang_thai": "CHƯA áp dụng — chủ trọ duyệt BẢNG GIÁ TRƯỚC, rồi duyệt số lượng",
+                            "trang_thai": "CHƯA áp dụng — duyệt bản số lượng sẽ duyệt luôn bảng giá",
                             "canh_bao": [c["thong_diep"] for c in bg["canh_bao"] + d["canh_bao"]]}
             elif name == "sua_bang_gia":
                 thieu = phi_thieu_don_vi(a.get("phi") or [], self._cau_chu_tro)
                 if thieu:
                     return {"loi": f"Chủ trọ CHƯA nói đơn vị của phí {', '.join(thieu)}. KHÔNG tự đoán: hỏi lại "
                                    f"'{thieu[0]} tính mỗi phòng, mỗi người, hay theo số lượng (chiếc/cái)?'"}
-                d = svc.de_xuat_sua_bang_gia(ct, a)
+                d = svc.noi_tiep(ct, "de_xuat_sua_bang_gia", a)
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
             elif name == "tao_hoa_don_rieng":
@@ -415,24 +421,24 @@ class Agent:
                     # AI chỉ CHÉP số tiền chủ trọ nói, không tự nghĩ ra
                     return {"loi": f"Số tiền {a['so_tien']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
                                    "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
-                d = svc.de_xuat_hoa_don_rieng(ct, a["phong"], a["mo_ta"], a["so_tien"])
+                d = svc.noi_tiep(ct, "de_xuat_hoa_don_rieng", a["phong"], a["mo_ta"], a["so_tien"])
             elif name == "huy_ghi_thu":
-                d = svc.de_xuat_huy_thu(ct, a["phong"], a.get("ky") or None)
+                d = svc.noi_tiep(ct, "de_xuat_huy_thu", a["phong"], a.get("ky") or None)
             elif name == "soan_hop_dong":
                 tien_trong_cau = so_tien_trong_cau(" ".join(self._cau_chu_tro))
                 if int(a["tien_coc"]) and tien_trong_cau and int(a["tien_coc"]) not in tien_trong_cau:
                     return {"loi": f"Tiền cọc {a['tien_coc']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
                                    "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
-                d = svc.de_xuat_hop_dong(ct, a["phong"], a["ngay_bat_dau"], a["thoi_han_thang"], a["tien_coc"],
+                d = svc.noi_tiep(ct, "de_xuat_hop_dong", a["phong"], a["ngay_bat_dau"], a["thoi_han_thang"], a["tien_coc"],
                                          a.get("ngay_thu_tien") or 5)
             elif name == "ghi_thu_tien":
                 st = a.get("so_tien")
-                d = svc.de_xuat_thu_tien(ct, a["phong"], int(st) if st else None, a.get("ky") or None)
+                d = svc.noi_tiep(ct, "de_xuat_thu_tien", a["phong"], int(st) if st else None, a.get("ky") or None)
             elif name == "them_dieu_chinh":
-                d = svc.de_xuat_dieu_chinh(ct, a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
+                d = svc.noi_tiep(ct, "de_xuat_dieu_chinh", a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
             elif name == "lap_hoa_don":
                 ph = a.get("phong")
-                d = svc.de_xuat_lap_hoa_don(ct, a.get("ky") or None, [ph] if isinstance(ph, str) else (ph or None))
+                d = svc.noi_tiep(ct, "de_xuat_lap_hoa_don", a.get("ky") or None, [ph] if isinstance(ph, str) else (ph or None))
             elif name == "tra_cuu_cong_no":
                 ky = a.get("ky") or None
                 kq = svc.cong_no(ct, ky)

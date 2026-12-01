@@ -195,6 +195,16 @@ KICH_BAN = [
     ("phòng chưa trả mà sổ ghi đã thu", nha_tro_co_du_lieu,
      ["phòng 1 chưa thanh toán đâu, hệ thống ghi nhầm rồi"],
      lambda rs, svc, ct: co_loai_nhap(rs[-1], "huy_thu") and not co_loai_nhap(rs[-1], "thu_tien")),
+    # 02/12: việc nối nhau trong MỘT tin nhắn → bản nháp nối tiếp, chủ trọ duyệt một lần
+    ("chốt số và lập hóa đơn trong một tin", nha_tro_co_du_lieu,
+     ["điện phòng 1 là 1490, lập hóa đơn phòng 1 luôn"],
+     lambda rs, svc, ct: any(n["loai"] == "lap_hoa_don" and n.get("phu_thuoc") for n in rs[-1]["ban_nhap"])
+                         and co_loai_nhap(rs[-1], "ghi_chi_so")),
+    ("trả đủ rồi trả phòng trong một tin", nha_tro_co_du_lieu,
+     ["phòng 2 trả đủ tiền rồi, cho trả phòng luôn"],
+     lambda rs, svc, ct: co_loai_nhap(rs[-1], "thu_tien")
+                         and any(n["loai"] == "cap_nhat_phong" and n["payload"].get("tra_phong") and n.get("phu_thuoc")
+                                 for n in rs[-1]["ban_nhap"])),
     ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
      ["ai còn nợ tiền vậy?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),

@@ -20,6 +20,7 @@ class Store(Protocol):
     def delete(self, pk: str, sk: str) -> None: ...
     def query(self, pk: str, prefix: str = "") -> list[dict]: ...
     def keys(self, pk: str) -> list[str]: ...
+    def items(self, pk: str) -> list[tuple[str, dict]]: ...
     def incr(self, pk: str, sk: str, fields: dict[str, int]) -> dict[str, int]: ...
     def counters(self, pk: str, sk: str) -> dict[str, int]: ...
 
@@ -49,6 +50,15 @@ class MemoryStore:
 
     def keys(self, pk):
         return sorted({s for (p, s) in [*self._d, *self._c] if p == pk})
+
+    def items(self, pk):
+        return [(s, copy.deepcopy(v)) for (p, s), v in sorted(self._d.items()) if p == pk]
+
+    def sao(self) -> "MemoryStore":
+        """Bản sao độc lập (dùng để thử áp các bản nháp mà không đụng dữ liệu thật)."""
+        m = MemoryStore()
+        m._d = copy.deepcopy(self._d)
+        return m
 
     def query(self, pk, prefix=""):
         return [
@@ -110,6 +120,17 @@ class DynamoStore:
         while True:
             r = self._t.query(**kw)
             out += [d for d in (self._load(i) for i in r["Items"]) if d is not None]
+            if "LastEvaluatedKey" not in r:
+                return out
+            kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+    def items(self, pk):
+        from boto3.dynamodb.conditions import Key
+
+        out, kw = [], {"KeyConditionExpression": Key("pk").eq(pk)}
+        while True:
+            r = self._t.query(**kw)
+            out += [(i["sk"], d) for i in r["Items"] if (d := self._load(i)) is not None]
             if "LastEvaluatedKey" not in r:
                 return out
             kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]

@@ -49,11 +49,11 @@ def test_chi_so_dau_dang_cho_van_ghi_duoc_so_moi(svc):
     dau = svc.de_xuat_cap_nhat_phong("ct1", "P6", {"chi_so_dau_dien": 245})
     moi = svc.de_xuat_chi_so("ct1", "P6", "dien", 456)
     assert "245 → 456" in moi["mo_ta"] and moi["canh_bao"][0]["ma"] == "CHO_CHI_SO_DAU"
-    with pytest.raises(LoiNghiepVu, match="duyệt bản nháp chỉ số đầu trước"):
-        svc.duyet_nhap("ct1", moi["id"])  # duyệt sai thứ tự → báo, không ghi
-    svc.duyet_nhap("ct1", dau["id"])
-    svc.duyet_nhap("ct1", moi["id"])  # khóa duyệt được nhả khi lần trước lỗi
+    assert moi["phu_thuoc"] == [dau["id"]]
+    svc.duyet_nhap("ct1", moi["id"])  # 02/12: duyệt số mới = duyệt luôn chỉ số đầu trước (trước đây báo lỗi sai thứ tự)
     assert svc.chi_so("ct1", svc.ky_hien_tai(), "P6", "dien") == 456
+    assert svc.phong("ct1", "P6")["chi_so_dau"]["dien"] == 245 and svc.nhaps("ct1") == []
+    assert svc.duyet_nhap("ct1", dau["id"])["da_duyet_truoc"]  # "Duyệt tất cả" bấm tới bản đã duyệt kèm: không lỗi
 
 
 def test_so_khac_cho_cung_o_thay_ban_nhap_cu(svc):

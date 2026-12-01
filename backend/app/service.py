@@ -431,14 +431,20 @@ class Service:
         return sorted(self.s.query(_pk(ct), "NHAP#"), key=lambda d: d["tao_luc"])
 
     def huy_nhap(self, ct: str, nhap_id: str) -> None:
+        """Chủ trọ bấm Bỏ: xóa bản nháp, và mọi bản nháp NỐI TIẾP cần nó (không còn gì để dựa vào)."""
         d = self.s.get(_pk(ct), f"NHAP#{nhap_id}")
         self.s.delete(_pk(ct), f"NHAP#{nhap_id}")
         if d and d.get("loai") == "bien_lai":
             self._bo_cho_xac_nhan(ct, d["payload"]["ma_hd"], nhap_id)
+        for n in self.nhaps(ct):
+            if nhap_id in (n.get("phu_thuoc") or []):
+                self.huy_nhap(ct, n["id"])
 
     def duyet_nhap(self, ct: str, nhap_id: str) -> dict:
         d = self.s.get(_pk(ct), f"NHAP#{nhap_id}")
         if d is None:
+            if self.s.get(_pk(ct), f"DUYET#{nhap_id}") is not None:  # đã được duyệt kèm một bản nối tiếp
+                return {"ok": True, "ket_qua": "Đã duyệt cùng bản nháp khác", "da_duyet_truoc": True}
             raise LoiNghiepVu("Bản nháp không còn tồn tại")
         fn = {
             "tao_nha_tro": self._ap_tao_nha_tro,
@@ -456,20 +462,40 @@ class Service:
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
+        # Bản nối tiếp: duyệt TRƯỚC các bản nháp nó cần (đúng thứ tự), chủ trọ chỉ bấm một lần
+        kem = []
+        for dep in d.get("phu_thuoc") or []:
+            if self.s.get(_pk(ct), f"NHAP#{dep}") is not None:
+                kem.append(self.duyet_nhap(ct, dep)["ket_qua"])
         # Khóa: hai yêu cầu duyệt cùng lúc (bấm 2 lần, 2 máy) không được áp dụng 2 lần (vd khoản trừ bị trừ đôi)
         khoa = f"DUYET#{nhap_id}"
         if not self.s.put_if_absent(_pk(ct), khoa, {"luc": self.now().isoformat()}):
             raise LoiNghiepVu("Bản nháp này đang được duyệt hoặc đã duyệt xong")
+        payload = d["payload"]
         try:
-            ket_qua = fn(ct, d["payload"])
-            self.huy_nhap(ct, nhap_id)
+            if d.get("lam_lai"):
+                # Bản nối tiếp được soạn trên BẢN SAO (mã hóa đơn, số tiền ở đó là giả định): soạn lại trên dữ liệu thật
+                # bây giờ khi các bản cần đã duyệt, và áp dụng kết quả mới (mọi kiểm tra chạy lại).
+                self.s.delete(_pk(ct), f"NHAP#{nhap_id}")
+                try:
+                    ll = d["lam_lai"]
+                    moi = getattr(self, ll["fn"])(ct, *ll["args"], **ll["kw"])
+                except Exception:
+                    self.s.put(_pk(ct), f"NHAP#{nhap_id}", d)
+                    raise
+                self.s.delete(_pk(ct), f"NHAP#{moi['id']}")
+                payload = moi["payload"]
+            ket_qua = fn(ct, payload)
+            self.s.delete(_pk(ct), f"NHAP#{nhap_id}")  # duyệt xong: KHÔNG dùng huy_nhap (sẽ bỏ luôn các bản nối tiếp)
         except Exception:
             self.s.delete(_pk(ct), khoa)  # áp dụng hỏng → cho duyệt lại sau khi sửa
             raise
+        if kem:
+            ket_qua = "; ".join([*kem, str(ket_qua)])
         kq: dict = {"ok": True, "ket_qua": ket_qua}
         if d["loai"] == "lap_hoa_don":  # giao diện hiện mã VietQR của các hóa đơn vừa lập ngay sau khi duyệt
-            ky = d["payload"]["ky"]
-            hds = [self.hoa_don(ct, ky, x["ma"]) for x in d["payload"].get("xem_truoc") or []]
+            ky = payload["ky"]
+            hds = [self.hoa_don(ct, ky, x["ma"]) for x in payload.get("xem_truoc") or []]
             kq["hoa_don"] = [h["ma_hd"] for h in hds if h]
         if d["loai"] == "hoa_don_rieng":
             ma_hd = str(ket_qua).split("hóa đơn riêng ", 1)[-1].split(" ", 1)[0]
@@ -488,6 +514,78 @@ class Service:
         if ky > max(hien_tai, self.thang_lich()):  # đầu tháng 12: kỳ đang thu là 11, chủ trọ vẫn ghi được cho tháng 12
             raise LoiNghiepVu(f"Kỳ {ky} chưa tới (kỳ đang thu {hien_tai}). Bỏ trống để dùng kỳ đang thu.")
         return ky
+
+    def _id_chi_so_dau_dang_cho(self, ct: str, ma: str, loai: str) -> str | None:
+        i = None
+        for n in self.nhaps(ct):
+            pl = n.get("payload") or {}
+            if n["loai"] == "cap_nhat_phong" and pl.get("ma") == ma and (pl.get("chi_so_dau") or {}).get(loai) is not None:
+                i = n["id"]
+        return i
+
+    # ---------- bản nháp nối tiếp ----------
+    # Chủ trọ nhắn nhiều việc nối nhau trong một câu ("điện P1 là 1290, lập hóa đơn luôn"; "tạo nhà 3 phòng, P1 có An";
+    # "P2 trả đủ rồi, cho trả phòng"...). Việc sau cần việc trước được DUYỆT, nên trước đây bị chặn, chủ trọ phải duyệt rồi
+    # nhắn lại. Giờ: thử trên BẢN SAO dữ liệu của nhà trọ, coi như các bản nháp đang chờ đã duyệt; nếu làm được thì tạo
+    # bản nháp nối tiếp (phu_thuoc = các bản thật sự cần). Duyệt nó = duyệt luôn các bản cần, rồi SOẠN LẠI trên dữ liệu thật.
+
+    NOI_TIEP = {"de_xuat_lap_hoa_don", "de_xuat_cap_nhat_phong", "de_xuat_thu_tien", "de_xuat_hop_dong",
+                "de_xuat_hoa_don_rieng", "de_xuat_dieu_chinh", "de_xuat_huy_thu", "de_xuat_chi_so", "de_xuat_sua_bang_gia"}
+    _KHONG_SAO = ("PHIEN#", "DAUVET", "CHAT", "THU#")  # lịch sử chat, dấu vết, sổ thu: không cần để thử
+
+    def _ban_sao(self, ct: str):
+        from .store import MemoryStore
+
+        m = MemoryStore()
+        for sk, v in self.s.items(_pk(ct)):
+            if sk.startswith(self._KHONG_SAO):
+                continue
+            m.put(_pk(ct), sk, v)
+            if sk.startswith("HD#"):  # tham chiếu mã hóa đơn / link nằm ngoài khóa nhà trọ: dựng lại trong bản sao
+                ref = {"ct": ct, "ky": v["ky"], "ma": v["phong"], **({"sk": v["sk"]} if v.get("sk") else {})}
+                m.put(f"MAHD#{v['ma_hd']}", "-", ref)
+                m.put(f"TOKEN#{v['token']}", "-", ref)
+        return m
+
+    def noi_tiep(self, ct: str, fn: str, *args, **kw) -> dict:
+        """Gọi de_xuat_*; nếu bị chặn vì việc khác còn chờ duyệt thì tạo bản nháp nối tiếp (xem chú thích ở trên)."""
+        if fn not in self.NOI_TIEP:
+            raise ValueError(fn)
+        try:
+            return getattr(self, fn)(ct, *args, **kw)
+        except LoiNghiepVu as loi_goc:
+            cho = [n["id"] for n in self.nhaps(ct)]
+            if not cho:
+                raise
+            goc = self._ban_sao(ct)
+
+            def thu(ids: list[str]) -> dict | None:
+                s = Service(goc.sao(), now=self.now)
+                for i in ids:
+                    if s.s.get(_pk(ct), f"NHAP#{i}") is None:  # đã duyệt kèm bản trước
+                        continue
+                    try:
+                        s.duyet_nhap(ct, i)
+                    except LoiNghiepVu:
+                        return None
+                try:
+                    return getattr(s, fn)(ct, *args, **kw)
+                except LoiNghiepVu:
+                    return None
+
+            if thu(cho) is None:
+                raise loi_goc from None
+            can = list(cho)
+            for i in reversed(cho):  # chỉ giữ những bản thật sự cần
+                bot = [x for x in can if x != i]
+                if thu(bot) is not None:
+                    can = bot
+            d = thu(can)
+            ten = [n["mo_ta"] for n in self.nhaps(ct) if n["id"] in can]
+            d = {**d, "phu_thuoc": can, "lam_lai": {"fn": fn, "args": list(args), "kw": kw},
+                 "mo_ta": f"{d['mo_ta']}. Duyệt bản này sẽ duyệt luôn: " + "; ".join(ten)}
+            self.s.put(_pk(ct), f"NHAP#{d['id']}", d)
+            return d
 
     def _chi_so_dau_dang_cho(self, ct: str, ma: str, loai: str) -> int | None:
         """Chỉ số đầu nằm trong bản nháp cập nhật phòng CHƯA duyệt (bản mới nhất)."""
@@ -668,7 +766,7 @@ class Service:
                     f"(cap_nhat_phong với chi_so_dau_{loai})."
                 )
             canh_bao.append({"ma": "CHO_CHI_SO_DAU", "muc": "canh_bao",
-                             "thong_diep": f"Chỉ số {ten_l} đầu {cu} của {r['ma']} cũng đang chờ duyệt — duyệt nó trước."})
+                             "thong_diep": f"Chỉ số {ten_l} đầu {cu} của {r['ma']} đang chờ duyệt: duyệt bản này sẽ duyệt luôn nó."})
             cb = billing.kiem_tra_chi_so(cu, gia_tri)
         else:
             cu, cb = self.kiem_tra_voi_ky_truoc(ct, ky, r["ma"], loai, gia_tri)
@@ -697,7 +795,12 @@ class Service:
         mo_ta = f"{ten} {r['ma']} {K.ten_ky(ky)}: {cu} → {gia_tri} (dùng {gia_tri - cu})"
         payload = {"ky": ky, "ma": r["ma"], "loai": loai, "gia_tri": gia_tri, "anh_key": anh_key, "do_tin_cay": do_tin_cay,
                    "anh_cat_key": anh_cat_key}
-        return self.tao_nhap(ct, "ghi_chi_so", payload, mo_ta, canh_bao)
+        d = self.tao_nhap(ct, "ghi_chi_so", payload, mo_ta, canh_bao)
+        dau = self._id_chi_so_dau_dang_cho(ct, r["ma"], loai) if any(c["ma"] == "CHO_CHI_SO_DAU" for c in canh_bao) else None
+        if dau:  # duyệt bản này = duyệt luôn chỉ số đầu trước (trước đây duyệt sai thứ tự thì lỗi)
+            d["phu_thuoc"] = [dau]
+            self.s.put(_pk(ct), f"NHAP#{d['id']}", d)
+        return d
 
     def de_xuat_cap_nhat_phong(self, ct: str, ma, thay_doi: dict) -> dict:
         r = self.phong(ct, ma)

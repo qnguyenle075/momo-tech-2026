@@ -44,7 +44,8 @@ Muốn xem ngay một nhà trọ có sẵn dữ liệu thì dùng tài khoản t
 ## Nguyên tắc
 
 - **AI không tự tính tiền.** Mọi phép tính tiền là hàm thuần trong `backend/billing/`, số nguyên VND, có unit test. Với hóa đơn riêng, AI chỉ chép số tiền chủ trọ viết; code kiểm tra số đó có trong câu nhắn.
-- **Mọi thay đổi AI đề xuất là bản nháp** chờ chủ trọ duyệt (chỉ số, hóa đơn, khoản cộng trừ, ghi thu, hủy ghi thu, biên lai, trả phòng, bảng giá).
+- **Mọi thay đổi AI đề xuất là bản nháp** chờ chủ trọ duyệt (chỉ số, hóa đơn, khoản cộng trừ, ghi thu, hủy ghi thu, biên lai, trả phòng, bảng giá, hợp đồng).
+- **Nhiều việc nối nhau trong một tin nhắn, duyệt một lần.** Ví dụ *"điện phòng 1 là 1290, lập hóa đơn luôn"*: trợ lý soạn bản nháp chỉ số và bản nháp hóa đơn nối tiếp; duyệt bản hóa đơn là duyệt luôn chỉ số. Hệ thống thử việc sau trên bản sao dữ liệu (coi như việc trước đã duyệt), và khi duyệt thì soạn lại trên dữ liệu thật với đủ mọi kiểm tra. Bỏ bản trước thì bản nối tiếp bị bỏ theo.
 - **Đọc ảnh công tơ có nhiều lớp kiểm tra:** định vị dãy số, cắt và xoay ảnh, hai lần đọc độc lập rồi đối chiếu, so với chỉ số kỳ trước. Lệch hoặc không chắc thì hỏi lại chủ trọ.
 - **Biên lai không tự thành "đã thu".** Biên lai có thể làm giả: AI chỉ đọc, code đối chiếu và báo chỗ lệch, chủ trọ xem app ngân hàng rồi mới duyệt.
 - **Kỳ thu:** từ ngày 1 đến 15 của tháng vẫn thu cho tháng trước; từ ngày 16 sang kỳ tháng đó (`backend/app/ky.py`).
@@ -98,11 +99,11 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 318 test
+cd backend && uv run pytest                                  # 328 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 
-Đo trợ lý với mô hình thật (chạy trong CloudShell): `uv run python scripts/benchmark_chat.py`, gồm 24 tình huống hội thoại lấy từ lỗi thật đã gặp.
+Đo trợ lý với mô hình thật (chạy trong CloudShell): `uv run python scripts/benchmark_chat.py`, gồm 26 tình huống hội thoại lấy từ lỗi thật đã gặp.
 
 ## Deploy
 
