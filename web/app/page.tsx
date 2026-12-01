@@ -91,10 +91,7 @@ export default function Home() {
             <div>
               <h1 className="font-bien text-[3.25rem] leading-[1.02] sm:text-7xl lg:text-[88px] xl:text-[100px]">Cuối tháng, khỏi đi gõ cửa.</h1>
               <p className="mt-7 max-w-[32ch] text-2xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
-              <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <VaoSo />
-                <p className="max-w-[28ch] text-sm text-muc-3">Ban giám khảo: dùng tài khoản thử nghiệm trong hướng dẫn.</p>
-              </div>
+              <VaoSo className="mt-9" />
             </div>
             <BanGiayTo />
           </div>
@@ -155,8 +152,7 @@ export default function Home() {
       </section>
 
       <footer className="mx-auto max-w-[1320px] px-5 py-8 text-sm text-muc-2">
-        <p>Bài dự thi MoMo Tech Contest 2026. Dữ liệu trong các tài khoản thử nghiệm là dữ liệu giả.</p>
-        <p>Chạy trên Amazon Nova, Amazon Bedrock AgentCore, AWS Lambda và DynamoDB.</p>
+        <p>Trọ Nhàn, sổ thu tiền phòng trọ có trợ lý ghi hộ.</p>
       </footer>
     </main>
   );

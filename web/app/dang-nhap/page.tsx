@@ -30,7 +30,6 @@ export default function DangNhap() {
             ))}
           </ol>
         </div>
-        <p className="text-sm text-chu-bang/70">Bài dự thi MoMo Tech Contest 2026</p>
       </section>
       <section className="ban flex flex-col px-5 py-8 sm:px-12">
         <Link href="/" className="lg:hidden">
@@ -38,7 +37,7 @@ export default function DangNhap() {
         </Link>
         <div className="mx-auto my-auto w-full max-w-[36rem] py-10">
           <h1 className="font-bien text-5xl sm:text-6xl">Vào sổ nhà trọ</h1>
-          <p className="mb-8 mt-3 text-lg text-muc-2">Ban giám khảo dùng tài khoản thử nghiệm được ghi trong tài liệu hướng dẫn.</p>
+          <p className="mb-8 mt-3 text-lg text-muc-2">Mở sổ nhà trọ của bạn, hoặc đăng ký để bắt đầu.</p>
           <BatDau />
         </div>
       </section>
