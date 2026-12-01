@@ -23,6 +23,25 @@ def test_sepay_webhook(ctx, monkeypatch):
     assert len(s["giao_dich"]) == 1
 
 
+def test_sepay_phan_hoi_dung_y_nguyen_success_true(ctx, monkeypatch):
+    """SePay chỉ coi là thành công khi body đúng {"success": true}; payload "Gửi thử" (tài khoản mẫu, id 0) cũng vậy."""
+    app, _ = ctx
+    monkeypatch.setattr(config, "SEPAY_API_KEY", "k3y")
+    gui_thu = {"id": 0, "gateway": "Vietcombank", "transactionDate": "2024-07-02 11:08:33", "accountNumber": "1017588888",
+               "subAccount": "", "code": None, "content": "SEVN63DC8E5C chuyen tien", "transferType": "in",
+               "description": "", "transferAmount": 5000000, "accumulated": 0, "referenceCode": "FT24012345678"}
+    st, r = call(app, "POST", "/webhooks/sepay", gui_thu, headers={"Authorization": "Apikey k3y"})
+    assert st == 200 and r == {"success": True}
+    st, r = call(app, "POST", "/webhooks/sepay", {**gui_thu, "transferType": "out"}, headers={"Authorization": "Apikey k3y"})
+    assert st == 200 and r == {"success": True}
+
+
+def test_sepay_chua_cau_hinh_key(ctx, monkeypatch):
+    app, _ = ctx
+    monkeypatch.setattr(config, "SEPAY_API_KEY", "")
+    assert call(app, "POST", "/webhooks/sepay", {"id": 1}, headers={"Authorization": "Apikey "})[0] == 503
+
+
 def test_gia_lap_chi_cho_tai_khoan_thu_nghiem(ctx):
     app, _ = ctx
     _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro4", "mat_khau": "matkhau123"})

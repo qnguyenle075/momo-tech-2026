@@ -25,6 +25,7 @@ Endpoint:
 from __future__ import annotations
 
 import base64
+import hmac
 import json
 import re
 import traceback
@@ -296,14 +297,18 @@ class App:
     def sepay(self, req):
         if not config.SEPAY_API_KEY:
             raise HttpLoi(503, "Chưa cấu hình SePay")
-        if req["headers"].get("authorization", "") != f"Apikey {config.SEPAY_API_KEY}":
+        # So sánh hằng thời gian (theo mẫu của SePay), không để đoán dần API key qua thời gian phản hồi
+        if not hmac.compare_digest(req["headers"].get("authorization", ""), f"Apikey {config.SEPAY_API_KEY}"):
             raise HttpLoi(401, "Sai API key")
+        # SePay chỉ tính là gửi thành công khi body ĐÚNG {"success": true} (thêm trường khác là thất bại, SePay gửi lại mãi).
+        # Tiền ra, tài khoản không thuộc nhà trọ nào (vd payload "Gửi thử" của SePay): vẫn trả thành công, không ghi gì.
         gd = payments.tu_sepay(req["body"])
         if gd is None:
             return {"success": True}
         ref = self.store.get(f"ACCT#{gd['so_tk']}", "-")
         if ref is None:
-            return {"success": True, "ghi_chu": "Tài khoản không thuộc nhà trọ nào"}
+            print(f"SePay: tài khoản {gd['so_tk'][-4:].rjust(len(gd['so_tk']), '*')} không thuộc nhà trọ nào, bỏ qua")
+            return {"success": True}
         payments.nhan_tien(self.svc, ref["ct"], gd)
         return {"success": True}
 
