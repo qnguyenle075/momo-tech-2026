@@ -87,7 +87,8 @@ def anh_chup(svc: Service, ct: str) -> str:
     for h in svc.hoa_dons(ct):
         if h["tong"] > h["da_thu"]:
             no[h["phong"]] = no.get(h["phong"], 0) + h["tong"] - h["da_thu"]
-    hd_ky_nay = {h["phong"]: h for h in svc.hoa_dons(ct, ky) if not h.get("rieng")}  # hóa đơn riêng không phải hóa đơn tháng
+    # chỉ hóa đơn tháng của người đang ở (hóa đơn riêng / của người thuê cũ có khóa riêng "sk")
+    hd_ky_nay = {h["phong"]: h for h in svc.hoa_dons(ct, ky) if not h.get("sk")}
 
     dong = []
     phongs = svc.phongs(ct)
@@ -224,7 +225,8 @@ def xem_hoa_don_ky(svc: Service, ct: str, ky: str | None) -> dict:
     return {"ky": ky, "cac_ky_co_hoa_don": kys,
             "tong_phai_thu": sum(h["tong"] for h in hds), "tong_da_thu": sum(h["da_thu"] for h in hds),
             "hoa_don": [{"phong": h["phong"], "ten": h.get("ten_nguoi_thue"), "tong": h["tong"], "da_thu": h["da_thu"],
-                         "trang_thai": h["trang_thai"], **({"hoa_don_rieng": h.get("mo_ta")} if h.get("rieng") else {})}
+                         "trang_thai": h["trang_thai"], **({"hoa_don_rieng": h.get("mo_ta")} if h.get("rieng") else {}),
+                         **({"nguoi_thue_cu": True} if h.get("nguoi_cu") else {})}
                         for h in hds]}
 
 

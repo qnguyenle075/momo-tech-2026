@@ -778,7 +778,10 @@ def test_tra_phong_xoa_thong_tin_giu_hoa_don(svc):
     r = svc.phong("ct1", "P2")
     assert (r["ten_nguoi_thue"], r["sdt"], r["so_nguoi"], r["so_luong_phi"]) == (None, None, 1, {})
     assert r["chi_so_dau"]["dien"] is not None  # chỉ số giữ nguyên
-    assert [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]] == no_truoc
+    # nợ của người cũ giữ NGUYÊN (hóa đơn được chốt sang khóa "người thuê cũ", không bị tính lại theo phòng trống)
+    cot = lambda h: (h["ma_hd"], h["ten_nguoi_thue"], h["dong"], h["tong"], h["da_thu"])  # noqa: E731
+    sau = [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]]
+    assert sorted(map(cot, sau)) == sorted(map(cot, no_truoc)) and all(h["nguoi_cu"] for h in sau)
     with pytest.raises(LoiNghiepVu, match="đang trống"):
         svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
 

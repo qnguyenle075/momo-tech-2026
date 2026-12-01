@@ -869,6 +869,7 @@ class Service:
     def _ap_cap_nhat_phong(self, ct: str, p: dict) -> str:
         r = self.phong(ct, p["ma"])
         if p.get("tra_phong"):  # làm TRƯỚC: cùng bản nháp có thể kèm người thuê mới (đổi người thuê)
+            self._chot_hoa_don_nguoi_cu(ct, r["ma"])
             r.update(ten_nguoi_thue=None, sdt=None, so_nguoi=1, so_luong_phi={})
         for k in p.get("xoa") or []:
             r[k] = None
@@ -881,6 +882,24 @@ class Service:
             r["so_luong_phi"] = {**(r.get("so_luong_phi") or {}), **p["so_luong_phi"]}
         self.luu_phong(ct, r)
         return f"Đã cập nhật {r['ma']}" + self._tinh_lai_bao(ct, self.ky_hien_tai(), r["ma"])
+
+    def _chot_hoa_don_nguoi_cu(self, ct: str, ma: str) -> int:
+        """Trả phòng: chốt mọi hóa đơn tháng của phòng thành hóa đơn của NGƯỜI THUÊ CŨ (khóa riêng, như hóa đơn riêng).
+        Giữ nguyên số tiền, tên, mã chuyển khoản, link; vẫn trong sổ nợ để thu tiếp. Không bị tính lại khi phòng trống
+        hay lập hóa đơn cho người mới cùng kỳ (lỗi thật 01/12: trả phòng làm hóa đơn người cũ bị tính lại theo phòng trống)."""
+        n = 0
+        for h in self.hoa_dons(ct):
+            if h["phong"] != ma or h.get("sk"):
+                continue
+            sk = f"HD#{h['ky']}#{ma}#C{_id()[:8]}"
+            moi = {**h, "sk": sk, "nguoi_cu": True}
+            ref = {"ct": ct, "ky": h["ky"], "ma": ma, "sk": sk}
+            self.s.put(_pk(ct), sk, moi)
+            self.s.put(f"MAHD#{h['ma_hd']}", "-", ref)
+            self.s.put(f"TOKEN#{h['token']}", "-", ref)
+            self.s.delete(_pk(ct), f"HD#{h['ky']}#{ma}")
+            n += 1
+        return n
 
     def _ap_dieu_chinh(self, ct: str, p: dict) -> str:
         self.s.put(_pk(ct), f"DC#{p['ky']}#{p['ma']}#{_id()}", {

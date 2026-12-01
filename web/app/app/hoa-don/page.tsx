@@ -83,7 +83,7 @@ export default function HoaDon() {
               <PhongTag ma={h.phong} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{h.ten_nguoi_thue}</span>
-                <span className="text-sm text-muc-3">{h.rieng ? `Hóa đơn riêng: ${h.mo_ta}, ${h.ma_hd}` : h.ma_hd}</span>
+                <span className="text-sm text-muc-3">{h.rieng ? `Hóa đơn riêng: ${h.mo_ta}, ${h.ma_hd}` : h.nguoi_cu ? `Người đã trả phòng, ${h.ma_hd}` : h.ma_hd}</span>
                 {h.bien_lai_cho && h.trang_thai !== "da_thu" && (
                   <span className="block text-sm font-semibold">Đã gửi biên lai, chờ anh/chị duyệt</span>
                 )}

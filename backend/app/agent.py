@@ -442,7 +442,9 @@ class Agent:
                 hd = svc.hoa_don(ct, ky, ma) if ky else None
                 if hd is None:
                     # Không chỉ rõ kỳ, hoặc kỳ đó chưa có: lấy hóa đơn còn nợ gần nhất, không có thì hóa đơn mới nhất
-                    cua_phong = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma), key=lambda h: h["ky"], reverse=True)
+                    # hóa đơn của người ĐANG ở trước; của người thuê cũ (đã trả phòng) chỉ khi không còn gì khác
+                    cua_phong = sorted((h for h in svc.hoa_dons(ct) if h["phong"] == ma),
+                                       key=lambda h: (not h.get("nguoi_cu"), h["ky"]), reverse=True)
                     con_no = [h for h in cua_phong if h["tong"] > h["da_thu"]]
                     hd = (con_no or cua_phong or [None])[0]
                 ky_nay = svc.ky_hien_tai()
@@ -464,6 +466,8 @@ class Agent:
                 return {
                     **({"luu_y": chua_lap} if chua_lap else {}),
                     **({"hoa_don_rieng": hd.get("mo_ta")} if hd.get("rieng") else {}),
+                    **({"luu_y_nguoi_cu": f"Hóa đơn của NGƯỜI THUÊ CŨ ({hd.get('ten_nguoi_thue')}, đã trả phòng), không phải "
+                                          "người đang ở. Nói rõ điều này với chủ trọ."} if hd.get("nguoi_cu") else {}),
                     "phong": hd["phong"], "ky": hd["ky"], "ma_hd": hd["ma_hd"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
                     "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],
