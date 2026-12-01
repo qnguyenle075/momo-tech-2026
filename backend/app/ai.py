@@ -130,6 +130,32 @@ class AI:
         text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
         return tach_json(bo_the_suy_nghi(text))
 
+    def doc_bien_lai(self, ct: str, image: bytes, fmt: str = "jpeg") -> dict:
+        """Đọc biên lai chuyển khoản người thuê gửi. Dùng mô hình định vị của bộ đọc ảnh (lỗi thì chuyển sang Nova).
+        Chỉ ĐỌC; đối chiếu và quyết định do code + chủ trọ (biên lai làm giả được)."""
+        from . import vision
+
+        dinh_vi, _ = self.bo_mo_hinh_anh()
+        kw = dict(
+            messages=[{"role": "user", "content": [
+                {"image": {"format": fmt, "source": {"bytes": image}}},
+                {"text": vision.PROMPT_BIEN_LAI},
+            ]}],
+            inferenceConfig={"maxTokens": 500, "temperature": 0},
+        )
+        try:
+            r = self.converse(ct, dinh_vi, **kw)
+        except (HetNganSach, HetLuot):
+            raise
+        except Exception:
+            if dinh_vi == config.ANH_DU_PHONG[0]:
+                raise
+            r = self.converse(ct, config.ANH_DU_PHONG[0], **kw)
+        text = "".join(c.get("text", "") for c in r["output"]["message"]["content"])
+        d = tach_json(bo_the_suy_nghi(text)) or {}
+        d["so_tien"] = _so_nguyen(d.get("so_tien"))
+        return d
+
     def doc_anh(self, ct: str, image: bytes, fmt: str = "jpeg") -> dict:
         """
         Đọc ảnh đồng hồ. Không đoán phòng — chủ trọ tự nói ảnh của phòng nào.

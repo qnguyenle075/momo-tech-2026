@@ -80,6 +80,8 @@ class App:
         r("GET", r"/api/chi-phi", self.chi_phi, True)
         r("GET", r"/api/public/hoa-don", self.public_hoa_don, False)
         r("POST", r"/webhooks/sepay", self.sepay, False)
+        r("POST", r"/api/public/bien-lai/upload-url", self.public_bien_lai_url, False)
+        r("POST", r"/api/public/bien-lai", self.public_bien_lai, False)
 
     def _route(self, method, pattern, fn, can_dang_nhap):
         self.routes.append((method, re.compile(f"^{pattern}$"), fn, can_dang_nhap))
@@ -282,6 +284,31 @@ class App:
             raise HttpLoi(404, "Không tìm thấy hóa đơn")
         return f
 
+    def public_bien_lai_url(self, req):
+        """Người thuê lấy link tải ảnh biên lai lên (theo token của link hóa đơn, không cần đăng nhập)."""
+        ct, hd = self._hd_theo_token(req["body"].get("t"))
+        self.svc.kiem_tra_gui_bien_lai(ct, hd)
+        ct_type = str(req["body"].get("content_type") or "image/jpeg")
+        key = self.files.tao_key(ct, "bien-lai", ct_type)
+        return {"key": key, "url": self.files.link_tai_len(key, ct_type)}
+
+    def public_bien_lai(self, req):
+        """Người thuê bấm "đã chuyển khoản": AI đọc biên lai, code đối chiếu, tạo bản nháp cho chủ trọ duyệt."""
+        b = req["body"]
+        ct, hd = self._hd_theo_token(b.get("t"))
+        key = str(b.get("key") or "")
+        if not key.startswith(f"{ct}/bien-lai/"):
+            raise HttpLoi(403, "Ảnh không hợp lệ")
+        self.svc.kiem_tra_gui_bien_lai(ct, hd)
+        doc = None
+        try:
+            data, fmt = self.files.doc_bytes(key)
+            doc = self.ai.doc_bien_lai(ct, data, fmt)
+        except Exception as e:  # đọc lỗi / hết lượt: vẫn báo chủ trọ, kèm ảnh để tự xem
+            print(f"doc_bien_lai lỗi: {type(e).__name__}: {e}")
+        self.svc.bao_chuyen_khoan(ct, hd["ma_hd"], key, doc)
+        return {"ok": True}
+
     def public_hoa_don(self, req):
         ct, hd = self._hd_theo_token(req["q"].get("t"))
         prof = self.svc.profile(ct)
@@ -290,7 +317,8 @@ class App:
         return {
             "nha_tro": prof.get("ten"), "thu_nghiem": _du_lieu_gia(prof),
             "hoa_don": {**{k: hd[k] for k in ("ma_hd", "ky", "phong", "ten_nguoi_thue", "dong", "tong", "da_thu", "trang_thai")},
-                        **({"rieng": True, "mo_ta": hd.get("mo_ta")} if hd.get("rieng") else {})},
+                        **({"rieng": True, "mo_ta": hd.get("mo_ta")} if hd.get("rieng") else {}),
+                        **({"bien_lai_cho": True} if hd.get("bien_lai_cho") else {})},
             "con_lai": con_lai,
             "thanh_toan": {
                 "ngan_hang": nh.get("ten_ngan_hang"), "bin": nh.get("bin"), "so_tk": nh.get("so_tk"),

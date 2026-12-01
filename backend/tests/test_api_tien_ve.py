@@ -101,13 +101,14 @@ def test_khop_giao_dich_nha_tro_khac(ctx):
     assert call(app, "POST", f"/api/giao-dich/{r['giao_dich']['id']}/khop", {"ma_hd": [ma]}, tok_a)[0] == 400
 
 
-def test_khong_con_api_bien_lai(ctx):
+def test_api_bien_lai_cu_khong_con_va_api_moi_chan_anh_ngoai(ctx):
+    """01/12: biên lai quay lại (thay SePay) qua /api/public/bien-lai*; API tải ảnh cũ của 29/11 vẫn gỡ."""
     app, _ = ctx
     _, s = call(app, "GET", "/api/state", token=tai_khoan_thu(app))
     assert "bien_lai" not in s
-    t = s["hoa_don"][0]["token"]  # token thật: trước đây 2 API này trả 200 với token hợp lệ
+    t = s["hoa_don"][0]["token"]
     assert call(app, "POST", "/api/public/upload-url", {"t": t, "content_type": "image/jpeg"})[0] == 404
-    assert call(app, "POST", "/api/public/bien-lai", {"t": t, "key": "x/bien-lai/1.jpg"})[0] == 404
+    assert call(app, "POST", "/api/public/bien-lai", {"t": t, "key": "x/bien-lai/1.jpg"})[0] == 403
 
 
 def test_trang_nguoi_thue_thay_da_thu_sau_khi_tien_ve(ctx):

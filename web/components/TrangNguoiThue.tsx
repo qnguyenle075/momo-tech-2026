@@ -1,18 +1,19 @@
 "use client";
 
-import { Check, CircleCheck, Copy, LoaderCircle, Receipt, TriangleAlert } from "lucide-react";
+import { Check, CircleCheck, Copy, ImageUp, LoaderCircle, Receipt, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, taiAnh } from "@/lib/api";
+import { thuNhoAnh } from "@/lib/image";
 import { tenHd, vnd } from "@/lib/format";
 import type { DongTien } from "@/lib/types";
-import { ConDau, Logo, cn } from "./ui";
+import { Button, ConDau, Logo, cn } from "./ui";
 import VietQR from "./VietQR";
 
 type HoaDonCongKhai = {
   nha_tro: string;
   thu_nghiem: boolean;
-  hoa_don: { ma_hd: string; ky: string; phong: string; ten_nguoi_thue: string; dong: DongTien[]; tong: number; da_thu: number; trang_thai: string };
+  hoa_don: { ma_hd: string; ky: string; phong: string; ten_nguoi_thue: string; dong: DongTien[]; tong: number; da_thu: number; trang_thai: string; bien_lai_cho?: boolean };
   con_lai: number;
   thanh_toan: { ngan_hang: string; bin: string; so_tk: string; ten_tk: string; so_tien: number; noi_dung: string } | null;
 };
@@ -33,6 +34,75 @@ function DongSaoChep({ nhan, giaTri, dam }: { nhan: string; giaTri: string; dam?
         {giaTri}
         {ok ? <Check className="h-4 w-4 text-muc" /> : <Copy className="h-4 w-4 text-muc-3" />}
       </button>
+    </div>
+  );
+}
+
+/**
+ * Người thuê chuyển khoản xong thì gửi ảnh biên lai. AI đọc, code đối chiếu với hóa đơn, chủ trọ xem app ngân hàng
+ * rồi bấm duyệt mới tính là đã thu (biên lai có thể làm giả, nên không bao giờ tự đánh dấu đã thu).
+ */
+function GuiBienLai({ t, daGui, onXong }: { t: string; daGui: boolean; onXong: () => Promise<void> }) {
+  const chon = useRef<HTMLInputElement>(null);
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState("");
+
+  async function gui(file: File) {
+    setDang(true);
+    setLoi("");
+    try {
+      const key = await taiAnh(await thuNhoAnh(file), "/api/public/bien-lai/upload-url", { t });
+      await api("/api/public/bien-lai", { body: { t, key }, auth: false });
+      await onXong();
+    } catch (e) {
+      setLoi((e as Error).message);
+    } finally {
+      setDang(false);
+    }
+  }
+
+  return (
+    <div className="mt-5 border-t border-vach pt-5">
+      <input
+        ref={chon}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void gui(f);
+        }}
+      />
+      {daGui ? (
+        <div className="text-center">
+          <p className="inline-flex items-center gap-1.5 font-semibold">
+            <CircleCheck className="h-4 w-4" aria-hidden="true" /> Đã gửi biên lai
+          </p>
+          <p className="mt-1 text-sm text-muc-2">Chủ trọ sẽ kiểm tra tài khoản và xác nhận. Bạn không cần làm gì thêm.</p>
+          <button
+            type="button"
+            onClick={() => chon.current?.click()}
+            disabled={dang}
+            className="mt-2 text-sm font-medium text-muc underline underline-offset-4 disabled:opacity-55"
+          >
+            {dang ? "Đang gửi…" : "Gửi lại biên lai khác"}
+          </button>
+        </div>
+      ) : (
+        <>
+          <Button size="lg" className="w-full" onClick={() => chon.current?.click()} disabled={dang}>
+            {dang ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ImageUp className="h-5 w-5" aria-hidden="true" />}
+            {dang ? "Đang gửi biên lai…" : "Tôi đã chuyển khoản, gửi biên lai"}
+          </Button>
+          <p className="mt-2 text-center text-xs text-muc-3">Chụp màn hình kết quả chuyển khoản trong app ngân hàng rồi chọn ảnh đó.</p>
+        </>
+      )}
+      {loi && (
+        <p className="mt-2 text-center text-sm text-dau" role="alert">
+          {loi}
+        </p>
+      )}
     </div>
   );
 }
@@ -146,7 +216,8 @@ export default function TrangNguoiThue() {
                   <DongSaoChep nhan="Chủ tài khoản" giaTri={tt.ten_tk} />
                   <DongSaoChep nhan="Nội dung" giaTri={tt.noi_dung} dam />
                 </div>
-                <p className="mt-2 text-center text-xs text-muc-3">Giữ nguyên nội dung để hệ thống tự xác nhận khi tiền về.</p>
+                <p className="mt-2 text-center text-xs text-muc-3">Giữ nguyên nội dung chuyển khoản để chủ trọ đối chiếu nhanh.</p>
+                <GuiBienLai t={t} daGui={!!h.bien_lai_cho} onXong={async () => setD(await tai())} />
               </>
             ) : (
               <p className="text-center text-sm text-muc-2">Chủ trọ chưa cài tài khoản nhận tiền. Vui lòng liên hệ chủ trọ.</p>

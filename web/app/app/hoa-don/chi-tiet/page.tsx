@@ -2,12 +2,13 @@
 
 import { ArrowLeft, Banknote, Check, Copy, ExternalLink, LoaderCircle, Undo2 } from "lucide-react";
 import Link from "next/link";
+import AnhS3 from "@/components/AnhS3";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button, ConDau, PhongTag } from "@/components/ui";
 import VietQR from "@/components/VietQR";
 import { api } from "@/lib/api";
-import { tenHd, vnd } from "@/lib/format";
+import { ngayGio, tenHd, vnd } from "@/lib/format";
 import { guiChoNguoiThue } from "@/lib/gui-link";
 import { useNhaTro } from "@/lib/nha-tro";
 
@@ -172,6 +173,32 @@ function ChiTiet() {
                 <Undo2 className="h-4 w-4" /> Hủy ghi thu
               </Button>
             ))}
+          {/* Biên lai người thuê đã gửi: luôn xem lại được để chủ trọ tự đối chiếu (cả sau khi duyệt hay bỏ) */}
+          {h.bien_lai_ds && h.bien_lai_ds.length > 0 && (
+            <section className="giay-cotton-phang p-3">
+              <p className="text-sm font-semibold">Biên lai người thuê gửi ({h.bien_lai_ds.length})</p>
+              <ul className="mt-2 grid grid-cols-2 gap-3">
+                {[...h.bien_lai_ds].reverse().map((b) => (
+                  <li key={b.key} className="min-w-0">
+                    <AnhS3
+                      s3Key={b.key}
+                      alt={`Biên lai gửi lúc ${ngayGio(b.luc)}`}
+                      className="aspect-[3/4] w-full ring-1 ring-muc/10"
+                      onClick={(url) => window.open(url, "_blank", "noopener")}
+                    />
+                    <p className="mt-1 text-xs text-muc-3">{ngayGio(b.luc)}</p>
+                    {b.so_tien_doc != null && <p className="truncate text-xs tabular-nums">{vnd(b.so_tien_doc)}</p>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muc-3">Bấm vào ảnh để xem to và đối chiếu với app ngân hàng.</p>
+            </section>
+          )}
+          {h.bien_lai_cho && h.trang_thai !== "da_thu" && (
+            <Link href="/app/duyet" className="giay-cotton-phang block p-3 text-sm">
+              <b>Người thuê đã gửi biên lai.</b> Xem và duyệt ở Chờ duyệt.
+            </Link>
+          )}
           {loi && <p className="text-sm text-dau">{loi}</p>}
           {!nh && (
             <p className="text-sm text-muc-2">

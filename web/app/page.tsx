@@ -1,8 +1,9 @@
 // Trang giới thiệu, theme Coral (Hallmark). Mọi con số, câu chữ và ảnh trên trang là của tài khoản thử nghiệm và của hệ thống
 // thật (ảnh công tơ mẫu, bản nháp, mẫu tin nhắc, giao dịch đã khớp), không bịa.
 // Thứ tự: hero "Desk" (giấy tờ trên bàn) → một tháng thu tiền kể bằng 3 khung (ảnh công tơ thật → trợ lý soạn nháp →
-// người thuê mở link) → câu nhắn thật → ảnh màn Tổng quan → tiền về tự khớp → tấm mực: chỉ soạn nháp, 3 lớp an toàn.
+// người thuê mở link) → câu nhắn thật → ảnh màn Tổng quan → biên lai người thuê gửi, trợ lý đối chiếu → tấm mực: chỉ soạn nháp, 3 lớp an toàn.
 
+import { Check, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 import { ConDau, Logo } from "@/components/ui";
@@ -25,12 +26,9 @@ const NHAN = [
   ["“ai còn nợ?”", "P2 còn 2.873.000đ,|P5 còn 500.000đ,|kèm tin nhắc soạn sẵn|để gửi Zalo"],
 ];
 
-// Tiền về của tài khoản thử nghiệm: nội dung chuyển khoản có mã hóa đơn nên tự khớp
-const TIEN_VE = [
-  { so: "+3.303.000đ", nd: "TR8BCF7W Đặng Quốc Phong chuyen tien phong", khop: "P6, tháng 10/2026", ghi: "" },
-  { so: "+3.309.000đ", nd: "TRF2FGNY Phạm Minh Duy chuyen tien phong", khop: "P4, tháng 10/2026", ghi: "" },
-  { so: "+2.435.000đ", nd: "TRC2C6R2 Võ Thị Em chuyen tien phong", khop: "P5, tháng 10/2026", ghi: "Trả thiếu 500.000đ, còn ghi nợ" },
-];
+// Biên lai người thuê gửi: các mục code đối chiếu (đúng các kiểm tra trong service.bao_chuyen_khoan).
+// Số tiền là hóa đơn P2 tháng 10/2026 của tài khoản thử nghiệm.
+const DOI_CHIEU = ["Số tiền đúng 2.873.000đ", "Nội dung có mã hóa đơn", "Chuyển vào đúng tài khoản của bạn", "Không thấy dấu hiệu chỉnh sửa"];
 
 const AN_TOAN = [
   ["Đọc ảnh|hai lần", "Mỗi ảnh công tơ|được đọc hai lần|và so với số tháng trước.|Số lệch thì|trợ lý nhắc bạn|xem lại."],
@@ -270,30 +268,50 @@ export default function Home() {
         </figure>
       </section>
 
-      {/* Tiền về tự khớp: giao dịch thật của tài khoản thử nghiệm */}
+      {/* Người thuê gửi biên lai: trợ lý đối chiếu, chủ trọ duyệt (dựng lại đúng bản nháp của hệ thống) */}
       <section className="ban">
         <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div>
-            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl"><Cau chu="Tiền về,|tự gạch nợ" /></h2>
+            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">
+              <Cau chu="Biên lai giả|không qua được" />
+            </h2>
             <p className="mt-5 max-w-[38ch] text-lg leading-relaxed text-muc-2">
-              <Cau chu="Người thuê chuyển khoản|theo mã QR,|nội dung có sẵn mã hóa đơn.|Tiền vào tài khoản|là hóa đơn tự chuyển|sang đã thu.|Trả thiếu thì|phần còn lại|vẫn nằm trong sổ nợ." />
+              <Cau chu="Chuyển khoản xong,|người thuê bấm|“Tôi đã chuyển khoản”|và gửi ảnh biên lai.|Trợ lý đối chiếu|số tiền, mã hóa đơn|và tài khoản nhận,|chỗ nào lệch|là báo ngay.|Bạn xem app ngân hàng|rồi mới bấm Duyệt." />
             </p>
           </div>
-          <ul className="giay-cotton px-6 py-3 sm:px-8">
-            {TIEN_VE.map((g) => (
-              <li key={g.nd} className="grid gap-x-6 gap-y-1 border-b border-vach py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <p className="font-bien text-2xl tabular-nums">{g.so}</p>
-                  <p className="mt-1 truncate text-[15px] text-muc-2">“{g.nd}”</p>
-                  {g.ghi && <p className="mt-0.5 text-[15px] font-medium">{g.ghi}</p>}
-                </div>
-                <p className="self-start text-[15px] sm:text-right">
-                  <span className="rounded-[6px] px-2 py-0.5 font-medium ring-1 ring-inset ring-muc">Đã khớp</span>
-                  <span className="mt-1.5 block text-muc-2">{g.khop}</span>
-                </p>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-5">
+            <div className="giay-cotton px-6 py-6 sm:px-8">
+              <p className="text-[15px] text-muc-3">
+                <Cau chu="Biên lai người thuê gửi" />
+              </p>
+              <p className="mt-1 font-bien text-2xl">
+                <Cau chu="P2 báo đã chuyển khoản|tháng 10/2026" />
+              </p>
+              <ul className="mt-4 grid gap-2 border-t border-vach pt-4 sm:grid-cols-2">
+                {DOI_CHIEU.map((x) => (
+                  <li key={x} className="flex items-start gap-2 text-[15px]">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Cau chu={x} />
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-5 flex gap-2" aria-hidden="true">
+                <span className="nut-muc inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Duyệt</span>
+                <span className="nut-cotton inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Bỏ</span>
+              </div>
+            </div>
+            <div className="giay-cotton-phang flex items-start gap-3 px-6 py-5 sm:px-8">
+              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <p className="text-[15px]">
+                <b>
+                  <Cau chu="Biên lai ghi 1.000.000đ,|hóa đơn còn 2.873.000đ." />
+                </b>{" "}
+                <span className="text-muc-2">
+                  <Cau chu="Trợ lý báo lệch,|bạn quyết định." />
+                </span>
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

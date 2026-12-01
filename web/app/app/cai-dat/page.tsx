@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Copy, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
-import { API_URL, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { usd, vnd } from "@/lib/format";
 import { useNhaTro } from "@/lib/nha-tro";
 
@@ -33,8 +33,6 @@ export default function CaiDat() {
   const { state, taiLai, thoat } = useNhaTro();
   const bg = state.nha_tro.bang_gia as BangGia | null;
   const [chiPhi, setChiPhi] = useState<ChiPhi | null>(null);
-  const [daChep, setDaChep] = useState(false);
-  const webhook = `${API_URL}/webhooks/sepay`;
 
   useEffect(() => {
     let huy = false;
@@ -105,23 +103,15 @@ export default function CaiDat() {
         <TaiKhoanNhanTien state={state} onXong={taiLai} />
       </Muc>
 
-      <Muc ten="Tự nhận tiền (SePay)">
+      <Muc ten="Người thuê trả tiền">
         <p className="text-[15px] text-muc-2">
-          Gắn địa chỉ này vào webhook của SePay để tiền chuyển vào tài khoản tự khớp với hóa đơn theo mã trong nội dung chuyển khoản.
+          Người thuê quét mã VietQR trên link hóa đơn, chuyển khoản xong thì bấm “Tôi đã chuyển khoản” và gửi ảnh biên lai. Trợ lý
+          đọc biên lai, đối chiếu số tiền, mã hóa đơn và tài khoản nhận, rồi để ở{" "}
+          <Link href="/app/duyet" className="font-medium text-muc underline">
+            Chờ duyệt
+          </Link>
+          . Anh/chị xem app ngân hàng đã nhận tiền rồi bấm Duyệt.
         </p>
-        <div className="ranh mt-3 flex items-center gap-2 px-3 py-2">
-          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-sm">{webhook}</code>
-          <button
-            title="Chép"
-            onClick={async () => {
-              await navigator.clipboard.writeText(webhook);
-              setDaChep(true);
-            }}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-vach"
-          >
-            {daChep ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-          </button>
-        </div>
       </Muc>
 
       <Muc ten="Chi phí AI">

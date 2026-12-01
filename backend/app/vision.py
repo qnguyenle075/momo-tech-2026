@@ -41,6 +41,24 @@ PROMPT_DINH_VI = """Bạn là công cụ xử lý ảnh cho chủ phòng trọ �
   null nếu không phải đồng hồ.
 - goc_xoay: cần xoay ảnh bao nhiêu độ THEO CHIỀU KIM ĐỒNG HỒ để dãy chữ số nằm ngang, đọc được từ trái sang phải."""
 
+PROMPT_BIEN_LAI = """Ảnh là ảnh chụp màn hình biên lai / kết quả chuyển khoản ngân hàng hoặc ví điện tử ở Việt Nam.
+Chỉ trả về MỘT đối tượng JSON:
+{
+  "la_bien_lai": true | false,
+  "thanh_cong": true | false | null,
+  "so_tien": <số tiền chuyển, số nguyên VND; null nếu không thấy>,
+  "thoi_gian": "<thời gian giao dịch như ghi trên ảnh; null>",
+  "noi_dung": "<nội dung / lời nhắn chuyển khoản, chép NGUYÊN VĂN; null>",
+  "ten_nguoi_nhan": "<tên người / tài khoản nhận; null>",
+  "so_tai_khoan_nhan": "<số tài khoản nhận như ghi trên ảnh, giữ cả dấu * nếu bị che; null>",
+  "ngan_hang": "<ngân hàng hoặc ví; null>",
+  "ma_giao_dich": "<mã giao dịch / mã tham chiếu; null>",
+  "dau_hieu_bat_thuong": "<dấu hiệu chỉnh sửa: font hoặc cỡ chữ lệch, số bị đè, căn lề sai, số liệu mâu thuẫn; null nếu không thấy>"
+}
+- la_bien_lai: false nếu ảnh không phải biên lai chuyển tiền.
+- thanh_cong: true nếu ảnh ghi giao dịch thành công; false nếu thất bại / đang xử lý; null nếu không rõ.
+- Chỉ ghi những gì THẤY trên ảnh. Không đoán, không suy ra."""
+
 PROMPT_DOC_O = """Ảnh là cận cảnh bộ đếm của một đồng hồ {ten} (đã cắt và xoay thẳng).
 Hãy liệt kê TỪNG Ô chữ số của bộ đếm, từ trái sang phải. Chỉ trả về MỘT đối tượng JSON:
 {{

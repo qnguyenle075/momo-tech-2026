@@ -29,10 +29,40 @@ const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
   thu_tien: { ten: "Đã thu tiền", icon: Banknote },
   hoa_don_rieng: { ten: "Hóa đơn riêng", icon: Receipt },
   huy_thu: { ten: "Hủy ghi thu", icon: Banknote },
+  bien_lai: { ten: "Biên lai người thuê gửi", icon: Receipt },
   lap_hoa_don: { ten: "Lập hóa đơn", icon: Receipt },
   ngan_hang: { ten: "Tài khoản nhận tiền", icon: Banknote },
   bang_gia: { ten: "Bảng giá", icon: Building2 },
 };
+
+type DocBienLai = { so_tien?: number | null; thoi_gian?: string | null; noi_dung?: string | null; ten_nguoi_nhan?: string | null; so_tai_khoan_nhan?: string | null; ngan_hang?: string | null };
+
+/** Biên lai người thuê gửi: ảnh, những gì AI đọc được, và lời nhắc xem app ngân hàng trước khi duyệt. */
+function BienLai({ anhKey, doc, xemAnh }: { anhKey: string; doc?: DocBienLai; xemAnh: (url: string) => void }) {
+  const dong: [string, string | null | undefined][] = [
+    ["Số tiền", doc?.so_tien != null ? vnd(doc.so_tien) : null],
+    ["Nội dung", doc?.noi_dung],
+    ["Người nhận", [doc?.ten_nguoi_nhan, doc?.so_tai_khoan_nhan].filter(Boolean).join(", ") || null],
+    ["Ngân hàng", doc?.ngan_hang],
+    ["Thời gian", doc?.thoi_gian],
+  ];
+  return (
+    <div className="mt-2 flex gap-3">
+      <AnhS3 s3Key={anhKey} alt="Biên lai người thuê gửi" className="h-32 w-24 shrink-0 ring-1 ring-muc/10" onClick={xemAnh} />
+      <div className="min-w-0 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+          {dong.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muc-3">{k}</dt>
+              <dd className="break-words">{v || <span className="text-muc-3">không đọc được</span>}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-1.5 font-medium">Mở app ngân hàng xem đã nhận tiền chưa rồi mới bấm Duyệt.</p>
+      </div>
+    </div>
+  );
+}
 
 export default function NhapPanel({
   nhaps,
@@ -157,6 +187,9 @@ export default function NhapPanel({
                         </span>
                       ))}
                     </div>
+                  )}
+                  {n.loai === "bien_lai" && anhKey && (
+                    <BienLai anhKey={anhKey} doc={(n.payload as { doc?: DocBienLai }).doc} xemAnh={setAnhMo} />
                   )}
                   {n.canh_bao.map((c) => (
                     <p

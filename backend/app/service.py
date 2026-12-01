@@ -359,7 +359,10 @@ class Service:
         return sorted(self.s.query(_pk(ct), "NHAP#"), key=lambda d: d["tao_luc"])
 
     def huy_nhap(self, ct: str, nhap_id: str) -> None:
+        d = self.s.get(_pk(ct), f"NHAP#{nhap_id}")
         self.s.delete(_pk(ct), f"NHAP#{nhap_id}")
+        if d and d.get("loai") == "bien_lai":
+            self._bo_cho_xac_nhan(ct, d["payload"]["ma_hd"], nhap_id)
 
     def duyet_nhap(self, ct: str, nhap_id: str) -> dict:
         d = self.s.get(_pk(ct), f"NHAP#{nhap_id}")
@@ -376,6 +379,7 @@ class Service:
             "thu_tien": self._ap_thu_tien,
             "hoa_don_rieng": self._ap_hoa_don_rieng,
             "huy_thu": self._ap_huy_thu,
+            "bien_lai": self._ap_bien_lai,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
@@ -1025,6 +1029,94 @@ class Service:
         hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})
         self.s.put(_pk(ct), hd.get("sk") or f"HD#{hd['ky']}#{hd['phong']}", hd)
         return hd
+
+    # ---------- biên lai người thuê gửi (thay SePay) ----------
+
+    MAX_BIEN_LAI = 5  # mỗi hóa đơn: chặn gửi tràn lan (mỗi lần gửi tốn một lượt đọc ảnh của chủ trọ)
+
+    def kiem_tra_gui_bien_lai(self, ct: str, hd: dict) -> None:
+        if int(hd["tong"]) - int(hd["da_thu"]) <= 0:
+            raise LoiNghiepVu("Hóa đơn này đã thanh toán đủ")
+        if int(hd.get("so_bien_lai", 0)) >= self.MAX_BIEN_LAI:
+            raise LoiNghiepVu("Hóa đơn này đã gửi nhiều biên lai. Bạn liên hệ chủ trọ giúp mình nhé")
+
+    def bao_chuyen_khoan(self, ct: str, ma_hd: str, anh_key: str, doc: dict | None) -> dict:
+        """Người thuê bấm "đã chuyển khoản" và gửi biên lai. Code đối chiếu những gì AI đọc được với hóa đơn và
+        tài khoản nhận tiền, rồi tạo BẢN NHÁP cho chủ trọ duyệt. Không bao giờ tự ghi thu: biên lai làm giả được,
+        chủ trọ phải xem app ngân hàng của mình."""
+        f = self.tra_hoa_don_theo_ma(ma_hd)
+        if f is None or f[0] != ct:
+            raise LoiNghiepVu("Không tìm thấy hóa đơn")
+        hd = f[1]
+        self.kiem_tra_gui_bien_lai(ct, hd)
+        con = int(hd["tong"]) - int(hd["da_thu"])
+        doc = doc or {}
+        cb: list[dict] = []
+
+        def canh(ma: str, tb: str) -> None:
+            cb.append({"ma": ma, "muc": "canh_bao", "thong_diep": tb})
+
+        if not doc or all(v in (None, "") for v in doc.values()):  # lỗi, hết lượt, hoặc mô hình trả rỗng
+            doc = {}
+            canh("CHUA_DOC", "AI chưa đọc được biên lai (lỗi hoặc hết lượt). Anh/chị xem ảnh và app ngân hàng.")
+        else:
+            if doc.get("la_bien_lai") is False:
+                canh("KHONG_PHAI_BIEN_LAI", "Ảnh này không giống biên lai chuyển khoản.")
+            if doc.get("thanh_cong") is False:
+                canh("CHUA_THANH_CONG", "Biên lai ghi giao dịch chưa thành công hoặc đang xử lý.")
+            so = doc.get("so_tien")
+            if so is None:
+                canh("KHONG_RO_SO_TIEN", "Không đọc được số tiền trên biên lai.")
+            elif so != con:
+                canh("LECH_SO_TIEN", f"Biên lai ghi {vnd(so)}, hóa đơn còn {vnd(con)}.")
+            if ma_hd not in billing.tim_ma_trong_noi_dung(str(doc.get("noi_dung") or "")):
+                canh("THIEU_MA", f"Nội dung chuyển khoản không có mã hóa đơn {ma_hd}.")
+            tk_ct = re.sub(r"\D", "", str(((self.profile(ct).get("ngan_hang") or {}).get("so_tk")) or ""))
+            tk_bl = re.sub(r"[^\d]", "", str(doc.get("so_tai_khoan_nhan") or ""))
+            if tk_ct and len(tk_bl) >= 3 and not tk_ct.endswith(tk_bl[-4:] if len(tk_bl) >= 4 else tk_bl):
+                canh("SAI_TAI_KHOAN", f"Số tài khoản nhận trên biên lai ({doc.get('so_tai_khoan_nhan')}) không khớp tài khoản của anh/chị.")
+            if doc.get("dau_hieu_bat_thuong"):
+                canh("NGHI_SUA", f"AI thấy dấu hiệu bất thường: {str(doc['dau_hieu_bat_thuong'])[:160]}")
+        so_tien = min(int(doc.get("so_tien") or con), con)
+        ten = hd.get("mo_ta") if hd.get("rieng") else K.ten_ky(hd["ky"]).lower()
+        # Một hóa đơn chỉ giữ MỘT biên lai đang chờ: gửi lại thì thay bản cũ
+        cu = (hd.get("bien_lai_cho") or {}).get("nhap_id")
+        if cu:
+            self.s.delete(_pk(ct), f"NHAP#{cu}")
+        d = self.tao_nhap(
+            ct, "bien_lai",
+            {"ma": hd["phong"], "ma_hd": ma_hd, "ky": hd["ky"], "so_tien": so_tien, "anh_key": anh_key,
+             "doc": {k: doc.get(k) for k in ("so_tien", "thoi_gian", "noi_dung", "ten_nguoi_nhan", "so_tai_khoan_nhan",
+                                              "ngan_hang", "ma_giao_dich")}},
+            f"{hd['phong']} báo đã chuyển khoản {ten}: {vnd(so_tien)}"
+            + (" (biên lai khớp hóa đơn)" if not cb else "") + ". Xem app ngân hàng đã nhận tiền chưa rồi mới duyệt",
+            cb,
+        )
+        hd["bien_lai_cho"] = {"nhap_id": d["id"], "luc": self.now().isoformat()}
+        hd["so_bien_lai"] = int(hd.get("so_bien_lai", 0)) + 1
+        # Giữ lại MỌI biên lai đã gửi trên hóa đơn: chủ trọ xem lại, đối chiếu tay bất cứ lúc nào (kể cả sau khi duyệt / bỏ)
+        hd.setdefault("bien_lai_ds", []).append({"key": anh_key, "luc": self.now().isoformat(), "so_tien_doc": doc.get("so_tien")})
+        self._luu_hd(ct, hd)
+        return d
+
+    def _bo_cho_xac_nhan(self, ct: str, ma_hd: str, nhap_id: str | None = None) -> None:
+        f = self.tra_hoa_don_theo_ma(ma_hd)
+        if f and f[0] == ct and f[1].get("bien_lai_cho"):
+            if nhap_id is None or f[1]["bien_lai_cho"].get("nhap_id") == nhap_id:
+                f[1].pop("bien_lai_cho", None)
+                self._luu_hd(ct, f[1])
+
+    def _ap_bien_lai(self, ct: str, p: dict) -> str:
+        f = self.tra_hoa_don_theo_ma(p["ma_hd"])
+        if f is None or f[0] != ct:
+            raise LoiNghiepVu("Không tìm thấy hóa đơn")
+        con = int(f[1]["tong"]) - int(f[1]["da_thu"])
+        self._bo_cho_xac_nhan(ct, p["ma_hd"])
+        if con <= 0:
+            return f"Hóa đơn {p['ma_hd']} đã thu đủ từ trước"
+        hd = self.ghi_thu(ct, p["ma_hd"], min(int(p["so_tien"]), con))
+        return f"Đã ghi thu {vnd(min(int(p['so_tien']), con))} cho {p['ma']} theo biên lai" + (
+            f", còn {vnd(hd['tong'] - hd['da_thu'])}" if hd["tong"] > hd["da_thu"] else "")
 
     # ---------- hủy ghi thu (ghi nhầm "đã thu") ----------
 

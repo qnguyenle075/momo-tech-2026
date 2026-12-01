@@ -23,6 +23,10 @@ export type HoaDon = {
   /** Hóa đơn riêng một khoản (tiền cọc, phí thu riêng…), không phải hóa đơn tháng. */
   rieng?: boolean;
   mo_ta?: string | null;
+  /** người thuê đã gửi biên lai, chờ chủ trọ duyệt */
+  bien_lai_cho?: { nhap_id: string; luc: string } | null;
+  /** mọi biên lai người thuê đã gửi cho hóa đơn này (ảnh trên S3) */
+  bien_lai_ds?: { key: string; luc: string; so_tien_doc: number | null }[];
 };
 export type Phong = {
   ma: string;
