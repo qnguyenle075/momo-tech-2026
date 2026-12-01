@@ -374,6 +374,7 @@ class Service:
             "bang_gia": self._ap_bang_gia,
             "ngan_hang": self._ap_ngan_hang,
             "thu_tien": self._ap_thu_tien,
+            "hoa_don_rieng": self._ap_hoa_don_rieng,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
@@ -392,6 +393,9 @@ class Service:
             ky = d["payload"]["ky"]
             hds = [self.hoa_don(ct, ky, x["ma"]) for x in d["payload"].get("xem_truoc") or []]
             kq["hoa_don"] = [h["ma_hd"] for h in hds if h]
+        if d["loai"] == "hoa_don_rieng":
+            ma_hd = str(ket_qua).split("hóa đơn riêng ", 1)[-1].split(" ", 1)[0]
+            kq["hoa_don"] = [ma_hd] if ma_hd.startswith("TR") else []
         return kq
 
     # ---------- đề xuất (tạo nháp, có kiểm tra) ----------
@@ -700,6 +704,42 @@ class Service:
         )
         return nhap
 
+    def de_xuat_hoa_don_rieng(self, ct: str, ma, mo_ta: str, so_tien: int) -> dict:
+        """Hóa đơn RIÊNG một khoản, số tiền do CHỦ TRỌ nói (tiền cọc, phí sửa chữa thu riêng, khoản lẻ ngoài kỳ).
+        Không thay hóa đơn tháng: có mã TR…, link và mã QR riêng, nằm trong sổ nợ của phòng. Tạo bản nháp chờ duyệt."""
+        r = self.phong(ct, ma)
+        so_tien = int(so_tien)
+        if so_tien < 1_000 or so_tien > 200_000_000:
+            raise LoiNghiepVu("Số tiền hóa đơn riêng phải từ 1.000đ đến 200.000.000đ")
+        mo_ta = re.sub(r"\s+", " ", str(mo_ta or "")).strip()[:80]
+        if not mo_ta:
+            raise LoiNghiepVu("Hóa đơn riêng cần ghi rõ thu khoản gì (vd tiền cọc, phí sửa khóa). Hỏi lại chủ trọ")
+        canh_bao = []
+        if not r.get("ten_nguoi_thue"):
+            canh_bao.append({"ma": "PHONG_TRONG", "muc": "canh_bao", "thong_diep": f"{r['ma']} đang trống, chưa có người thuê."})
+        return self.tao_nhap(
+            ct, "hoa_don_rieng", {"ma": r["ma"], "mo_ta": mo_ta, "so_tien": so_tien},
+            f"Hóa đơn riêng {r['ma']}: {mo_ta}, {vnd(so_tien)}",
+            canh_bao,
+        )
+
+    def _ap_hoa_don_rieng(self, ct: str, p: dict) -> str:
+        r = self.phong(ct, p["ma"])
+        ky = self.ky_hien_tai()
+        sk = f"HD#{ky}#{r['ma']}#R{_id()[:8]}"
+        hd = {
+            "ma_hd": billing.tao_ma_hoa_don(), "token": billing.tao_token_link(), "da_thu": 0,
+            "tao_luc": self.now().isoformat(), "ky": ky, "phong": r["ma"], "ten_nguoi_thue": r.get("ten_nguoi_thue"),
+            "rieng": True, "sk": sk, "mo_ta": p["mo_ta"],
+            "dong": [{"ma": "RIENG", "mo_ta": p["mo_ta"], "so_luong": 1, "don_gia": p["so_tien"], "thanh_tien": p["so_tien"]}],
+            "tong": p["so_tien"], "trang_thai": "chua_thu",
+        }
+        ref = {"ct": ct, "ky": ky, "ma": r["ma"], "sk": sk}
+        self.s.put(f"MAHD#{hd['ma_hd']}", "-", ref)
+        self.s.put(f"TOKEN#{hd['token']}", "-", ref)
+        self.s.put(_pk(ct), sk, hd)
+        return f"Đã lập hóa đơn riêng {hd['ma_hd']} cho {r['ma']}: {p['mo_ta']}, {vnd(p['so_tien'])}"
+
     def de_xuat_thu_tien(self, ct: str, ma, so_tien: int | None = None, ky: str | None = None) -> dict:
         """Chủ trọ báo người thuê ĐÃ TRẢ tiền (tiền mặt, hoặc chuyển khoản không tự khớp). Tạo bản nháp chờ duyệt.
         Số tiền do CODE tính từ hóa đơn còn nợ: bỏ trống so_tien = trả đủ mọi khoản còn nợ của phòng (hoặc của kỳ ky);
@@ -954,15 +994,21 @@ class Service:
         ref = self.s.get(f"MAHD#{ma_hd}", "-")
         if ref is None:
             return None
-        hd = self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
+        hd = self._hoa_don_theo_ref(ref)
         return (ref["ct"], hd) if hd else None
 
     def tra_hoa_don_theo_token(self, token: str) -> tuple[str, dict] | None:
         ref = self.s.get(f"TOKEN#{token}", "-")
         if ref is None:
             return None
-        hd = self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
+        hd = self._hoa_don_theo_ref(ref)
         return (ref["ct"], hd) if hd else None
+
+    def _hoa_don_theo_ref(self, ref: dict) -> dict | None:
+        """Hóa đơn tháng: khóa HD#{ky}#{phong}. Hóa đơn riêng: khóa ghi sẵn trong ref["sk"]."""
+        if ref.get("sk"):
+            return self.s.get(_pk(ref["ct"]), ref["sk"])
+        return self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
 
     def ghi_thu(self, ct: str, ma_hd: str, so_tien: int, gd_id: str | None = None) -> dict:
         found = self.tra_hoa_don_theo_ma(ma_hd)
@@ -976,7 +1022,7 @@ class Service:
         hd["da_thu"] = int(hd["da_thu"]) + so_tien
         hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
         hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})
-        self.s.put(_pk(ct), f"HD#{hd['ky']}#{hd['phong']}", hd)
+        self.s.put(_pk(ct), hd.get("sk") or f"HD#{hd['ky']}#{hd['phong']}", hd)
         return hd
 
     # ---------- tra cứu (đọc, không cần duyệt) ----------

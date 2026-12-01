@@ -83,7 +83,7 @@ export default function HoaDon() {
               <PhongTag ma={h.phong} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{h.ten_nguoi_thue}</span>
-                <span className="text-sm text-muc-3">{h.ma_hd}</span>
+                <span className="text-sm text-muc-3">{h.rieng ? `Hóa đơn riêng: ${h.mo_ta}, ${h.ma_hd}` : h.ma_hd}</span>
               </span>
               <span className="flex flex-col items-end gap-1">
                 <span className="font-bien text-xl font-semibold leading-none tabular-nums">{vnd(h.tong)}</span>

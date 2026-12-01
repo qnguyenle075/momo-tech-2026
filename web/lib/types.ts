@@ -20,6 +20,9 @@ export type HoaDon = {
   tong: number;
   da_thu: number;
   trang_thai: "chua_thu" | "thu_mot_phan" | "da_thu";
+  /** Hóa đơn riêng một khoản (tiền cọc, phí thu riêng…), không phải hóa đơn tháng. */
+  rieng?: boolean;
+  mo_ta?: string | null;
 };
 export type Phong = {
   ma: string;

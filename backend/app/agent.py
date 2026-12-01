@@ -50,6 +50,43 @@ _TRA_PHONG = re.compile(
 )
 
 
+_DON_VI_TIEN = r"\s*(k|nghìn|ngàn|ng|tr|triệu|củ|đ|đồng|vnd)\b"
+_TU_CHI_SO = re.compile(r"điện|nước|chỉ\s*số|công\s*tơ|đồng\s*hồ|\bsố\s+(mới|cũ|đầu)|\bkhối|kwh", re.I)
+
+
+_TIEN = re.compile(
+    r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu|củ)(?:\s*(\d{1,3}))?(?![a-zà-ỹ])"
+    r"|(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{4,})\s*(đ|đồng|vnd)?",
+    re.I,
+)
+
+
+def so_tien_trong_cau(cau: str) -> set[int]:
+    """Các số tiền chủ trọ viết bằng số trong câu: 10k, 2tr5, 2 triệu, 1.500.000đ, 500000. Chữ ("hai triệu") thì bỏ qua."""
+    ra: set[int] = set()
+    for m in _TIEN.finditer(cau or ""):
+        if m.group(1):
+            so = float(m.group(1).replace(",", "."))
+            dv = m.group(2).lower()
+            if dv in ("k", "nghìn", "ngàn"):
+                ra.add(int(round(so * 1_000)))
+            else:  # triệu; "2tr5" = 2.500.000
+                le = m.group(3)
+                ra.add(int(round(so * 1_000_000)) + (int(le) * 10 ** (6 - len(le)) if le else 0))
+        elif m.group(4):
+            ra.add(int(m.group(4).replace(".", "")))
+    return ra
+
+
+def la_so_tien_khong_phai_chi_so(cau: str, gia_tri) -> bool:
+    """Số mô hình định ghi làm chỉ số đồng hồ thật ra là SỐ TIỀN trong câu chủ trọ ("hóa đơn 10k cho phòng 1").
+    Lỗi thật 01/12: "tạo 1 hóa đơn 10k cho phòng 1" → mô hình gọi ghi_chi_so điện P1 = 10."""
+    so = str(gia_tri)
+    if not re.search(rf"(?<!\d){re.escape(so)}{_DON_VI_TIEN}", cau or "", re.I):
+        return False
+    return not _TU_CHI_SO.search(cau or "")
+
+
 def noi_tra_phong(cau: str | list[str]) -> bool:
     """Chủ trọ có nói người thuê rời phòng không (xét câu vừa nhắn và vài câu trước, vd hỏi lại rồi mới xác nhận)."""
     ds = [cau] if isinstance(cau, str) else list(cau or [])
@@ -60,7 +97,7 @@ def noi_tra_phong(cau: str | list[str]) -> bool:
 _NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
-    r"|them_dieu_chinh|ghi_thu_tien|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
+    r"|them_dieu_chinh|ghi_thu_tien|tao_hoa_don_rieng|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
     r"|so_tien|don_vi|phi_co_dinh|ma_hd|tra_phong)\b"
     # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
@@ -166,6 +203,13 @@ TOOLS = [
         "phong": PHONG, "mo_ta": {"type": "string"},
         "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
     }, ["phong", "mo_ta", "so_tien"]),
+    _tool("tao_hoa_don_rieng", "Lập HÓA ĐƠN RIÊNG một khoản cho một phòng, số tiền do CHỦ TRỌ nói rõ (vd 'tạo hóa đơn tiền cọc "
+          "2 triệu cho phòng 3', 'hóa đơn 10k cho phòng 1 để thử'). Có mã QR riêng, không thay hóa đơn tháng. "
+          "Thiếu số tiền hoặc không rõ thu khoản gì thì HỎI LẠI. Tạo bản nháp.", {
+        "phong": PHONG,
+        "so_tien": {"type": "integer", "description": "VND, đúng số chủ trọ nói (10k = 10000, 2tr = 2000000)"},
+        "mo_ta": {"type": "string", "description": "Thu khoản gì, ngắn gọn, vd 'Tiền cọc', 'Phí sửa khóa', 'Thử chuyển khoản'"},
+    }, ["phong", "so_tien", "mo_ta"]),
     _tool("ghi_thu_tien", "Chủ trọ báo người thuê ĐÃ TRẢ / ĐÃ ĐÓNG / ĐÃ GỬI tiền phòng (tiền mặt, hoặc chuyển khoản mà "
           "hệ thống chưa tự khớp), vd 'phòng 3 trả tiền đủ rồi', 'P2 đóng 1 triệu'. Hệ thống tự tính số còn nợ. "
           "KHÔNG phải trả phòng / dọn đi. Tạo bản nháp.", {
@@ -217,6 +261,9 @@ QUY TẮC BẮT BUỘC:
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Người thuê ĐÃ TRẢ / ĐÃ ĐÓNG tiền ("phòng 3 trả tiền đủ", "P2 đóng rồi", "P5 gửi 500k") → ghi_thu_tien.
    "Trả phòng" / "dọn đi" / "chuyển đi" mới là người thuê rời phòng (cap_nhat_phong với tra_phong). Không rõ thì hỏi lại.
+   "Hóa đơn 10k", "thu 500k" là SỐ TIỀN, không phải chỉ số đồng hồ. Hóa đơn tháng do hệ thống tính từ bảng giá và chỉ số.
+   Chủ trọ muốn THU RIÊNG một khoản với số tiền nói rõ (tiền cọc, phí sửa chữa thu riêng, hóa đơn thử) → tao_hoa_don_rieng;
+   muốn cộng/trừ vào hóa đơn tháng → them_dieu_chinh. Không rõ là cái nào thì hỏi lại.
    Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
 5. Ảnh ghi "chưa đọc chắc chắn": KHÔNG ghi chỉ số. Nói rõ ảnh phòng nào chưa đọc được; nếu có số gợi ý thì hỏi
@@ -299,6 +346,10 @@ class Agent:
                                    f"'{thieu[0]} tính mỗi phòng, mỗi người, hay theo số lượng?' rồi mới thiết lập."}
                 d = svc.de_xuat_tao_nha_tro(ct, a)
             elif name == "ghi_chi_so":
+                if not a.get("anh") and la_so_tien_khong_phai_chi_so(self._cau_chu_tro[0], a.get("gia_tri")):
+                    return {"loi": f"{a.get('gia_tri')} trong câu chủ trọ là SỐ TIỀN, không phải chỉ số đồng hồ: KHÔNG ghi chỉ số. "
+                                   "Chủ trọ muốn thu riêng một khoản → tao_hoa_don_rieng; cộng/trừ vào hóa đơn tháng → them_dieu_chinh. "
+                                   "Không rõ thì hỏi lại."}
                 anh = anh_map.get(str(a.get("anh") or "").upper())
                 ma = _ma(a["phong"])
                 if anh and anh.get("phong") and anh["phong"] != ma:
@@ -342,6 +393,13 @@ class Agent:
                 d = svc.de_xuat_sua_bang_gia(ct, a)
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
+            elif name == "tao_hoa_don_rieng":
+                tien_trong_cau = so_tien_trong_cau(self._cau_chu_tro[0])
+                if tien_trong_cau and int(a["so_tien"]) not in tien_trong_cau:
+                    # AI chỉ CHÉP số tiền chủ trọ nói, không tự nghĩ ra
+                    return {"loi": f"Số tiền {a['so_tien']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
+                                   "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
+                d = svc.de_xuat_hoa_don_rieng(ct, a["phong"], a["mo_ta"], a["so_tien"])
             elif name == "ghi_thu_tien":
                 st = a.get("so_tien")
                 d = svc.de_xuat_thu_tien(ct, a["phong"], int(st) if st else None, a.get("ky") or None)
@@ -397,6 +455,7 @@ class Agent:
                     chua_lap += f" Hóa đơn dưới đây là của {K.ten_ky(hd['ky'])}, KHÔNG phải kỳ này."
                 return {
                     **({"luu_y": chua_lap} if chua_lap else {}),
+                    **({"hoa_don_rieng": hd.get("mo_ta")} if hd.get("rieng") else {}),
                     "phong": hd["phong"], "ky": hd["ky"], "ma_hd": hd["ma_hd"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"),
                     "cac_dong": [{"mo_ta": x["mo_ta"], "thanh_tien": x["thanh_tien"]} for x in hd["dong"]],
                     "tong": hd["tong"], "da_thu": hd["da_thu"], "con_lai": hd["tong"] - hd["da_thu"],
@@ -774,9 +833,10 @@ def tin_nhac_dong_tien(hd: dict) -> str:
 
     con = hd["tong"] - hd["da_thu"]
     link = f"{config.PUBLIC_WEB_URL}/hoa-don?t={hd['token']}"
+    khoan = f"{hd['mo_ta'].lower()} {hd['phong']}" if hd.get("rieng") else f"tiền phòng {hd['phong']} {K.ten_ky(hd['ky'])}"
     if con <= 0:
-        return f"Chào bạn, tiền phòng {hd['phong']} {K.ten_ky(hd['ky'])} đã thanh toán đủ, cảm ơn bạn nhiều nhé!"
-    return (f"Chào bạn, tiền phòng {hd['phong']} {K.ten_ky(hd['ky'])} còn {vnd(con)}. Bạn xem chi tiết và chuyển khoản "
+        return f"Chào bạn, {khoan} đã thanh toán đủ, cảm ơn bạn nhiều nhé!"
+    return (f"Chào bạn, {khoan} còn {vnd(con)}. Bạn xem chi tiết và chuyển khoản "
             f"qua link này giúp mình nhé: {link} . Cảm ơn bạn!")
 
 

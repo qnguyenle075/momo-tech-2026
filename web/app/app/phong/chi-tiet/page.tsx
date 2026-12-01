@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button, ConDau, CongTo, PhongTag } from "@/components/ui";
 import { api } from "@/lib/api";
-import { kyThuong, tenKy, vnd } from "@/lib/format";
+import { kyThuong, tenHd, tenKy, vnd } from "@/lib/format";
 import { daChotDu, loaiCanChot, useNhaTro } from "@/lib/nha-tro";
 
 function ChiTiet() {
@@ -147,7 +147,7 @@ function ChiTiet() {
               {hds.map((h) => (
                 <li key={h.ma_hd}>
                   <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-4 text-base transition-colors duration-[120ms] hover:bg-mat">
-                    <span className="flex-1 whitespace-nowrap">{tenKy(h.ky)}</span>
+                    <span className="flex-1 whitespace-nowrap">{tenHd(h)}</span>
                     <span className="font-bien text-xl font-semibold tabular-nums">{vnd(h.tong)}</span>
                     <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
                     <ChevronRight className="h-4 w-4 text-muc-3" />

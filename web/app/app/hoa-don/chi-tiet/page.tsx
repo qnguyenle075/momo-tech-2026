@@ -7,7 +7,7 @@ import { Suspense, useState } from "react";
 import { Button, ConDau, PhongTag } from "@/components/ui";
 import VietQR from "@/components/VietQR";
 import { api } from "@/lib/api";
-import { tenKy, vnd } from "@/lib/format";
+import { tenHd, vnd } from "@/lib/format";
 import { guiChoNguoiThue } from "@/lib/gui-link";
 import { useNhaTro } from "@/lib/nha-tro";
 
@@ -62,7 +62,7 @@ function ChiTiet() {
             <div className="flex items-center gap-3">
               <PhongTag ma={h.phong} lon />
               <div>
-                <p className="whitespace-nowrap font-bien text-[1.6rem] font-semibold leading-none sm:text-3xl">{tenKy(h.ky)}</p>
+                <p className="whitespace-nowrap font-bien text-[1.6rem] font-semibold leading-none sm:text-3xl">{tenHd(h)}</p>
                 <p className="mt-1 text-muc-2">{h.ten_nguoi_thue}</p>
               </div>
             </div>

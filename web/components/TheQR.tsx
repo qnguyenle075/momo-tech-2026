@@ -8,7 +8,7 @@ import { Check, Download, Send } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { tenKy, vnd } from "@/lib/format";
+import { tenHd, vnd } from "@/lib/format";
 import { guiChoNguoiThue } from "@/lib/gui-link";
 import { useNhaTro } from "@/lib/nha-tro";
 import { chuoiVietQR } from "@/lib/vietqr";
@@ -60,7 +60,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex items-center gap-2">
           <PhongTag ma={h.phong} />
-          <span className="font-medium">{tenKy(h.ky)}</span>
+          <span className="font-medium">{tenHd(h)}</span>
         </div>
         <p className="mt-1.5 font-bien text-2xl font-semibold leading-none tabular-nums">{vnd(Math.max(conLai, 0))}</p>
         {nh && (

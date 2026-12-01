@@ -4,7 +4,7 @@ import { Check, CircleCheck, Copy, LoaderCircle, Receipt, TriangleAlert } from "
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { tenKy, vnd } from "@/lib/format";
+import { tenHd, vnd } from "@/lib/format";
 import type { DongTien } from "@/lib/types";
 import { ConDau, Logo, cn } from "./ui";
 import VietQR from "./VietQR";
@@ -88,7 +88,7 @@ export default function TrangNguoiThue() {
         <div className="relative px-5 pb-5 pt-5">
           <p className="text-sm text-muc-3">{d.nha_tro}</p>
           <p className="font-bien text-xl">
-            Phòng {h.phong}, {tenKy(h.ky).toLowerCase()}
+            Phòng {h.phong}, {tenHd(h).toLowerCase()}
           </p>
           <p className="mt-4 text-sm text-muc-3">{daDu ? "Đã thanh toán đủ" : "Số tiền cần thanh toán"}</p>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">

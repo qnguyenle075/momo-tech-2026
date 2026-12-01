@@ -187,6 +187,11 @@ KICH_BAN = [
      ["phòng 2 mới đưa 1 triệu tiền mặt"],
      lambda rs, svc, ct: any(n["loai"] == "thu_tien" and sum(k["so_tien"] for k in n["payload"]["khoan"]) == 1_000_000
                              for n in rs[-1]["ban_nhap"])),
+    # Lỗi thật 01/12: "tạo 1 hóa đơn 10k cho phòng 1" bị ghi thành chỉ số điện 10
+    ("hóa đơn riêng số tiền chủ trọ nói", nha_tro_co_du_lieu,
+     ["tạo 1 hóa đơn 10k cho phòng 1 để thử chuyển khoản"],
+     lambda rs, svc, ct: any(n["loai"] == "hoa_don_rieng" and n["payload"]["so_tien"] == 10_000 for n in rs[-1]["ban_nhap"])
+                         and not co_loai_nhap(rs[-1], "ghi_chi_so")),
     ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
      ["ai còn nợ tiền vậy?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),

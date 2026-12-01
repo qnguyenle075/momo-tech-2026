@@ -3,7 +3,7 @@
 import { Banknote, ChevronDown, Landmark, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { ngayGio, tenKy, vnd } from "@/lib/format";
+import { ngayGio, tenHd, vnd } from "@/lib/format";
 import type { GiaoDich, State } from "@/lib/types";
 import { Badge, Button, Empty, PhongTag, cn } from "../ui";
 
@@ -82,7 +82,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
                       onChange={(e) => setChon((c) => (e.target.checked ? [...c, h.ma_hd] : c.filter((x) => x !== h.ma_hd)))}
                     />
                     <PhongTag ma={h.phong} />
-                    <span className="min-w-0 flex-1 truncate text-muc-2">{tenKy(h.ky)}</span>
+                    <span className="min-w-0 flex-1 truncate text-muc-2">{tenHd(h)}</span>
                     <span className="tabular-nums">{vnd(h.tong - h.da_thu)}</span>
                   </label>
                 </li>

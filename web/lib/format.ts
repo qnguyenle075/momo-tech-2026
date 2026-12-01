@@ -3,6 +3,8 @@
 export const vnd = (n: number) => n.toLocaleString("vi-VN") + "đ";
 /** "Tháng 11/2026" — đứng đầu câu / làm tiêu đề. */
 export const tenKy = (ky: string) => `Tháng ${Number(ky.slice(5))}/${ky.slice(0, 4)}`;
+/** Tên hiển thị của một hóa đơn: hóa đơn tháng → "Tháng 11/2026"; hóa đơn riêng → tên khoản (vd "Tiền cọc"). */
+export const tenHd = (h: { ky: string; rieng?: boolean; mo_ta?: string | null }) => (h.rieng && h.mo_ta ? h.mo_ta : tenKy(h.ky));
 /** "tháng 11/2026" — nằm giữa câu. */
 export const kyThuong = (ky: string) => `tháng ${Number(ky.slice(5))}/${ky.slice(0, 4)}`;
 /** "2026-10-05 09:00:00" hoặc ISO → "05/10/2026 09:00". Không hiểu được thì trả nguyên văn. */

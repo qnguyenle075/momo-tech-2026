@@ -284,7 +284,8 @@ class App:
         con_lai = hd["tong"] - hd["da_thu"]
         return {
             "nha_tro": prof.get("ten"), "thu_nghiem": _du_lieu_gia(prof),
-            "hoa_don": {k: hd[k] for k in ("ma_hd", "ky", "phong", "ten_nguoi_thue", "dong", "tong", "da_thu", "trang_thai")},
+            "hoa_don": {**{k: hd[k] for k in ("ma_hd", "ky", "phong", "ten_nguoi_thue", "dong", "tong", "da_thu", "trang_thai")},
+                        **({"rieng": True, "mo_ta": hd.get("mo_ta")} if hd.get("rieng") else {})},
             "con_lai": con_lai,
             "thanh_toan": {
                 "ngan_hang": nh.get("ten_ngan_hang"), "bin": nh.get("bin"), "so_tk": nh.get("so_tk"),

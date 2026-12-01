@@ -29,7 +29,7 @@ export function daChotDu(s: State, p: State["phong"][number]) {
 
 /** Hóa đơn của phòng trong KỲ ĐANG THU (nếu đã lập). */
 export function hoaDonKyNay(s: State, ma: string) {
-  return s.hoa_don.find((h) => h.ky === s.ky_hien_tai && h.phong === ma);
+  return s.hoa_don.find((h) => h.ky === s.ky_hien_tai && h.phong === ma && !h.rieng);
 }
 
 /** Số liệu tổng hợp dùng ở Tổng quan, thanh điều hướng. */
@@ -48,7 +48,7 @@ export function tongHop(s: State) {
     daChot: s.phong.filter((p) => p.ten_nguoi_thue && (daChotDu(s, p) || hoaDonKyNay(s, p.ma))).length,
     // chốt đủ số nhưng chưa lập hóa đơn kỳ đang thu
     choLap: s.phong.filter((p) => p.ten_nguoi_thue && daChotDu(s, p) && !hoaDonKyNay(s, p.ma)).length,
-    daLap: s.hoa_don.filter((h) => h.ky === s.ky_hien_tai).length,
+    daLap: s.hoa_don.filter((h) => h.ky === s.ky_hien_tai && !h.rieng).length,
     dangO: s.phong.filter((p) => p.ten_nguoi_thue).length,
     soNhap: s.ban_nhap.length,
     gdChuaKhop: s.giao_dich.filter((g) => g.trang_thai === "chua_khop").length,
