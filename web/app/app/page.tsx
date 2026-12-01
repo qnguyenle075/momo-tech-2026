@@ -32,36 +32,38 @@ export default function TongQuan() {
     <>
       <TieuDe ten={`Kỳ thu ${ky}`} mo_ta={state.nha_tro.ten} />
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-        <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng, cộng mọi kỳ` : "Không ai nợ"} tone={t.conNo ? "warn" : "good"} />
+      {/* Con số trên một tấm giấy (Ink: figures in plain black on a paper-2 well); teal chỉ khi đã thu đủ */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-xl border border-vach bg-mat p-5 md:grid-cols-4">
+        <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng, cộng mọi kỳ` : "Không ai nợ"} />
         <Stat label={`Đã thu ${ky}`} value={vnd(t.daThu)} hint={t.phaiThu ? `Trên ${vnd(t.phaiThu)}` : "Chưa lập hóa đơn"} tone={t.phaiThu && t.daThu >= t.phaiThu ? "good" : "default"} />
-        <Stat label="Đã lập hóa đơn" value={`${t.daLap}/${t.dangO}`} hint={`Đã chốt số ${t.daChot}/${t.dangO} phòng`} tone={t.dangO && t.daLap >= t.dangO ? "good" : "default"} />
-        <Stat label="Chờ duyệt" value={String(t.soNhap)} hint="Bản nháp trợ lý soạn" tone={t.soNhap ? "warn" : "default"} />
+        <Stat label="Đã lập hóa đơn" value={`${t.daLap}/${t.dangO}`} hint={`Đã chốt số ${t.daChot}/${t.dangO} phòng`} />
+        <Stat label="Chờ duyệt" value={String(t.soNhap)} hint="Bản nháp trợ lý soạn" />
       </div>
 
-      <section className="mt-8">
-        <h2 className="font-bien text-2xl font-semibold">Dãy phòng</h2>
-        <p className="mb-3 text-sm text-muc-2">Bấm vào một phòng để xem chỉ số và hóa đơn.</p>
-        <DayPhong state={state} />
-      </section>
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <section className="min-w-0">
+          <h2 className="mb-3 font-bien text-2xl">Sổ phòng {ky}</h2>
+          <DayPhong state={state} />
+        </section>
 
-      <section className="mt-8">
-        <h2 className="mb-2 font-bien text-2xl font-semibold">Việc cần làm</h2>
-        {viec.length === 0 ? (
-          <p className="rounded-lg border border-vach px-4 py-3 text-muc-2">Không còn việc gì. Tiền đã thu đủ, số đã chốt.</p>
-        ) : (
-          <ul className="divide-y divide-vach border-y border-vach">
-            {viec.map((v) => (
-              <li key={v.href + v.chu}>
-                <Link href={v.href} className="flex items-center gap-3 px-1 py-3 hover:bg-mat">
-                  <span className="flex-1">{v.chu}</span>
-                  <ChevronRight className="h-4 w-4 text-muc-3" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className="min-w-0">
+          <h2 className="mb-3 font-bien text-2xl">Việc cần làm</h2>
+          {viec.length === 0 ? (
+            <p className="border-t border-muc pt-3 text-muc-2">Không còn việc gì. Tiền đã thu đủ, số đã chốt.</p>
+          ) : (
+            <ul className="border-t border-muc">
+              {viec.map((v) => (
+                <li key={v.href + v.chu} className="border-b border-vach">
+                  <Link href={v.href} className="flex items-start gap-3 px-1 py-3 transition-colors duration-[120ms] hover:bg-mat">
+                    <span className="flex-1 text-[15px] leading-snug">{v.chu}</span>
+                    <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muc-3" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </>
   );
 }

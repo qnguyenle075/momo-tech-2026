@@ -69,7 +69,7 @@ export default function HoaDon() {
               </span>
               <span className="flex flex-col items-end gap-1">
                 <span className="font-bien text-xl font-semibold leading-none tabular-nums">{vnd(h.tong)}</span>
-                {h.trang_thai === "thu_mot_phan" && <span className="text-xs font-medium text-dau">Còn {vnd(h.tong - h.da_thu)}</span>}
+                {h.trang_thai === "thu_mot_phan" && <span className="text-xs font-semibold text-muc-2">Còn {vnd(h.tong - h.da_thu)}</span>}
               </span>
               {/* bọc ngoài: lớp inline-block của con dấu đè lên "hidden" nên trước đây hiện 2 con dấu trên điện thoại */}
               <span className="hidden sm:block">

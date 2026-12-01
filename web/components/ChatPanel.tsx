@@ -129,7 +129,7 @@ export default function ChatPanel({
   return (
     <Card className="flex h-[calc(100dvh-12.5rem)] flex-col overflow-hidden lg:h-[calc(100dvh-10rem)]">
       <div className="flex items-center gap-3 border-b border-vach px-4 py-3">
-        <span className="grid h-9 w-9 place-items-center rounded-md bg-bien-700 text-tren-bien">
+        <span className="text-muc" aria-hidden="true">
           <NotebookPen className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0">
@@ -195,7 +195,7 @@ export default function ChatPanel({
             </div>
           ) : (
             <div key={i} className="flex gap-2">
-              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-bien-700 text-tren-bien">
+              <span className="mt-1 shrink-0 text-muc-3" aria-hidden="true">
                 <NotebookPen className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 max-w-[88%]">
@@ -227,13 +227,13 @@ export default function ChatPanel({
 
         {dangGui && (
           <div className="flex gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-bien-700 text-tren-bien">
+            <span className="mt-1 text-muc-3" aria-hidden="true">
               <NotebookPen className="h-3.5 w-3.5" />
             </span>
             <div className="flex items-center gap-2 rounded-lg rounded-tl-sm bg-giay px-4 py-3 ring-1 ring-muc/5">
               <span className="flex gap-1">
                 {[0, 1, 2].map((d) => (
-                  <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muc-3" style={{ animationDelay: `${d * 0.15}s` }} />
+                  <span key={d} className="h-1.5 w-1.5 animate-pulse rounded-full bg-muc-3" style={{ animationDelay: `${d * 0.15}s` }} />
                 ))}
               </span>
               {dangDocAnh && <span className="text-sm text-muc-3">Đang đọc ảnh đồng hồ hai lần để đối chiếu, mất khoảng 10 đến 20 giây</span>}
@@ -246,10 +246,11 @@ export default function ChatPanel({
       <div className="border-t border-vach bg-giay p-3">
         {soNhap > 0 && (
           <button
+            type="button"
             onClick={moDuyet}
-            className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-vang-nen py-1.5 text-sm font-medium text-vang ring-1 ring-vang-vien"
+            className="mb-2 flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-mat py-1.5 text-sm font-semibold text-muc ring-1 ring-inset ring-vach"
           >
-            <ClipboardCheck className="h-4 w-4" /> {soNhap} bản nháp đang chờ bạn duyệt
+            <ClipboardCheck className="h-4 w-4" /> {soNhap} bản nháp chờ duyệt
           </button>
         )}
         <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">

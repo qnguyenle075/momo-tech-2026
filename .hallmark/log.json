@@ -1,0 +1,29 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "app screen",
+  "theme": "ink",
+  "axes": "light/grotesk-sans/chromatic-teal",
+  "hero": "Settled",
+  "nav": "kept shell, flat paper",
+  "footer": "two lines",
+  "imagery": "product screenshots",
+  "photos": 0,
+  "entry": "room ledger",
+  "signature": "the room ledger, ruled list with state pills",
+  "sections": [
+   "hero ledger",
+   "messages dl",
+   "overview capture",
+   "tenant capture",
+   "ink band statement"
+  ],
+  "waived": [
+   "22"
+  ],
+  "prompt": "a tool for small Vietnamese landlords: meters, chat, invoices with VietQR, payments matched",
+  "date": "2026-12-01"
+ }
+]

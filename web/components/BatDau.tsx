@@ -66,7 +66,7 @@ export default function BatDau() {
           value={mk}
           onChange={(e) => setMk(e.target.value)}
         />
-        <Button variant="dark" className="w-full" disabled={dangTai}>
+        <Button type="submit" variant="dark" className="w-full" disabled={dangTai}>
           {dangTai && <LoaderCircle className="h-4 w-4 animate-spin" />}
           {moForm === "dang-ky" ? "Đăng ký" : "Đăng nhập"}
         </Button>

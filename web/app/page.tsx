@@ -1,9 +1,9 @@
 // Trang giới thiệu. Theo Hallmark (github.com/Nutlope/hallmark): hero vừa một màn hình 1280×800 (tiêu đề, một câu, một nút),
-// dấu ấn là tờ hóa đơn có con dấu; bên dưới cho xem thứ thật (câu nhắn thật, ảnh chụp thật của sản phẩm với dữ liệu thử),
+// dấu ấn là sổ phòng (danh sách kẻ dòng có nhãn trạng thái, theme Ink); bên dưới cho xem thứ thật (câu nhắn thật, ảnh chụp thật của sản phẩm với dữ liệu thử),
 // không khối ô icon, không số liệu bịa, kết thúc bằng việc khách đến để làm: vào sổ nhà trọ.
 
 import Link from "next/link";
-import { ConDau, CongTo, Logo, PhongTag } from "@/components/ui";
+import { Logo, PhongTag } from "@/components/ui";
 
 // Câu chủ trọ nhắn và việc trợ lý làm: đúng định dạng bản nháp của hệ thống (số liệu của tài khoản thử nghiệm)
 const NHAN = [
@@ -12,57 +12,50 @@ const NHAN = [
   ["“ai còn nợ?”", "P2 còn 2.873.000đ, P5 còn 500.000đ, kèm tin nhắc để gửi Zalo"],
 ];
 
-/** Dấu ấn: tờ hóa đơn phòng 3 có mặt số công tơ và con dấu "Đã thu". */
-function ToHoaDon() {
-  const dong = [
-    ["Tiền phòng", "2.800.000đ"],
-    ["Điện (11630 → 11718)", "308.000đ"],
-    ["Nước (3 người)", "300.000đ"],
-    ["Wifi", "50.000đ"],
-    ["Rác (3 người)", "60.000đ"],
-  ];
+// Dấu ấn: trích đoạn sổ hóa đơn tháng 10/2026 của tài khoản thử nghiệm (đúng số trên trang Hóa đơn của tài khoản đó)
+const SO = [
+  { ma: "P1", ten: "Nguyễn Văn An", phu: "2 người", tien: "3.347.000đ", nhan: "Đã thu" },
+  { ma: "P2", ten: "Trần Thị Bình", phu: "1 người", tien: "2.873.000đ", nhan: "Chưa thu" },
+  { ma: "P3", ten: "Lê Hoàng Cường", phu: "3 người", tien: "3.877.000đ", nhan: "Đã thu" },
+  { ma: "P5", ten: "Võ Thị Em", phu: "Còn 500.000đ", tien: "2.935.000đ", nhan: "Thu một phần" },
+];
+const NHAN_LOP: Record<string, string> = {
+  "Đã thu": "bg-xanh-nen text-xanh",
+  "Chưa thu": "text-muc-2 ring-1 ring-inset ring-vach-dam",
+  "Thu một phần": "bg-mat-2 text-muc",
+};
+
+/** Dấu ấn: sổ hóa đơn dạng danh sách kẻ dòng với nhãn trạng thái (teal = đã thu, viền rỗng = chưa). */
+function SoPhong() {
   return (
-    <figure className="relative mx-auto w-full max-w-[420px] rotate-1 rounded-md border border-vach bg-giay p-6 shadow-[0_24px_48px_-24px_color-mix(in_oklch,var(--color-muc)_40%,transparent)]">
-      <div className="flex items-center gap-3">
-        <PhongTag ma="P3" lon />
-        <div>
-          <p className="font-bien text-3xl font-semibold leading-none">Tháng 11/2026</p>
-          <p className="mt-1 text-sm text-muc-2">Lê Hoàng Cường</p>
-          <ConDau trangThai="da_thu" className="mt-2 sm:hidden" />
-        </div>
-      </div>
-      <div className="mt-5 flex items-center justify-between gap-3 rounded-md bg-mat px-3 py-2">
-        <span className="text-sm text-muc-2">Công tơ điện</span>
-        <CongTo so={11718} do="3" nho />
-      </div>
-      <table className="mt-4 w-full text-[15px]">
-        <tbody>
-          {dong.map(([k, v]) => (
-            <tr key={k} className="border-b border-dashed border-vach">
-              <td className="py-1.5">{k}</td>
-              <td className="py-1.5 text-right tabular-nums">{v}</td>
-            </tr>
-          ))}
-          <tr>
-            <td className="pt-3 font-bien text-2xl font-semibold">Tổng</td>
-            <td className="pt-3 text-right font-bien text-2xl font-semibold tabular-nums">3.518.000đ</td>
-          </tr>
-        </tbody>
-      </table>
-      {/* máy tính: đóng nghiêng ở góc; điện thoại: nằm dưới tên (góc quá hẹp, đè lên chữ) */}
-      <span className="absolute right-7 top-9 hidden scale-[1.4] sm:block">
-        <ConDau trangThai="da_thu" />
-      </span>
-      <figcaption className="sr-only">Hóa đơn mẫu phòng 3 tháng 11/2026, đã thu</figcaption>
+    <figure className="w-full">
+      <p className="mb-2 text-sm text-muc-3">Hóa đơn tháng 10/2026</p>
+      <ul className="border-t border-muc">
+        {SO.map((r) => (
+          <li key={r.ma} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-vach py-3.5">
+            <PhongTag ma={r.ma} />
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{r.ten}</span>
+              <span className="text-sm text-muc-3">{r.phu}</span>
+            </span>
+            <span className="font-semibold tabular-nums">{r.tien}</span>
+            <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${NHAN_LOP[r.nhan]}`}>{r.nhan}</span>
+          </li>
+        ))}
+      </ul>
+      <figcaption className="mt-2 text-sm text-muc-3">Ví dụ từ tài khoản thử nghiệm, dữ liệu giả.</figcaption>
     </figure>
   );
 }
 
-function VaoSo({ className = "" }: { className?: string }) {
+function VaoSo({ className = "", nguoc }: { className?: string; nguoc?: boolean }) {
   return (
     <Link
       href="/dang-nhap"
-      className={`inline-flex min-h-12 items-center whitespace-nowrap rounded-md bg-bien-700 px-6 py-3 text-base font-semibold text-tren-bien transition-colors hover:bg-bien-800 active:translate-y-px ${className}`}
+      // trên dải mực thì đảo màu (giấy trên mực), nếu không nút biến mất vào nền
+      className={`inline-flex min-h-12 items-center whitespace-nowrap rounded-[10px] px-6 py-3 text-base font-semibold transition-colors duration-[120ms] active:translate-y-px ${
+        nguoc ? "bg-giay text-muc hover:bg-mat-2" : "bg-muc text-giay hover:bg-muc-2"
+      } ${className}`}
     >
       Vào sổ nhà trọ
     </Link>
@@ -80,17 +73,17 @@ export default function Home() {
           </Link>
         </header>
 
-        {/* Hero: vừa một màn hình, chữ bên trái, tờ hóa đơn bên phải */}
+        {/* Hero: vừa một màn hình, chữ bên trái, sổ phòng bên phải (Ink: Settled hero, catalogue) */}
         <section className="grid min-h-[calc(100svh-5.5rem)] items-center gap-12 pb-12 pt-4 lg:max-h-[760px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
           <div>
-            <h1 className="font-bien text-6xl font-semibold leading-[1.02] sm:text-7xl lg:text-[88px]">Thu tiền trọ trong vài phút</h1>
+            <h1 className="font-bien text-6xl leading-[1.0] sm:text-7xl lg:text-[84px]">Thu tiền trọ trong vài phút.</h1>
             <p className="mt-6 max-w-[34ch] text-xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
             <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
               <VaoSo />
               <p className="max-w-[30ch] text-sm text-muc-3">Ban giám khảo: dùng tài khoản thử nghiệm trong hướng dẫn.</p>
             </div>
           </div>
-          <ToHoaDon />
+          <SoPhong />
         </section>
       </div>
 
@@ -117,7 +110,7 @@ export default function Home() {
         </div>
         <figure className="mt-10 overflow-hidden rounded-lg border border-vach">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/anh/tong-quan.jpg" width={2560} height={1120} loading="lazy" alt="Màn Tổng quan: số tiền còn phải thu và dãy cửa phòng P1 đến P6 với mặt số công tơ" className="h-auto w-full" />
+          <img src="/anh/tong-quan.jpg" width={2560} height={1440} loading="lazy" alt="Màn Tổng quan: số tiền còn phải thu và dãy cửa phòng P1 đến P6 với mặt số công tơ" className="h-auto w-full" />
         </figure>
       </section>
 
@@ -142,7 +135,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-5 py-24">
           <p className="max-w-[22ch] font-bien text-5xl font-semibold leading-[1.05] sm:text-6xl">Trợ lý chỉ soạn nháp. Bạn bấm Duyệt mới có hiệu lực.</p>
           <p className="mt-5 max-w-[52ch] text-lg text-tren-bien/80">Tiền do bảng giá của bạn tính bằng máy tính. AI không tự cộng trừ.</p>
-          <VaoSo className="mt-9" />
+          <VaoSo nguoc className="mt-9" />
         </div>
       </section>
 

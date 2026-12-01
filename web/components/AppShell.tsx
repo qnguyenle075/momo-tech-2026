@@ -31,7 +31,7 @@ function dangMo(path: string, href: string) {
 function DemSo({ n, sang }: { n: number; sang?: boolean }) {
   if (!n) return null;
   return (
-    <span className={cn("ml-auto grid h-5 min-w-5 place-items-center rounded px-1 text-xs font-semibold leading-none tabular-nums", sang ? "bg-giay text-bien-800" : "bg-dau text-tren-bien")}>
+    <span className={cn("ml-auto grid h-5 min-w-5 place-items-center rounded px-1 text-xs font-semibold leading-none tabular-nums", sang ? "bg-muc text-giay" : "bg-muc text-giay")}>
       {n}
     </span>
   );
@@ -47,8 +47,8 @@ function Khung({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-1">
       {/* Máy tính: cột điều hướng nền trung tính; xanh biển số chỉ cho logo và mục đang mở */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-vach bg-mat lg:flex">
-        <div className="px-5 pb-4 pt-5">
-          <Logo />
+        <div className="px-5 pb-5 pt-6">
+          <Logo className="text-2xl" />
           <p className="mt-4 line-clamp-2 font-semibold leading-snug">{state.nha_tro.ten}</p>
           <p className="text-sm text-muc-2">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
           {state.nha_tro.thu_nghiem && <p className="mt-1 text-xs text-muc-3">Tài khoản thử nghiệm, dữ liệu giả</p>}
@@ -61,8 +61,9 @@ function Khung({ children }: { children: ReactNode }) {
                 key={m.href}
                 href={m.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2.5 text-[15px] font-medium",
-                  mo ? "bg-bien-700 text-tren-bien" : "text-muc-2 hover:bg-mat-2 hover:text-muc",
+                  // Ink: trạng thái là nền nhạt, cùng một độ đậm chữ; không tô màu chính cho mục điều hướng
+                  "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-medium",
+                  mo ? "bg-giay text-muc ring-1 ring-inset ring-vach" : "text-muc-2 hover:bg-mat-2 hover:text-muc",
                 )}
               >
                 <m.icon className="h-[18px] w-[18px]" />
@@ -98,14 +99,14 @@ function Khung({ children }: { children: ReactNode }) {
             const mo = dangMo(path, href);
             const n = m.dem?.(t) ?? 0;
             return (
-              <Link key={href} href={href} className={cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium", mo ? "text-bien-700" : "text-muc-2")}>
+              <Link key={href} href={href} className={cn("relative flex flex-col items-center gap-0.5 py-2 text-xs font-medium", mo ? "text-muc" : "text-muc-3")}>
                 <m.icon className="h-[22px] w-[22px]" />
                 {m.ten === "Chờ duyệt" ? "Duyệt" : m.ten}
-                {n > 0 && <span className="absolute right-[20%] top-1 grid h-4 min-w-4 place-items-center rounded bg-dau px-1 text-[10px] font-bold text-tren-bien">{n}</span>}
+                {n > 0 && <span className="absolute right-[20%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-muc px-1 text-[11px] font-semibold text-giay">{n}</span>}
               </Link>
             );
           })}
-          <button onClick={() => setMoThem(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muc-2">
+          <button type="button" onClick={() => setMoThem(true)} className="flex flex-col items-center gap-0.5 py-2 text-xs font-medium text-muc-3">
             <Menu className="h-[22px] w-[22px]" />
             Thêm
           </button>
@@ -129,7 +130,7 @@ function Khung({ children }: { children: ReactNode }) {
                   onClick={() => setMoThem(false)}
                   className="flex items-center gap-3 rounded-md border border-vach px-3 py-3 font-medium"
                 >
-                  <m.icon className="h-5 w-5 text-bien-700" />
+                  <m.icon className="h-5 w-5 text-muc-2" />
                   {m.ten}
                   <DemSo n={m.dem?.(t) ?? 0} />
                 </Link>

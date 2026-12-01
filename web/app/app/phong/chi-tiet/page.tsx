@@ -56,7 +56,10 @@ function ChiTiet() {
             )}
           </p>
         </div>
-        {conNo > 0 && <p className="w-full font-bien text-2xl font-bold text-dau sm:w-auto sm:text-3xl">Nợ {vnd(conNo)}</p>}
+        {conNo > 0 && <p className="w-full font-bien text-2xl sm:w-auto sm:text-right sm:text-3xl">
+            <span className="block text-sm font-normal tracking-normal text-muc-3">Còn nợ</span>
+            {vnd(conNo)}
+          </p>}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -75,7 +78,7 @@ function ChiTiet() {
                 <tr key={l} className="border-t border-dashed border-vach">
                   <td className="py-2 pr-3 font-semibold">{l === "dien" ? "Điện" : "Nước"}</td>
                   <td className="py-2 pr-3">
-                    {p.chi_so_truoc[l] == null ? <span className="text-sm font-medium text-dau">Chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
+                    {p.chi_so_truoc[l] == null ? <span className="text-sm font-semibold">Chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
                   </td>
                   <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-vang">Chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
                 </tr>

@@ -55,7 +55,7 @@ function ChiTiet() {
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         {/* Tờ hóa đơn */}
-        <article className="relative rounded-md border-2 border-muc p-5 sm:p-6">
+        <article className="relative rounded-xl border border-vach bg-giay p-5 sm:p-7">
           <ConDau trangThai={h.trang_thai} className="absolute right-4 top-4 scale-125" />
           <div className="flex items-center gap-3">
             <PhongTag ma={h.phong} lon />
@@ -84,7 +84,7 @@ function ChiTiet() {
                 </tr>
               )}
               {conLai > 0 && h.da_thu > 0 && (
-                <tr className="font-semibold text-dau">
+                <tr className="font-semibold text-muc">
                   <td>Còn lại</td>
                   <td className="text-right tabular-nums">{vnd(conLai)}</td>
                 </tr>

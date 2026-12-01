@@ -166,7 +166,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
               Số tài khoản dùng để tạo mã VietQR. Khi bật SePay, giao dịch tiền vào tài khoản này (số tiền, nội dung) đi qua SePay để tự khớp hóa đơn.
             </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="dark" disabled={dang || !soTk || !tenTk}>
+              <Button type="submit" size="sm" variant="dark" disabled={dang || !soTk || !tenTk}>
                 {dang && <LoaderCircle className="h-4 w-4 animate-spin" />}
                 Lưu
               </Button>
@@ -226,17 +226,9 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
         {state.giao_dich.length === 0 ? (
           <Empty icon={<Banknote className="h-6 w-6" />} title="Chưa có tiền về" />
         ) : (
-          <ul className="divide-y divide-vach">
+          <ul className="divide-y divide-vach border-y border-t-muc border-b-vach">
             {state.giao_dich.map((g) => (
-              <li key={g.id} className="flex items-start gap-3 py-2.5">
-                <span
-                  className={cn(
-                    "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                    g.trang_thai === "da_khop" ? "bg-xanh-nen text-xanh" : g.trang_thai === "bo_qua" ? "bg-mat-2 text-muc-3" : "bg-vang-nen text-vang",
-                  )}
-                >
-                  <Banknote className="h-4.5 w-4.5" />
-                </span>
+              <li key={g.id} className="flex items-start gap-3 px-1 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold tabular-nums text-xanh">+{vnd(g.so_tien)}</p>

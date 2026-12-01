@@ -1,88 +1,75 @@
-/* VOICE   công cụ làm việc hằng ngày của chủ trọ: gọn, chắc, dễ đọc ngoài trời trên điện thoại
-   IDEA    đồ vật thật của nhà trọ Việt Nam: biển số phòng tráng men xanh, mặt số công tơ điện, con dấu mực đỏ
-   PICTURE dãy cửa phòng có biển số (Tổng quan), mặt số công tơ cho mọi chỉ số, con dấu "Đã thu" trên hóa đơn
-   COLOUR  giấy hơi ngả xanh, mực xanh đen; xanh biển số CHỈ cho nút chính, mục đang chọn, trạng thái;
-           đỏ dấu cho nợ và lỗi; xanh lá cho đã thu; vàng cho việc đang chờ. Mọi màu đi qua token dưới đây.
-   TYPE    Barlow Condensed (chữ biển số: tiêu đề, mã phòng, con số lớn) + Be Vietnam Pro (nội dung, nhãn, nút)
-   LAYOUT  màn hình ứng dụng: cột điều hướng nền trung tính (máy tính), thanh trên + thanh dưới (điện thoại)
-   RULES   theo Hallmark (github.com/Nutlope/hallmark), phạm vi app screen: không màu ngoài token, không nhãn IN HOA
-           giãn chữ, không chuỗi nối bằng dấu chấm giữa, viền focus hiện tức thì, có phương án giảm chuyển động */
+/* Hallmark · shape: app screen · genre: editorial · theme: Ink (deal 3/3, seed tool-small-vietnamese-landlords-ccbf·464513f3·2026-12-01·r0) · redesign: full
+ * nav: kept shell (sidebar on desktop, top bar and bottom tabs on phone), restyled flat paper · signature: the room ledger, a ruled list of rooms with state pills · states: loading, empty, error, full · ink: paper
+ * axes: light/grotesk-sans/chromatic-teal · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: S, a ledger could be any tool; it carries this one's own rows (room, tenant, meter, paid or not) and the meter in mono */
+/* Hallmark · waive 22 · ink and greys at zero chroma · a landlord's ledger is printed in plain black, the theme's notice-board ink */
 @import "tailwindcss";
+@import "./tokens.css" layer(theme);
+@import "./base.css" layer(base);
 
+/* Tên lớp cũ của dự án (giay, muc, bien...) trỏ vào token của Ink: mọi màn hình đổi hệ màu mà không đổi tên lớp.
+   Ink: giấy trắng, mực không sắc, một teal chỉ nghĩa là "đã vào" (đã thu, tiền về); không màu thứ hai, chưa thu là viền rỗng. */
 @theme inline {
-  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
-  --font-bien: var(--font-barlow), var(--font-be-vietnam), sans-serif;
+  --font-sans: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
+  --font-bien: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif; /* tiêu đề, con số lớn: Epilogue 700 */
+  --font-so: var(--font-plex-mono), ui-monospace, monospace; /* chỉ số đồng hồ: con số so theo cột */
+
+  --color-giay: var(--color-paper);
+  --color-mat: var(--color-paper-2);
+  --color-mat-2: var(--color-paper-3);
+  --color-vach: var(--color-rule);
+  --color-vach-nhat: var(--color-rule-2);
+  --color-vach-dam: var(--color-field-edge);
+  --color-muc: var(--color-ink);
+  --color-muc-2: var(--color-ink-2);
+  --color-muc-3: var(--color-muted);
+
+  /* "bien" từng là xanh biển số; trong Ink nút chính và mục đang chọn là mực */
+  --color-bien-50: var(--color-paper-2);
+  --color-bien-100: var(--color-paper-3);
+  --color-bien-200: var(--color-rule);
+  --color-bien-600: var(--color-ink);
+  --color-bien-700: var(--color-ink);
+  --color-bien-800: var(--color-ink-2);
+  --color-bien-900: var(--color-ink);
+  --color-tren-bien: var(--color-accent-ink);
+
+  /* trạng thái: teal = đã vào; lỗi thật mới dùng màu lỗi; chờ / chưa = mực và viền */
+  --color-xanh: var(--color-accent-soft-ink);
+  --color-xanh-nen: var(--color-accent-soft);
+  --color-teal: var(--color-accent);
+  --color-dau: var(--color-error);
+  --color-dau-nen: var(--color-paper-2);
+  --color-vang: var(--color-ink-2);
+  --color-vang-nen: var(--color-paper-2);
+  --color-vang-vien: var(--color-rule);
+  --color-cua: var(--color-paper-2);
+  --color-cong-to: var(--color-ink);
 }
 
-@theme {
-  /* Giấy và mực: trung tính ngả về sắc xanh biển số (hue 262) */
-  --color-giay: oklch(99.3% 0.003 262);
-  --color-mat: oklch(97.4% 0.005 262); /* nền phụ: thanh bên, ô nhập, vùng tô */
-  --color-mat-2: oklch(94.8% 0.007 262); /* nút phụ, chip, hover */
-  --color-vach: oklch(90.5% 0.008 262); /* đường kẻ mảnh */
-  --color-vach-dam: oklch(62% 0.014 262); /* viền ô nhập, đạt 3:1 trên giấy */
-  --color-muc: oklch(21% 0.014 262); /* chữ chính */
-  --color-muc-2: oklch(40% 0.014 262); /* chữ phụ */
-  --color-muc-3: oklch(51% 0.012 262); /* chữ mờ, vẫn trên 4.5:1 */
-
-  /* Xanh biển số: thương hiệu, dùng tiết kiệm */
-  --color-bien-50: oklch(96.6% 0.016 262);
-  --color-bien-100: oklch(92.8% 0.034 262);
-  --color-bien-200: oklch(85.5% 0.07 262);
-  --color-bien-600: oklch(50% 0.17 262);
-  --color-bien-700: #1747a6;
-  --color-bien-800: oklch(37% 0.14 262);
-  --color-bien-900: oklch(29% 0.1 262);
-  --color-tren-bien: oklch(99.3% 0.003 262); /* chữ đặt trên nền xanh / nền mực */
-
-  /* Trạng thái */
-  --color-dau: #d1242f; /* nợ, lỗi, con dấu "Chưa thu" */
-  --color-dau-nen: oklch(96.5% 0.018 25);
-  --color-xanh: oklch(47% 0.1 160); /* đã thu */
-  --color-xanh-nen: oklch(96.5% 0.025 160);
-  --color-vang: oklch(46% 0.09 70); /* đang chờ, cần xem */
-  --color-vang-nen: oklch(97% 0.03 88);
-  --color-vang-vien: oklch(76% 0.13 80);
-
-  /* Đồ vật */
-  --color-cua: oklch(95.6% 0.012 85); /* mặt cánh cửa phòng */
-  --color-cong-to: oklch(19% 0.006 262); /* mặt số công tơ */
+:root {
+  --color-field-edge: oklch(62% 0 0); /* viền ô nhập: 3:1 trên giấy */
+  --font-display: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: var(--font-plex-mono), ui-monospace, monospace;
 }
 
-/* Floor: không tràn ngang ở mọi bề rộng */
-html,
-body {
-  overflow-x: clip;
+/* Tiêu đề Ink: Epilogue 700, siết chữ, viết thường có hoa đầu. Tiêu đề trong ứng dụng không bị giới hạn bề rộng. */
+.font-bien {
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
 }
-
-body {
-  font-family: var(--font-be-vietnam), system-ui, sans-serif;
-  background: var(--color-giay);
-  color: var(--color-muc);
-  caret-color: var(--color-bien-700);
-}
-
-::selection {
-  background: var(--color-bien-100);
-  color: var(--color-muc);
-}
-
-/* Tiêu đề dài (tên người thuê, tên nhà trọ) xuống dòng thay vì tràn */
 h1,
 h2,
 h3 {
-  overflow-wrap: break-word;
-  min-width: 0;
+  max-width: none;
 }
 
-/* Floor: mọi phần tử bấm được có viền focus rõ, hiện tức thì (không chuyển động) */
-:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-bien-700);
-  outline-offset: 2px;
-  transition: none;
+/* Liên kết trong nội dung: mực 600 gạch chân, chuyển teal khi trỏ */
+a.underline:hover {
+  text-decoration-color: var(--color-accent);
 }
 
-/* Floor: người dùng chọn giảm chuyển động thì tắt quay, nhấp nháy, cuộn mượt */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -90,6 +77,5 @@ h3 {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
