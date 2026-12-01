@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronRight, DoorOpen } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import Link from "next/link";
-import { CongTo, Empty, PhongTag, TieuDe, cn } from "@/components/ui";
+import { Empty, PhongTag, TieuDe, cn } from "@/components/ui";
 import { vnd } from "@/lib/format";
 import { useNhaTro } from "@/lib/nha-tro";
 
@@ -43,13 +43,6 @@ export default function Phong() {
                     {p.ten_nguoi_thue ? `${p.so_nguoi} người` : "Chưa có người thuê"}
                     {p.gia_phong ? `, giá riêng ${vnd(p.gia_phong)}` : ""}
                   </p>
-                  <div className="mt-5 flex items-center justify-between border-t border-vach pt-4">
-                    <span className="text-[15px] text-muc-2">
-                      Công tơ điện{" "}
-                      {p.ten_nguoi_thue ? <CongTo so={p.chi_so.dien ?? p.chi_so_truoc.dien} nho className="ml-1 text-muc" /> : "–"}
-                    </span>
-                    <ChevronRight className="h-5 w-5 text-muc-3" aria-hidden="true" />
-                  </div>
                 </Link>
               </li>
             );
