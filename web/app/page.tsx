@@ -95,32 +95,28 @@ function BanGiayTo() {
   );
 }
 
-/** Khung 2 của "một tháng": trợ lý đọc đúng tấm ảnh ở khung 1 và soạn bản nháp chờ duyệt (dựng lại giao diện chat thật). */
-function KhungChat() {
+/** Thẻ bản nháp thật của hệ thống (đúng tấm ảnh công tơ P3 ở khung 1), đặt đè lên ảnh minh họa khung 2. */
+function TheNhap() {
   return (
-    <div className="flex h-full flex-col gap-3 p-5 sm:p-6">
-      <div className="ml-auto flex max-w-[85%] items-end gap-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/mau/dien-p3.jpg" alt="" width={1080} height={1920} loading="lazy" className="h-16 w-11 rounded-[6px] object-cover object-[50%_28%]" />
-        <p className="rounded-lg rounded-br-sm bg-bang px-3.5 py-2 text-[15px] text-chu-bang">phòng 3</p>
-      </div>
-      <p className="max-w-[92%] rounded-lg rounded-tl-sm bg-cotton px-3.5 py-2.5 text-[15px] leading-relaxed ring-1 ring-vach">
-        Em đọc được <span className="font-so">11718</span>. Kỳ trước <span className="font-so">11630</span>, phòng 3 dùng 88 số. Em đã soạn bản
-        nháp, anh/chị bấm Duyệt nhé.
+    <div className="giay-cotton absolute inset-x-4 bottom-4 p-4 sm:inset-x-5 sm:bottom-5">
+      <p className="text-[15px] font-semibold">Bản nháp: điện P3 tháng 11/2026</p>
+      <p className="mt-0.5 text-[15px] text-muc-2">
+        <span className="font-so">11630 → 11718</span>, dùng 88 số
       </p>
-      <div className="mt-auto rounded-[10px] bg-cotton p-4 ring-1 ring-vach-dam">
-        <p className="text-[15px] font-semibold">Điện P3 tháng 11/2026</p>
-        <p className="mt-0.5 text-[15px] text-muc-2">
-          <span className="font-so">11630 → 11718</span>, dùng 88 số
-        </p>
-        <div className="mt-3 flex gap-2" aria-hidden="true">
-          <span className="nut-muc inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Duyệt</span>
-          <span className="nut-cotton inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Bỏ</span>
-        </div>
+      <div className="mt-3 flex gap-2" aria-hidden="true">
+        <span className="nut-muc inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Duyệt</span>
+        <span className="nut-cotton inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Bỏ</span>
       </div>
     </div>
   );
 }
+
+// Ảnh minh họa 3 bước (tạo bằng AI, không có chữ số): chỉ để tạo không khí; con số đè lên ảnh lấy từ ảnh và app thật
+const ANH_BUOC = [
+  { src: "/anh/buoc-1.jpg", w: 784, h: 980, alt: "Chủ trọ cầm điện thoại chụp công tơ điện ở hành lang nhà trọ (ảnh minh họa)" },
+  { src: "/anh/buoc-2.jpg", w: 780, h: 975, alt: "Đôi tay bấm điện thoại bên cuốn sổ và ly trà (ảnh minh họa)" },
+  { src: "/anh/buoc-3.jpg", w: 811, h: 1013, alt: "Người thuê đứng ở cửa phòng trọ, xem điện thoại (ảnh minh họa)" },
+];
 
 export default function Home() {
   return (
@@ -159,9 +155,19 @@ export default function Home() {
         <ol className="mt-14 grid gap-6 lg:grid-cols-3">
           {MOT_THANG.map((b, i) => (
             <li key={b.buoc} className="flex min-w-0 flex-col">
-              <div className="giay-cotton-phang relative h-[420px] overflow-hidden">
+              <div className="giay-cotton-phang relative aspect-[4/5] overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ANH_BUOC[i].src}
+                  width={ANH_BUOC[i].w}
+                  height={ANH_BUOC[i].h}
+                  loading="lazy"
+                  alt={ANH_BUOC[i].alt}
+                  className="h-full w-full object-cover"
+                />
                 {i === 0 && (
-                  <>
+                  // ảnh công tơ THẬT gửi cho trợ lý, như tấm vừa chụp xong
+                  <figure className="giay-cotton absolute bottom-4 left-4 w-[46%] p-2 sm:bottom-5 sm:left-5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/mau/dien-p3.jpg"
@@ -169,26 +175,29 @@ export default function Home() {
                       height={1920}
                       loading="lazy"
                       alt="Ảnh chụp công tơ điện phòng 3, mặt số 11718"
-                      className="h-full w-full object-cover object-[50%_30%]"
+                      className="aspect-[4/3] w-full rounded-[6px] object-cover object-[50%_30%]"
                     />
-                    <span className="absolute bottom-4 left-4 rounded-[6px] bg-cotton px-2.5 py-1 font-so text-[15px] text-in shadow-[var(--edge-stock)]">
-                      11718
-                    </span>
-                  </>
+                    <figcaption className="mt-1.5 flex items-baseline justify-between px-0.5 text-sm">
+                      <span className="text-muc-2">Phòng 3</span>
+                      <span className="font-so text-in">11718</span>
+                    </figcaption>
+                  </figure>
                 )}
-                {i === 1 && <KhungChat />}
+                {i === 1 && <TheNhap />}
                 {i === 2 && (
-                  <div className="ban flex h-full items-end justify-center px-6 pt-8">
+                  // mã QR trên trang hóa đơn thật người thuê mở ra
+                  <figure className="giay-cotton absolute bottom-4 left-4 w-[42%] p-2 sm:bottom-5 sm:left-5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/anh/nguoi-thue.jpg"
                       width={780}
                       height={1520}
                       loading="lazy"
-                      alt="Trang hóa đơn người thuê mở trên điện thoại: từng khoản tiền và mã VietQR"
-                      className="w-[72%] rounded-t-[20px] shadow-[var(--edge-stock),var(--cast-stock-lift)]"
+                      alt="Trang hóa đơn người thuê mở trên điện thoại, có mã VietQR"
+                      className="aspect-square w-full rounded-[6px] object-cover object-[50%_92%]"
                     />
-                  </div>
+                    <figcaption className="mt-1.5 px-0.5 text-sm text-muc-2">Mã VietQR trên link hóa đơn</figcaption>
+                  </figure>
                 )}
               </div>
               <div className="mt-5 grid grid-cols-[2.25rem_minmax(0,1fr)]">
