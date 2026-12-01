@@ -27,6 +27,17 @@ const GOI_Y = [
   "Soạn tin nhắc phòng 2 đóng tiền, nhẹ nhàng thôi",
 ];
 
+// Lịch sử lưu kèm ghi chú đọc ảnh cho AI ("[Ảnh A1 — của phòng P2: loại=..., chỉ số đọc được=...]"): AI cần nó để nhớ,
+// chủ trọ thì không. Khi hiện lại tin cũ, bỏ ghi chú và thay bằng một dòng ngắn.
+function boGhiChuAnh(text: string): { text: string; soAnh: number } {
+  let soAnh = 0;
+  const sach = text.replace(/\n*\[Ảnh A\d+[^\]]*\]/g, () => {
+    soAnh += 1;
+    return "";
+  });
+  return { text: sach.trim(), soAnh };
+}
+
 function NutSaoChep({ text }: { text: string }) {
   const [ok, setOk] = useState(false);
   return (
@@ -67,7 +78,13 @@ export default function ChatPanel({
   /** Nút ở đầu khung chat (mở danh sách cuộc trò chuyện trên điện thoại, tạo cuộc trò chuyện mới). */
   dauKhung?: ReactNode;
 }) {
-  const [tins, setTins] = useState<Tin[]>(() => tinBanDau.map((t) => ({ role: t.role, text: t.text, qr: t.qr })));
+  const [tins, setTins] = useState<Tin[]>(() =>
+    tinBanDau.map((t) => {
+      if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr };
+      const { text, soAnh } = boGhiChuAnh(t.text);
+      return { role: t.role, text: soAnh ? `${text}${text ? "\n" : ""}(kèm ${soAnh} ảnh)` : text };
+    }),
+  );
   const phien = useRef(phienId);
   const [text, setText] = useState("");
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
@@ -127,7 +144,7 @@ export default function ChatPanel({
   }
 
   return (
-    <Card className="flex h-[calc(100dvh-12.5rem)] flex-col overflow-hidden lg:h-[calc(100dvh-10rem)]">
+    <Card className="flex h-[calc(100dvh-12.5rem)] flex-col overflow-hidden lg:h-[calc(100dvh-5rem)]">
       <div className="flex items-center gap-3 border-b border-vach px-4 py-3">
         <span className="text-muc" aria-hidden="true">
           <NotebookPen className="h-[18px] w-[18px]" />
@@ -141,7 +158,7 @@ export default function ChatPanel({
 
       <div className="flex-1 space-y-4 overflow-y-auto bg-mat/60 px-3 py-4 sm:px-4">
         {tins.length === 0 && (
-          <div className="mx-auto max-w-sm pt-1 text-center">
+          <div className="mx-auto max-w-xl pt-6 text-center">
             <p className="flex items-center justify-center gap-2 font-semibold">
               <Camera className="h-5 w-5 text-bien-700" /> Nhắn trợ lý như nhắn tin
             </p>

@@ -115,10 +115,10 @@ export function ConDau({ trangThai, className, lon }: { trangThai: keyof typeof 
 /** Tiêu đề màn hình: chữ 600, một dòng mô tả, thao tác bên phải. */
 export function TieuDe({ ten, mo_ta, children }: { ten: ReactNode; mo_ta?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-bien text-[2rem] leading-[1.04] sm:text-[2.5rem]">{ten}</h1>
-        {mo_ta && <p className="mt-1.5 text-[15px] text-muc-3">{mo_ta}</p>}
+        <h1 className="font-bien text-[2.25rem] leading-[1.04] sm:text-[2.875rem]">{ten}</h1>
+        {mo_ta && <p className="mt-2 text-base text-muc-2">{mo_ta}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
@@ -129,11 +129,11 @@ export function TieuDe({ ten, mo_ta, children }: { ten: ReactNode; mo_ta?: React
 export function Stat({ label, value, hint, icon, tone = "default" }: { label: string; value: string; hint?: string; icon?: ReactNode; tone?: "default" | "warn" | "good" }) {
   return (
     <div className="min-w-0">
-      <p className="flex items-center gap-1.5 text-sm font-medium text-muc-3">
+      <p className="flex items-center gap-1.5 text-[15px] font-medium text-muc-2">
         {icon}
         {label}
       </p>
-      <p className={cn("mt-1 font-bien text-[2rem] leading-none tabular-nums", tone === "good" ? "text-da-thu" : "text-muc")}>{value}</p>
+      <p className={cn("mt-2 font-bien text-[1.75rem] leading-none tabular-nums sm:text-[2.375rem]", tone === "good" ? "text-da-thu" : "text-muc")}>{value}</p>
       {hint && <p className="mt-1.5 text-sm text-muc-3">{hint}</p>}
     </div>
   );
@@ -145,8 +145,8 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
       <span className="text-muc-3" aria-hidden="true">
         {icon}
       </span>
-      <p className="mt-2 font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-sm text-sm text-muc-2">{children}</div>}
+      <p className="mt-3 font-bien text-2xl">{title}</p>
+      {children && <div className="mt-2 max-w-md text-base text-muc-2">{children}</div>}
     </div>
   );
 }

@@ -50,16 +50,16 @@ export default function DayPhong({ state }: { state: State }) {
           <li key={p.ma} className="border-b border-vach">
             <Link
               href={`/app/phong/chi-tiet?ma=${p.ma}`}
-              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-1 py-3.5 transition-colors duration-[120ms] hover:bg-mat sm:grid-cols-[2.75rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem_1rem]"
+              className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-1 py-[1.15rem] transition-colors duration-[120ms] hover:bg-mat sm:grid-cols-[2.75rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem_1rem]"
             >
               <PhongTag ma={p.ma} />
               <span className="min-w-0">
                 <span className={cn("block truncate", trong ? "text-muc-3" : "font-semibold")}>{p.ten_nguoi_thue || "Phòng trống"}</span>
-                {!trong && <span className="text-sm text-muc-3">{p.so_nguoi} người</span>}
+                {!trong && <span className="text-[15px] text-muc-3">{p.so_nguoi} người</span>}
               </span>
 
               {/* chỉ số điện kỳ này; chưa chốt thì in mờ số kỳ trước */}
-              <span className="col-start-2 text-sm sm:col-start-auto">
+              <span className="col-start-2 text-[15px] sm:col-start-auto">
                 {!trong &&
                   (p.chi_so.dien != null ? (
                     <CongTo so={p.chi_so.dien} nho />
@@ -70,7 +70,7 @@ export default function DayPhong({ state }: { state: State }) {
                   ))}
               </span>
 
-              <span className="col-start-2 text-sm sm:col-start-auto sm:text-right">
+              <span className="col-start-2 text-[15px] sm:col-start-auto sm:text-right">
                 {tien != null && <span className="font-semibold tabular-nums">{vnd(tien)}</span>}
                 {tien != null && !hd && <span className="text-muc-3"> dự kiến</span>}
                 {n > 0 && <span className="block text-muc-2">Còn nợ {vnd(n)}</span>}

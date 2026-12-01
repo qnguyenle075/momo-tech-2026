@@ -19,11 +19,12 @@ type BangGia = {
 };
 type ChiPhi = { usd_uoc_tinh: number; so_lan_goi: number; nguong_usd: number };
 
-function Muc({ ten, children }: { ten: string; children: React.ReactNode }) {
+// Mỗi mục cài đặt là một thẻ giấy; hai cột trên màn rộng (bảng giá bên trái, các mục còn lại bên phải)
+function Muc({ ten, children, className }: { ten: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className="grid gap-3 border-b border-vach py-6 md:grid-cols-[220px_minmax(0,1fr)]">
-      <h2 className="font-bien text-2xl font-semibold leading-tight">{ten}</h2>
-      <div className="min-w-0">{children}</div>
+    <section className={`giay-cotton-phang min-w-0 px-6 py-6 ${className ?? ""}`}>
+      <h2 className="mb-4 font-bien text-[1.75rem] leading-tight">{ten}</h2>
+      {children}
     </section>
   );
 }
@@ -61,26 +62,27 @@ export default function CaiDat() {
 
   return (
     <>
-      <TieuDe ten="Cài đặt" mo_ta={state.nha_tro.ten} />
+      <TieuDe ten="Cài đặt" mo_ta={state.nha_tro.ten}>
+        <Button variant="secondary" onClick={thoat}>
+          <LogOut className="h-4 w-4" /> Đăng xuất
+        </Button>
+      </TieuDe>
 
-      <Muc ten="Tài khoản nhận tiền">
-        <TaiKhoanNhanTien state={state} onXong={taiLai} />
-      </Muc>
-
-      <Muc ten="Bảng giá">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+      <Muc ten="Bảng giá" className="xl:row-span-3">
         {bg ? (
           <>
-            <table className="w-full max-w-md text-[15px]">
+            <table className="w-full text-base">
               <tbody>
                 {dong.map(([k, v]) => (
                   <tr key={k} className="border-b border-dashed border-vach">
-                    <td className="whitespace-nowrap py-2 pr-4 align-top">{k}</td>
-                    <td className="py-2 text-right font-medium tabular-nums">{v}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 align-top">{k}</td>
+                    <td className="py-3 text-right font-semibold tabular-nums">{v}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-sm text-muc-2">
+            <p className="mt-4 text-[15px] text-muc-2">
               Muốn đổi giá, nhắn{" "}
               <Link href="/app/tro-ly" className="font-medium text-bien-700 underline">
                 Trợ lý
@@ -99,11 +101,15 @@ export default function CaiDat() {
         )}
       </Muc>
 
+      <Muc ten="Tài khoản nhận tiền">
+        <TaiKhoanNhanTien state={state} onXong={taiLai} />
+      </Muc>
+
       <Muc ten="Tự nhận tiền (SePay)">
         <p className="text-[15px] text-muc-2">
           Gắn địa chỉ này vào webhook của SePay để tiền chuyển vào tài khoản tự khớp với hóa đơn theo mã trong nội dung chuyển khoản.
         </p>
-        <div className="mt-2 flex max-w-xl items-center gap-2 rounded-md border border-vach bg-mat px-3 py-2">
+        <div className="ranh mt-3 flex items-center gap-2 px-3 py-2">
           <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-sm">{webhook}</code>
           <button
             title="Chép"
@@ -131,10 +137,6 @@ export default function CaiDat() {
         )}
       </Muc>
 
-      <div className="py-6">
-        <Button variant="secondary" onClick={thoat}>
-          <LogOut className="h-4 w-4" /> Đăng xuất
-        </Button>
       </div>
     </>
   );

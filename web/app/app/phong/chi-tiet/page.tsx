@@ -39,8 +39,8 @@ function ChiTiet() {
       <div className="flex flex-wrap items-center gap-4 border-b-2 border-muc pb-4">
         <PhongTag ma={p.ma} lon />
         <div className="min-w-[11rem] flex-1">
-          <h1 className="font-bien text-3xl font-semibold leading-none sm:text-4xl">{p.ten_nguoi_thue || "Phòng trống"}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muc-2">
+          <h1 className="font-bien text-[2.25rem] leading-none sm:text-[2.875rem]">{p.ten_nguoi_thue || "Phòng trống"}</h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 text-base text-muc-2">
             {p.ten_nguoi_thue && <span>{p.so_nguoi} người</span>}
             {p.ten_nguoi_thue &&
               Object.entries(p.so_luong_phi || {}).map(([ten, n]) => (
@@ -50,7 +50,7 @@ function ChiTiet() {
               ))}
             {giaPhong != null && <span>{vnd(giaPhong)}/tháng{p.gia_phong ? " (giá riêng)" : ""}</span>}
             {p.sdt && (
-              <a href={`tel:${p.sdt}`} className="inline-flex items-center gap-1 text-bien-700 underline">
+              <a href={`tel:${p.sdt}`} className="inline-flex items-center gap-1 text-muc underline">
                 <Phone className="h-3.5 w-3.5" /> {p.sdt}
               </a>
             )}
@@ -62,10 +62,10 @@ function ChiTiet() {
           </p>}
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <section className="min-w-0">
-          <h2 className="font-bien text-2xl font-semibold">Công tơ</h2>
-          <table className="mt-2 w-full text-[15px]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="giay-cotton-phang min-w-0 px-6 py-6 sm:px-8">
+          <h2 className="font-bien text-[1.75rem]">Công tơ</h2>
+          <table className="mt-3 w-full text-base">
             <thead className="text-left text-sm text-muc-2">
               <tr>
                 <th className="py-1 font-medium" />
@@ -92,9 +92,9 @@ function ChiTiet() {
             </Link>
           )}
 
-          <h2 className="mt-8 font-bien text-2xl font-semibold">Các khoản {kyThuong(state.ky_hien_tai)}</h2>
+          <h2 className="mt-9 border-t border-vach pt-7 font-bien text-[1.75rem]">Các khoản {kyThuong(state.ky_hien_tai)}</h2>
           {p.du_kien?.tinh_duoc ? (
-            <table className="mt-2 w-full text-[15px]">
+            <table className="mt-3 w-full text-base">
               <tbody>
                 {p.du_kien.dong!.map((d) => (
                   <tr key={d.mo_ta} className="border-b border-dashed border-vach">
@@ -121,8 +121,8 @@ function ChiTiet() {
 
           {dien.length > 0 && (
             <>
-              <h2 className="mt-8 font-bien text-2xl font-semibold">Điện các kỳ trước</h2>
-              <table className="mt-2 w-full text-[15px]">
+              <h2 className="mt-9 border-t border-vach pt-7 font-bien text-[1.75rem]">Điện các kỳ trước</h2>
+              <table className="mt-3 w-full text-base">
                 <tbody>
                   {dien.map((x) => (
                     <tr key={x.ky} className="border-b border-dashed border-vach">
@@ -137,15 +137,16 @@ function ChiTiet() {
           )}
         </section>
 
-        <section className="min-w-0">
-          <h2 className="font-bien text-2xl font-semibold">Hóa đơn</h2>
+        <div className="flex min-w-0 flex-col gap-6">
+        <section className="giay-cotton-phang px-6 py-6 sm:px-8">
+          <h2 className="font-bien text-[1.75rem]">Hóa đơn</h2>
           {hds.length === 0 ? (
             <p className="mt-3 text-muc-2">Chưa có hóa đơn.</p>
           ) : (
             <ul className="mt-2 divide-y divide-vach border-y border-vach">
               {hds.map((h) => (
                 <li key={h.ma_hd}>
-                  <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-mat">
+                  <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-4 text-base transition-colors duration-[120ms] hover:bg-mat">
                     <span className="flex-1 whitespace-nowrap">{tenKy(h.ky)}</span>
                     <span className="font-bien text-xl font-semibold tabular-nums">{vnd(h.tong)}</span>
                     <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
@@ -156,8 +157,9 @@ function ChiTiet() {
             </ul>
           )}
 
-          {p.ten_nguoi_thue && <TraPhong ma={p.ma} ten={p.ten_nguoi_thue} conNo={conNo} />}
         </section>
+        {p.ten_nguoi_thue && <TraPhong ma={p.ma} ten={p.ten_nguoi_thue} conNo={conNo} />}
+        </div>
       </div>
     </>
   );
@@ -189,17 +191,17 @@ Xóa tên, số điện thoại, số người, số xe. Phòng thành trống. 
   }
 
   return (
-    <div className="mt-8 rounded-md border border-vach p-4">
-      <h2 className="font-bien text-xl font-semibold">Người thuê dọn đi</h2>
-      <p className="mt-1 text-sm text-muc-2">
+    <section className="giay-cotton-phang px-6 py-6 sm:px-8">
+      <h2 className="font-bien text-[1.75rem]">Người thuê dọn đi</h2>
+      <p className="mt-2 text-[15px] text-muc-2">
         Xóa thông tin {ten} để phòng thành trống. Chỉ số đồng hồ và hóa đơn cũ giữ nguyên. Muốn sửa từng mục (số điện thoại, số
         người), nhắn trợ lý.
       </p>
-      <Button size="sm" variant="secondary" className="mt-3" onClick={traPhong} disabled={dang}>
+      <Button variant="secondary" className="mt-4" onClick={traPhong} disabled={dang}>
         {dang ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4" />} Trả phòng
       </Button>
       {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}
-    </div>
+    </section>
   );
 }
 

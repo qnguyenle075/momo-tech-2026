@@ -47,14 +47,15 @@ function Khung({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-1">
       {/* Máy tính: cột điều hướng nền trung tính; xanh biển số chỉ cho logo và mục đang mở */}
       {/* Coral: thanh bên là mặt bàn nỉ; mục đang mở là một thẻ cotton đặt trên bàn */}
-      <aside className="ban sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-vach lg:flex">
-        <div className="px-5 pb-5 pt-6">
-          <Logo className="text-[1.6rem]" />
-          <p className="mt-4 line-clamp-2 font-semibold leading-snug">{state.nha_tro.ten}</p>
-          <p className="text-sm text-muc-2">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
+      {/* Rộng 288px, tên nhà trọ căn giữa, các mục điều hướng đặt giữa chiều cao (theo yêu cầu: rộng, chữ to, viết hoa) */}
+      <aside className="ban sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r border-vach lg:flex">
+        <div className="border-b border-vach px-6 pb-6 pt-8 text-center">
+          <Logo className="text-[2rem]" />
+          <p className="mx-auto mt-5 line-clamp-2 max-w-[22ch] text-lg font-semibold leading-snug">{state.nha_tro.ten}</p>
+          <p className="mt-0.5 text-[15px] text-muc-2">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
           {state.nha_tro.thu_nghiem && <p className="mt-1 text-xs text-muc-3">Tài khoản thử nghiệm, dữ liệu giả</p>}
         </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        <nav className="flex flex-1 flex-col justify-center gap-1.5 overflow-y-auto px-4 py-6">
           {MUC.map((m) => {
             const mo = dangMo(path, m.href);
             return (
@@ -63,19 +64,19 @@ function Khung({ children }: { children: ReactNode }) {
                 href={m.href}
                 className={cn(
                   // Ink: trạng thái là nền nhạt, cùng một độ đậm chữ; không tô màu chính cho mục điều hướng
-                  "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-medium",
+                  "flex items-center gap-3.5 rounded-[10px] px-4 py-3.5 text-base font-semibold uppercase",
                   mo ? "giay-cotton-phang text-in" : "text-muc-2 transition-colors duration-[120ms] hover:bg-mat-2/70 hover:text-muc",
                 )}
               >
-                <m.icon className="h-[18px] w-[18px]" />
+                <m.icon className="h-5 w-5 shrink-0" />
                 {m.ten}
                 <DemSo n={m.dem?.(t) ?? 0} sang={mo} />
               </Link>
             );
           })}
         </nav>
-        <button onClick={thoat} className="m-3 flex items-center gap-3 rounded-md px-3 py-2.5 text-[15px] text-muc-2 hover:bg-mat-2 hover:text-muc">
-          <LogOut className="h-[18px] w-[18px]" /> Đăng xuất
+        <button onClick={thoat} className="mx-4 mb-5 flex items-center justify-center gap-3 rounded-[10px] border-t border-vach px-4 py-3.5 text-[15px] font-medium text-muc-2 transition-colors duration-[120ms] hover:bg-mat-2 hover:text-muc">
+          <LogOut className="h-5 w-5" /> Đăng xuất
         </button>
       </aside>
 
@@ -89,7 +90,7 @@ function Khung({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">{children}</main>
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-28 pt-5 sm:px-6 lg:px-12 lg:pb-10 lg:pt-10">{children}</main>
       </div>
 
       {/* Điện thoại: thanh dưới */}

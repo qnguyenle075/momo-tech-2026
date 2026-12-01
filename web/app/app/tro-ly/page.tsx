@@ -35,15 +35,15 @@ function DanhSach({
 }) {
   return (
     <div className="flex h-full flex-col">
-      <div className="p-2">
+      <div className="p-3">
         <button
           onClick={moi}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-bien-700 px-3 py-2 text-sm font-medium text-tren-bien hover:bg-bien-800"
+          className="nut-the nut-muc flex min-h-11 w-full items-center justify-center gap-2 rounded-[8px] px-3 text-[15px] font-medium"
         >
           <MessageSquarePlus className="h-4 w-4" /> Cuộc trò chuyện mới
         </button>
       </div>
-      <ul className="flex-1 overflow-y-auto px-2 pb-2">
+      <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
         {ds === null ? (
           <li className="flex justify-center py-6 text-muc-3">
             <LoaderCircle className="h-5 w-5 animate-spin" />
@@ -56,11 +56,11 @@ function DanhSach({
               <button
                 onClick={() => chon(p.id)}
                 className={cn(
-                  "w-full rounded-md py-2 pl-2.5 pr-8 text-left",
+                  "w-full rounded-[8px] py-2.5 pl-3 pr-9 text-left",
                   p.id === dangMo ? "bg-bien-50 ring-1 ring-bien-200" : "hover:bg-mat-2",
                 )}
               >
-                <span className={cn("block truncate text-sm", p.id === dangMo ? "font-semibold text-bien-900" : "text-muc-2")}>
+                <span className={cn("block truncate text-[15px]", p.id === dangMo ? "font-semibold text-bien-900" : "text-muc-2")}>
                   {p.tieu_de}
                 </span>
                 <span className="text-xs text-muc-3">{thoiGian(p.cap_nhat_luc)}</span>
@@ -135,8 +135,8 @@ export default function TroLy() {
   const danhSach = <DanhSach ds={ds} dangMo={dangMo} chon={mo} moi={() => mo(null)} xoa={xoa} />;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <Card className="hidden h-[calc(100dvh-10rem)] overflow-hidden lg:block">{danhSach}</Card>
+    <div className="grid flex-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <Card className="hidden h-[calc(100dvh-5rem)] overflow-hidden lg:block">{danhSach}</Card>
 
       {moDsDienThoai && (
         <div className="fixed inset-0 z-40 bg-muc/40 lg:hidden" onClick={() => setMoDsDienThoai(false)}>
@@ -187,7 +187,7 @@ export default function TroLy() {
             }
           />
         ) : (
-          <Card className="grid h-[calc(100dvh-12.5rem)] place-items-center lg:h-[calc(100dvh-10rem)]">
+          <Card className="grid h-[calc(100dvh-12.5rem)] place-items-center lg:h-[calc(100dvh-5rem)]">
             <LoaderCircle className="h-6 w-6 animate-spin text-muc-3" />
           </Card>
         )}

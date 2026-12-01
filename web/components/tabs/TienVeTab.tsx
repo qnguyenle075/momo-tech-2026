@@ -127,11 +127,11 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
   }
 
   return (
-    <div className={cn("rounded-xl p-3 ring-1", nh ? "bg-giay ring-vach" : "bg-vang-nen ring-vang-vien")}>
+    <div className={cn(!nh && "rounded-xl bg-vang-nen p-3 ring-1 ring-vang-vien")}>
       <div className="flex items-start gap-2.5">
         <Landmark className={cn("mt-0.5 h-4.5 w-4.5 shrink-0", nh ? "text-muc-3" : "text-vang")} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">Tài khoản nhận tiền</p>
+          <p className="text-base font-semibold">Tài khoản nhận tiền</p>
           {nh ? (
             <p className="text-sm text-muc-2">
               {nh.ten_ngan_hang}, số tài khoản <span className="tabular-nums">{nh.so_tk}</span>
@@ -187,6 +187,8 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
 export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promise<void> }) {
   const [dang, setDang] = useState("");
   const [loi, setLoi] = useState("");
+  const tong = state.giao_dich.reduce((s, g) => s + g.so_tien, 0);
+  const chuaKhop = state.giao_dich.filter((g) => g.trang_thai === "chua_khop").length;
 
   async function giaLap(kieu: string) {
     setDang(kieu);
@@ -202,40 +204,55 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
   }
 
   return (
-    <div className="space-y-4">
-      {state.nha_tro.thu_nghiem && (
-        <div className="rounded-xl bg-bien-50 p-3 ring-1 ring-bien-100">
-          <p className="text-sm font-medium text-bien-900">Giả lập tiền vào tài khoản</p>
-          <p className="text-xs text-bien-800/80">
-            Bản thật nhận tiền tự động qua SePay. Hệ thống tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
+    // Hai cột: sổ giao dịch bên trái; tổng kết và giả lập bên phải (lên đầu trên màn hẹp)
+    <div className="grid flex-1 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <aside className="flex flex-col gap-6 xl:sticky xl:top-10 xl:order-2">
+        <section className="giay-cotton-phang px-6 py-6">
+          <h2 className="font-bien text-[1.75rem]">Tổng tiền về</h2>
+          <p className="mt-4 font-bien text-[2.25rem] leading-none tabular-nums">{vnd(tong)}</p>
+          <p className="mt-2 text-[15px] text-muc-2">{state.giao_dich.length} giao dịch</p>
+          <p className="mt-4 border-t border-vach pt-4 text-[15px]">
+            {chuaKhop > 0 ? (
+              <span className="font-semibold">{chuaKhop} khoản chưa biết của phòng nào, cần khớp tay</span>
+            ) : (
+              <span className="text-muc-2">Mọi khoản đã khớp với hóa đơn</span>
+            )}
           </p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {GIA_LAP.map(([k, ten]) => (
-              <Button key={k} size="sm" variant="secondary" onClick={() => giaLap(k)} disabled={!!dang}>
-                {dang === k && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                {ten}
-              </Button>
-            ))}
-          </div>
-          {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}
-        </div>
-      )}
+        </section>
+        {state.nha_tro.thu_nghiem && (
+          <section className="giay-cotton-phang px-6 py-6">
+            <h2 className="font-bien text-[1.75rem]">Giả lập tiền vào</h2>
+            <p className="mt-2 text-[15px] text-muc-2">
+              Bản thật nhận tiền tự động qua SePay và tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
+            </p>
+            <div className="mt-4 grid gap-2">
+              {GIA_LAP.map(([k, ten]) => (
+                <Button key={k} variant="secondary" className="w-full !justify-start" onClick={() => giaLap(k)} disabled={!!dang}>
+                  {dang === k && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                  {ten}
+                </Button>
+              ))}
+            </div>
+            {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}
+          </section>
+        )}
+      </aside>
 
-      <section>
-        <h2 className="mb-1 mt-2 font-bien text-2xl font-semibold">Giao dịch</h2>
+      <section className="giay-cotton-phang min-w-0 px-4 pb-3 pt-6 sm:px-7">
+        <h2 className="mb-4 font-bien text-[1.75rem]">Giao dịch</h2>
         {state.giao_dich.length === 0 ? (
           <Empty icon={<Banknote className="h-6 w-6" />} title="Chưa có tiền về" />
         ) : (
           <ul className="divide-y divide-vach border-y border-t-muc border-b-vach">
             {state.giao_dich.map((g) => (
-              <li key={g.id} className="flex items-start gap-3 px-1 py-3">
+              <li key={g.id} className="flex items-start gap-3 px-1 py-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-so font-medium tabular-nums">+{vnd(g.so_tien)}</p>
+                    <p className="font-bien text-xl leading-tight tabular-nums">+{vnd(g.so_tien)}</p>
                     <TrangThaiGD g={g} />
                   </div>
-                  <p className="truncate text-sm text-muc-2">“{g.noi_dung}”</p>
-                  <p className="text-xs text-muc-3">
+                  <p className="mt-1 truncate text-[15px] text-muc-2">“{g.noi_dung}”</p>
+                  <p className="mt-0.5 text-sm text-muc-3">
                     {ngayGio(g.thoi_gian)}, {(NGUON[g.nguon] || g.nguon).toLowerCase()}
                     {g.ghi_chu && <span className="block text-vang">{g.ghi_chu}</span>}
                   </p>

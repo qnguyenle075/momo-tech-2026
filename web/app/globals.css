@@ -3,6 +3,7 @@
  * faces: Hanken Grotesk for General Sans (no Vietnamese glyphs), Geist Mono for figures · states: loading, empty, error, full
  * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: R, stationery everywhere would turn into a toy; cotton only where a record lives (invoice, ledger, cards), screens stay plain paper */
+/* Hallmark · waive 54/67: nhãn điều hướng ở thanh bên viết hoa theo yêu cầu trực tiếp của chủ dự án (01/12/2026); không giãn chữ, chữ 600, chỉ ở thanh bên máy tính */
 @import "tailwindcss";
 @import "./tokens.css" layer(theme);
 @import "./base.css" layer(base);
