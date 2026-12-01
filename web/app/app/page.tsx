@@ -22,7 +22,6 @@ export default function TongQuan() {
     t.chuaChot > 0 && { href: "/app/tro-ly", chu: `${t.chuaChot} phòng chưa chốt số ${ky}. Gửi ảnh công tơ cho trợ lý`, gap: true },
     t.choLap > 0 && { href: "/app/tro-ly", chu: `${t.choLap} phòng đã đủ số, chưa lập hóa đơn ${ky}`, gap: true },
     t.soNhap > 0 && { href: "/app/duyet", chu: `${t.soNhap} bản nháp đang chờ bạn duyệt`, gap: true },
-    t.gdChuaKhop > 0 && { href: "/app/tien-ve", chu: `${t.gdChuaKhop} khoản tiền về chưa biết của phòng nào`, gap: true },
     t.phongNo > 0 && { href: "/app/hoa-don", chu: `${t.phongNo} phòng còn nợ, tổng ${vnd(t.conNo)}`, gap: false },
     !state.nha_tro.ngan_hang && { href: "/app/cai-dat", chu: "Chưa cài tài khoản nhận tiền, hóa đơn chưa có mã QR", gap: true },
     state.phong.length === 0 && { href: "/app/tro-ly", chu: "Chưa có phòng nào. Nhắn trợ lý để thiết lập nhà trọ", gap: true },
