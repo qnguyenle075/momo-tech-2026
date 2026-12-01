@@ -462,9 +462,35 @@ def test_bo_link_ngan_hang_mo_hinh_tu_che():
 
     goc = config.PUBLIC_WEB_URL
     t = bo_link_la(f"Chuyển khoản tại [đây](https://pay.tpbank.com/redirect?amount=1&content=P1) hoặc "
-                   f"https://pay.tpbank.com/x?a=1 . Link hóa đơn: {goc}/hoa-don?t=abc")
+                   f"https://pay.tpbank.com/x?a=1 . Link hóa đơn: {goc}/hoa-don?t=abc", co_qr=True)
     assert "tpbank" not in t and "Chuyển khoản tại đây" in t and "(xem mã QR bên dưới)" in t
     assert f"{goc}/hoa-don?t=abc" in t
+
+
+def test_link_la_khong_co_qr_thi_bo_han():
+    """Lỗi thật 01/12: 'Vui lòng thanh toán theo link này: <(xem mã QR bên dưới)>' mà lượt đó không có QR."""
+    from app.agent import bo_link_la
+
+    t = bo_link_la("Chào bạn, bạn còn nợ 3.980.000đ. Vui lòng thanh toán theo link này: <https://abc.xyz/pay?x=1>")
+    assert "http" not in t and "<" not in t and "QR" not in t and "link này:" not in t
+
+
+def test_bao_tien_no_doi_giua_cac_luot(ctx):
+    """Lỗi thật 01/12: cùng cuộc trò chuyện, P2 đã trả mà mô hình vẫn chép 'P2 còn nợ' từ lượt trước."""
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Phòng 2 còn nợ 2.873.000đ."), tra_loi("Không còn ai nợ."), tra_loi("ok"))
+    _, a = call(app, "POST", "/api/chat", {"text": "còn ai nợ ko"}, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    hd = next(h for h in s["hoa_don"] if h["phong"] == "P2" and h["tong"] > h["da_thu"])
+    call(app, "POST", f"/api/hoa-don/{hd['ma_hd']}/thu", {"so_tien": hd["tong"] - hd["da_thu"]}, tok)  # bấm "đã thu"
+    call(app, "POST", "/api/chat", {"text": "còn phòng nào nợ ko", "phien": a["phien"]}, tok)
+    gui = bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
+    assert "Cập nhật từ lượt trước" in gui and f"P2 {K.ten_ky(hd['ky'])} ĐÃ THU ĐỦ (trước còn" in gui
+    call(app, "POST", "/api/chat", {"text": "ok", "phien": a["phien"]}, tok)  # không đổi gì → không báo lại
+    assert "Cập nhật từ lượt trước" not in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
 
 
 def test_xem_hoa_don_tra_ma_de_hien_qr_va_luu_lich_su(ctx):

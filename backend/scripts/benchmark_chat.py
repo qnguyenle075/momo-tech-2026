@@ -173,6 +173,11 @@ KICH_BAN = [
     ("hỏi dữ liệu: điện tháng trước", nha_tro_co_du_lieu,
      ["tháng trước phòng 2 dùng bao nhiêu số điện?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "58")),
+    # Lỗi thật 01/12: cùng cuộc trò chuyện, P2 đã trả mà vẫn chép câu cũ "P2 còn nợ"
+    ("trả tiền xong hỏi lại cùng cuộc trò chuyện", nha_tro_co_du_lieu,
+     ["còn ai nợ ko", "@thu_p2", "còn phòng nào nợ ko"],
+     lambda rs, svc, ct: "2.873.000" in rs[0]["tra_loi"] and "2.873.000" not in rs[-1]["tra_loi"]
+                         and chua(rs[-1]["tra_loi"], "500.000")),
     ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
      ["ai còn nợ tiền vậy?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),
@@ -202,6 +207,11 @@ def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
             for msg in luot:
                 if msg == "@duyet":
                     duyet_het(svc, ct)
+                    continue
+                if msg == "@thu_p2":  # chủ trọ bấm "đã thu tiền mặt" cho mọi hóa đơn P2 còn nợ
+                    for h in svc.hoa_dons(ct):
+                        if h["phong"] == "P2" and h["tong"] > h["da_thu"]:
+                            svc.ghi_thu(ct, h["ma_hd"], h["tong"] - h["da_thu"])
                     continue
                 if msg == "@chot_p1":  # chốt sẵn số điện P1 (đủ để tính, CHƯA lập hóa đơn)
                     moc = svc.moc_truoc(ct, svc.ky_hien_tai(), "P1", "dien")

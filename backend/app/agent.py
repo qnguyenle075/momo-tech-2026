@@ -511,11 +511,15 @@ class Agent:
         # chủ trọ đã duyệt mà mô hình tin lịch sử "đã tạo bản nháp" hơn sổ trọ, cứ bảo "duyệt trước đi")
         da_bao = set(chat.get("da_bao") or [])
         thay_doi = self._nhap_da_xu_ly(ct, lich_su, da_bao)
+        # Tiền nợ đổi kể từ lượt trước của cuộc trò chuyện này (thu tiền mặt, tiền về, lập hóa đơn mới) → báo ngay.
+        # Lỗi thật 01/12: P2 đã trả, mô hình vẫn chép câu cũ "P2 còn nợ 3.980.000đ" trong lịch sử.
+        if lich_su:
+            thay_doi += [("", t) for t in tien_no_doi(chat.get("so_no"), so_no_hien_tai(self.svc, ct))]
         gui = noi_dung
         if thay_doi:
             gui = ("(Cập nhật từ lượt trước, KHÔNG nhắc lại nguyên văn: " + "; ".join(t for _, t in thay_doi)
                    + ". Trạng thái đúng xem ở SỔ TRỌ HIỆN TẠI.)\n\n" + noi_dung)
-            da_bao |= {i for i, _ in thay_doi}
+            da_bao |= {i for i, _ in thay_doi if i}
         messages.append({"role": "user", "content": [{"text": gui}]})
 
         self._mo_hinh = config.MODEL_CHAT  # đổi sang CHAT_DU_PHONG giữa chừng nếu mô hình ngoài lỗi
@@ -600,7 +604,7 @@ class Agent:
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
         tho = tra_loi
-        tra_loi = bo_link_la(self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi)))
+        tra_loi = bo_link_la(self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi)), co_qr=bool(qr))
         if tra_loi != tho:
             vet.append({"chan": "làm sạch câu trả lời (lộ nội bộ / link lạ)", "truoc": tho[:600]})
         vet.append({"tra_loi_chu_tro": tra_loi[:1200]})
@@ -613,7 +617,8 @@ class Agent:
                **({"qr": qr} if qr else {})}
         lich_su = lich_su + [{"role": "user", "text": noi_dung}, moi]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
-        chat.update(tin=lich_su, da_bao=sorted(da_bao & con), cap_nhat_luc=self.svc.now().isoformat())
+        chat.update(tin=lich_su, da_bao=sorted(da_bao & con), cap_nhat_luc=self.svc.now().isoformat(),
+                    so_no=so_no_hien_tai(self.svc, ct))
         phien.luu(self.svc.s, ct, chat)
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr, "mo_hinh": self._mo_hinh,
                 "phien": chat["id"],
@@ -680,7 +685,28 @@ _LINK_MD = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 _LINK = re.compile(r"https?://[^\s)\]>]+")
 
 
-def bo_link_la(text: str) -> str:
+def so_no_hien_tai(svc: Service, ct: str) -> dict[str, list]:
+    """{mã hóa đơn: [phòng, kỳ, còn lại]} — dấu để so tiền nợ giữa các lượt của một cuộc trò chuyện."""
+    return {h["ma_hd"]: [h["phong"], h["ky"], int(h["tong"]) - int(h["da_thu"])] for h in svc.hoa_dons(ct)}
+
+
+def tien_no_doi(truoc: dict | None, nay: dict) -> list[str]:
+    from .service import vnd
+
+    if truoc is None:  # cuộc trò chuyện tạo trước khi có tính năng này: chưa có mốc để so
+        return []
+    out = []
+    for ma, (phong, ky, con) in sorted(nay.items(), key=lambda x: (x[1][1], x[1][0])):
+        ten = f"{phong} {K.ten_ky(ky)}"
+        if ma not in truoc:
+            out.append(f"mới LẬP hóa đơn {ten}: {vnd(con)}")
+        elif truoc[ma][2] != con:
+            out.append(f"hóa đơn {ten} ĐÃ THU ĐỦ (trước còn {vnd(truoc[ma][2])})" if con <= 0
+                       else f"hóa đơn {ten} nay còn nợ {vnd(con)} (trước {vnd(truoc[ma][2])})")
+    return out[:10]
+
+
+def bo_link_la(text: str, co_qr: bool = False) -> str:
     """
     Chỉ giữ link về chính trang web của hệ thống (link hóa đơn cho người thuê). Link khác do mô hình TỰ CHẾ —
     lỗi thật 30/11: mô hình ghép link chuyển khoản pay.tpbank.com với nội dung "P1 2026-11" (không phải mã hóa đơn
@@ -692,7 +718,18 @@ def bo_link_la(text: str) -> str:
         return m.group(0) if m.group(2).startswith(goc) else m.group(1)
 
     text = _LINK_MD.sub(md, text)
-    return _LINK.sub(lambda m: m.group(0) if m.group(0).startswith(goc) else "(xem mã QR bên dưới)", text)
+    text = re.sub(r"<\s*(https?://[^\s>]+)\s*>", lambda m: m.group(1), text)  # <link> → link
+    la = lambda u: not u.startswith(goc)  # noqa: E731
+    if co_qr:  # lượt này có thẻ QR → trỏ xuống đó
+        return _LINK.sub(lambda m: "(xem mã QR bên dưới)" if la(m.group(0)) else m.group(0), text)
+    # Không có QR: bỏ CẢ CÂU chứa link lạ, không để câu cụt (lỗi thật 01/12: "thanh toán theo link này: <(xem mã QR bên dưới)>")
+    dong_moi = []
+    for dong in text.split("\n"):
+        cau = re.split(r"(?<=[.!?])[ \t]+", dong)
+        giu = " ".join(c for c in cau if not any(la(u) for u in _LINK.findall(c))).rstrip()
+        if giu.strip() not in (">", "-", "*") and (giu.strip() or not dong.strip()):
+            dong_moi.append(giu)
+    return "\n".join(dong_moi).strip()
 
 
 def tin_nhac_dong_tien(hd: dict) -> str:
