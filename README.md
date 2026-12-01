@@ -1,60 +1,81 @@
-# Trọ Nhàn — Trợ lý AI tính và thu tiền phòng trọ
+# Trọ Nhàn: trợ lý AI tính và thu tiền phòng trọ
 
-Bài dự thi **MoMo Tech Contest 2026**, chủ đề **Trợ lý AI**. ("Trọ Nhàn" là tên tạm.)
+Bài dự thi **MoMo Tech Contest 2026**, chủ đề **Trợ lý AI**.
 
-Chủ trọ chụp ảnh đồng hồ điện và nhắn tin tiếng Việt tự nhiên. AI đọc chỉ số, hiểu yêu cầu và tạo **bản nháp** để chủ trọ duyệt. Code tính tiền. Người thuê mở một đường link để xem hóa đơn và quét VietQR. Tiền về được khớp tự động theo mã hóa đơn trong nội dung chuyển khoản.
+Chủ trọ chụp ảnh công tơ và nhắn tin bằng tiếng Việt thường ngày. Trợ lý đọc chỉ số, hiểu yêu cầu và soạn **bản nháp**; chủ trọ bấm **Duyệt** thì mới có hiệu lực. Tiền do code tính theo bảng giá của chủ trọ, AI không tự cộng trừ. Người thuê mở một đường link để xem hóa đơn, quét mã VietQR, rồi gửi ảnh biên lai; trợ lý đối chiếu biên lai, chủ trọ xem app ngân hàng và duyệt.
 
 ## Dùng thử
 
-- **Link sản phẩm:** https://momo-tech-2026.vercel.app
-- **Tài khoản:** đăng nhập bằng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (đã có sẵn nhà trọ 6 phòng, 2 kỳ dữ liệu giả và nút giả lập tiền về), hoặc tự đăng ký để bắt đầu từ nhà trọ trống. Tài khoản thử nghiệm do đội tạo bằng `backend/scripts/tai_khoan_thu.py`.
+- **Link sản phẩm:** https://tronhan.vercel.app
+- **Tài khoản:** dùng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (nhà trọ 6 phòng, dữ liệu giả của tháng 9 và tháng 10/2026), hoặc tự đăng ký để bắt đầu từ nhà trọ trống. Tài khoản thử nghiệm do đội tạo bằng `backend/scripts/tai_khoan_thu.py`; mọi màn hình của tài khoản này ghi rõ "dữ liệu giả".
 
 Kịch bản thử nhanh:
-1. Trong khung chat, chọn ảnh đồng hồ mẫu của một phòng rồi gửi. Bản nháp chỉ số hiện ra để duyệt.
-2. Nhắn *"phòng 3 trừ 200k tiền sửa vòi nước"*, rồi *"lập hóa đơn tháng này"*, và bấm **Duyệt**.
-3. Mở tab **Hóa đơn** → **Trang người thuê** để xem VietQR.
-4. Mở tab **Tiền về**, thử 4 nút giả lập: đúng mã, chuyển thiếu, trả gộp 2 tháng (cần lập hóa đơn tháng này trước), quên ghi nội dung (khớp tay).
-5. Hỏi *"ai còn nợ?"*.
+1. **Trợ lý:** chọn ảnh công tơ mẫu "Đồng hồ P3" rồi gửi. Trợ lý đọc số, trừ số tháng trước và soạn bản nháp. Vào **Chờ duyệt** bấm **Duyệt**.
+2. Nhắn *"phòng 3 trừ 200k tiền sửa vòi nước"*, rồi *"lập hóa đơn phòng 3"*, và duyệt.
+3. Nhắn *"tạo hóa đơn tiền cọc 2 triệu cho phòng 1"*: hóa đơn riêng một khoản, có mã QR riêng.
+4. **Hóa đơn** → chọn một hóa đơn → **Xem như người thuê**: trang có từng khoản, mã VietQR và nút **"Tôi đã chuyển khoản, gửi biên lai"**. Gửi một ảnh biên lai; quay lại **Chờ duyệt** xem trợ lý đối chiếu (số tiền, mã hóa đơn, tài khoản nhận, dấu hiệu chỉnh sửa).
+5. Hỏi *"ai còn nợ?"*, *"phòng 2 trả tiền đủ rồi"*, *"phòng 1 chưa thanh toán đâu, ghi nhầm rồi"*.
+6. **Sổ thu:** mọi khoản tiền đã nhận, lọc theo ngày, biểu đồ theo tháng, theo phòng, theo cách trả.
+
+## Chức năng
+
+| Nhóm | Chức năng |
+|---|---|
+| Thiết lập | Tạo nhà trọ bằng một câu nhắn (số phòng, giá phòng, điện, nước theo khối hoặc theo người, các phí khác với đơn vị tùy ý: theo phòng, theo người, theo số lượng như số xe). Sửa bảng giá bằng câu nhắn. |
+| Chỉ số | Gửi ảnh công tơ kèm tên phòng (một hoặc nhiều ảnh; dán Ctrl+V hoặc kéo thả cũng được), hoặc gõ số. Ảnh mờ thì hỏi lại, không đoán. |
+| Hóa đơn | Lập hóa đơn tháng (code tính); khoản cộng/trừ; hóa đơn riêng một khoản (tiền cọc, phí thu riêng) với số tiền chủ trọ nói rõ. |
+| Thu tiền | Người thuê quét VietQR, gửi ảnh biên lai trên trang hóa đơn; trợ lý đối chiếu, chủ trọ duyệt. Ghi thu tiền mặt bằng nút hoặc câu nhắn. Hủy ghi thu khi ghi nhầm. |
+| Sổ thu | Mọi khoản tiền đã nhận lưu riêng, chỉ thêm, không sửa, không mất khi hóa đơn bị xóa. Lọc ngày, biểu đồ, theo phòng, theo cách trả. |
+| Phòng | Người thuê, số người, số xe, giá riêng. **Trả phòng chỉ khi đã trả đủ tiền**; trả phòng xóa thông tin người thuê và hóa đơn của phòng, giữ chỉ số công tơ. |
+| Trợ lý | Trả lời số liệu từ sổ trọ (ai nợ, chốt số chưa, tháng trước dùng bao nhiêu), soạn tin nhắc nợ kèm link hóa đơn, nhiều cuộc trò chuyện riêng, lịch sử hiện lại cả ảnh đã gửi. |
 
 ## Nguyên tắc
 
-- **AI không tự tính tiền.** Mọi phép tính tiền là hàm thuần trong `backend/billing/`, số nguyên VND, có unit test.
-- **Người duyệt mọi thay đổi** do AI đề xuất (chỉ số, hóa đơn, khoản cộng trừ).
-- **Đọc ảnh đồng hồ có nhiều lớp kiểm tra:** định vị, cắt ảnh, 2 lần đọc đối chiếu, so với chỉ số kỳ trước. Ảnh chưa chắc thì hỏi lại.
-- **Khớp tiền về chỉ bằng code.** Giao dịch thiếu mã hóa đơn do chủ trọ tự khớp hoặc bỏ qua.
+- **AI không tự tính tiền.** Mọi phép tính tiền là hàm thuần trong `backend/billing/`, số nguyên VND, có unit test. Với hóa đơn riêng, AI chỉ chép số tiền chủ trọ viết; code kiểm tra số đó có trong câu nhắn.
+- **Mọi thay đổi AI đề xuất là bản nháp** chờ chủ trọ duyệt (chỉ số, hóa đơn, khoản cộng trừ, ghi thu, hủy ghi thu, biên lai, trả phòng, bảng giá).
+- **Đọc ảnh công tơ có nhiều lớp kiểm tra:** định vị dãy số, cắt và xoay ảnh, hai lần đọc độc lập rồi đối chiếu, so với chỉ số kỳ trước. Lệch hoặc không chắc thì hỏi lại chủ trọ.
+- **Biên lai không tự thành "đã thu".** Biên lai có thể làm giả: AI chỉ đọc, code đối chiếu và báo chỗ lệch, chủ trọ xem app ngân hàng rồi mới duyệt.
+- **Kỳ thu:** từ ngày 1 đến 15 của tháng vẫn thu cho tháng trước; từ ngày 16 sang kỳ tháng đó (`backend/app/ky.py`).
 
 ## Kiến trúc
 
 ```
-Next.js (static export, Vercel)
-        │ HTTPS
-AWS Lambda + Function URL ──► Amazon Bedrock AgentCore Runtime (agent)
-        │                              │
-        └──── DynamoDB + S3 ◄──────────┘          SePay ──webhook──► Lambda
-                     Mô hình: Amazon Nova (Bedrock) · DeepSeek (đọc ảnh đồng hồ)
+Trình duyệt (chủ trọ /app, người thuê /hoa-don?t=)
+        │  Next.js static export trên Vercel
+        │  HTTPS
+AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime (agent chat)
+        │                                     │
+        ├── DynamoDB (một bảng) ◄─────────────┤
+        ├── S3 (ảnh công tơ, ảnh biên lai)    │
+        └── đọc ảnh: DeepSeek V4.1 Flash, lỗi thì Amazon Nova (Bedrock)
+            chat: Amazon Nova Pro (Bedrock)
 ```
 
-AgentCore lỗi thì Lambda tự chạy agent tại chỗ.
+- AgentCore lỗi thì Lambda chạy agent tại chỗ.
+- Trang người thuê dùng token ngẫu nhiên trong link, không cần đăng nhập.
+- Bảo vệ ngân sách: tổng chi phí AI bị chặn bởi `BUDGET_USD`; mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); DeepSeek có ngân sách riêng (`DEEPSEEK_BUDGET_USD`), hết thì tự chuyển sang Nova.
+- Webhook SePay (`POST /webhooks/sepay`) vẫn còn trong code nhưng **không dùng trong sản phẩm** từ 01/12/2026 (thay bằng biên lai người thuê gửi); chỉ chạy khi đặt `SEPAY_API_KEY`.
 
 | Thư mục | Nội dung |
 |---|---|
-| `web/` | Giao diện chủ trọ (`/app`) và trang người thuê (`/hoa-don?t=`) |
-| `backend/billing/` | Hàm tính tiền, chia tiền về, kiểm tra chỉ số, mã hóa đơn |
-| `backend/app/` | API (`handler`), nghiệp vụ (`service`), agent, đọc ảnh (`vision`), lưu trữ |
+| `web/` | Giao diện chủ trọ (`/app`), trang người thuê (`/hoa-don?t=`), trang giới thiệu |
+| `backend/billing/` | Hàm tính tiền, chia tiền, kiểm tra chỉ số, mã hóa đơn |
+| `backend/app/` | API (`handler`), nghiệp vụ (`service`), agent, đọc ảnh (`vision`, `ai`), kỳ thu (`ky`), lưu trữ (`store`) |
 | `backend/agentcore_app.py` | Điểm vào của agent trên AgentCore Runtime |
-| `backend/tests/` | Test với Bedrock và S3 giả |
+| `backend/tests/` | Test với Bedrock, S3 giả và kho dữ liệu trong bộ nhớ |
+| `backend/scripts/` | Server chạy local, tạo tài khoản thử nghiệm, benchmark trợ lý, xem dấu vết hội thoại |
 | `infra/` | Script deploy chạy trong AWS CloudShell |
-| `demo-data/` | Ảnh đồng hồ dùng để đo mô hình |
+| `demo-data/` | Ảnh công tơ dùng để đo độ chính xác đọc ảnh |
 
 ## Chạy ở máy local
 
 Cần Python ≥ 3.12 với [uv](https://docs.astral.sh/uv/), và Node.js. Không cần tài khoản AWS.
 
 ```bash
-# 1. API (dữ liệu trong bộ nhớ, AI giả theo quy tắc — chỉ để thử giao diện)
+# 1. API: dữ liệu trong bộ nhớ, AI GIẢ theo quy tắc (chỉ để thử giao diện, không gọi mô hình thật)
 cd backend
 uv sync
-uv run python scripts/dev_server.py        # http://localhost:8787, in sẵn 2 tài khoản thử nghiệm + mật khẩu
+uv run python scripts/dev_server.py        # http://localhost:8787, in ra 2 tài khoản thử nghiệm và mật khẩu
 
 # 2. Giao diện (cửa sổ khác)
 cd web
@@ -66,30 +87,31 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest
+cd backend && uv run pytest                                  # 315 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
+
+Đo trợ lý với mô hình thật (chạy trong CloudShell): `uv run python scripts/benchmark_chat.py`, gồm 24 tình huống hội thoại lấy từ lỗi thật đã gặp.
 
 ## Deploy
 
 Mọi thao tác AWS chạy trong **AWS CloudShell** (region `us-east-1`), dùng các IAM role do ban tổ chức tạo sẵn.
 
 ```bash
-bash infra/deploy.sh              # DynamoDB, S3, Lambda, Function URL
-bash infra/deploy_agentcore.sh    # agent lên AgentCore Runtime, rồi cập nhật lại Lambda
+bash infra/deploy.sh              # lần đầu: DynamoDB, S3, Lambda, Function URL
+bash infra/deploy_agentcore.sh    # agent lên AgentCore Runtime, rồi cập nhật Lambda
 ```
 
-Lần sau chỉ cần `git pull && bash infra/deploy_agentcore.sh`. Secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo. Nhập khóa DeepSeek bằng `bash infra/cau_hinh_deepseek.sh`.
-
-Giao diện: Vercel nối với repo, đặt biến `NEXT_PUBLIC_API_URL` bằng Function URL của Lambda.
-
-Webhook SePay: `POST <Function URL>/webhooks/sepay`, header `Authorization: Apikey <SEPAY_API_KEY>`.
+- Lần sau: `git pull && bash infra/deploy_agentcore.sh`.
+- Cấu hình và secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo. Khóa DeepSeek nhập bằng `bash infra/cau_hinh_deepseek.sh`.
+- `PUBLIC_WEB_URL` trong `~/.phongtro.env` phải là tên miền giao diện (`https://tronhan.vercel.app`), vì link hóa đơn gửi người thuê dùng tên miền này.
+- Giao diện: Vercel nối với repo, thư mục gốc `web/`, đặt biến `NEXT_PUBLIC_API_URL` bằng Function URL của Lambda.
 
 ## Công nghệ sử dụng
 
-- **Giao diện:** TypeScript, Next.js (static export), React, Tailwind CSS.
+- **Giao diện:** TypeScript, Next.js 16 (static export), React 19, Tailwind CSS 4.
 - **Backend:** Python 3.12.
-- **AWS:** Lambda, Bedrock, Bedrock AgentCore Runtime, DynamoDB, S3, CloudWatch Logs, CloudShell.
+- **AWS:** Lambda (Function URL), Bedrock, Bedrock AgentCore Runtime, DynamoDB, S3, CloudWatch Logs, CloudShell.
 - **Hosting giao diện:** Vercel.
 - **Thanh toán:** chuỗi VietQR theo chuẩn EMVCo/NAPAS, tạo ngay trong trình duyệt.
 
@@ -107,9 +129,9 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 | typescript | Biên dịch | Apache-2.0 |
 | eslint | Kiểm tra mã | MIT |
 | @types/node, @types/react, @types/react-dom, @types/qrcode | Kiểu TypeScript | MIT |
-| Be Vietnam Pro (tải qua `next/font/google`) | Phông chữ | SIL OFL 1.1 |
+| Hanken Grotesk, Geist Mono (tải qua `next/font/google`) | Phông chữ | SIL OFL 1.1 |
 | boto3, botocore | Gọi AWS | Apache-2.0 |
-| Pillow | Cắt, xoay ảnh đồng hồ | MIT-CMU |
+| Pillow | Cắt, xoay ảnh công tơ | MIT-CMU |
 | bedrock-agentcore | Chạy agent trên AgentCore | Apache-2.0 |
 | bedrock-agentcore-starter-toolkit | Công cụ deploy agent | Apache-2.0 |
 | uv | Quản lý môi trường Python | MIT hoặc Apache-2.0 |
@@ -121,30 +143,33 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 | Mô hình | Việc | Dữ liệu gửi đi |
 |---|---|---|
-| Amazon Nova Pro (Bedrock) | Chat, hiểu lệnh, gọi công cụ (mặc định; dự phòng khi DeepSeek lỗi hoặc hết ngân sách) | Tin nhắn của chủ trọ, dữ liệu nhà trọ |
-| DeepSeek V4.1 Flash (API ngoài AWS) | Chat khi bật `MODEL_CHAT=deepseek:flash` **[NHÓM XÁC NHẬN: có bật khi nộp không]** | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
-| DeepSeek V4.1 Flash (API ngoài AWS) | Đọc ảnh đồng hồ | Ảnh chủ trọ gửi trong chat |
-| Amazon Nova Pro và Nova 2 Lite | Dự phòng đọc ảnh đồng hồ khi DeepSeek lỗi hoặc hết ngân sách | Ảnh chủ trọ gửi trong chat |
+| Amazon Nova Pro (Bedrock) | Chat: hiểu lệnh, gọi công cụ, trả lời. Dự phòng đọc ảnh khi DeepSeek lỗi hoặc hết ngân sách | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
+| Amazon Nova 2 Lite (Bedrock) | Dự phòng đọc ảnh công tơ (lần đọc thứ hai) | Ảnh công tơ |
+| DeepSeek V4.1 Flash (API ngoài AWS) | Đọc ảnh công tơ (định vị và đọc từng ô số) | Ảnh chủ trọ gửi trong chat |
+| DeepSeek V4.1 Flash (API ngoài AWS) | **Đọc ảnh biên lai chuyển khoản** người thuê gửi | Ảnh biên lai: có thể chứa tên người chuyển, tên và số tài khoản người nhận, số tiền, nội dung, mã giao dịch |
+| DeepSeek V4.1 Flash (API ngoài AWS) | Chat khi đặt `MODEL_CHAT=deepseek:flash` **[NHÓM XÁC NHẬN: có bật khi nộp không; mặc định là Nova Pro]** | Như dòng Nova Pro ở trên |
 
-**Công cụ hỗ trợ lập trình:** Claude Code (Anthropic).
-**[NHÓM XÁC NHẬN]** Bổ sung Kiro hoặc công cụ AI khác nếu thành viên có dùng.
+**Công cụ AI hỗ trợ làm sản phẩm:**
+- **Claude Code (Anthropic):** hỗ trợ lập trình.
+- **Hallmark** (skill thiết kế giao diện cho Claude Code, https://github.com/Nutlope/hallmark): bộ quy tắc và script dựng token màu, phông, vân giấy (`web/app/tokens.css`, `web/app/base.css`, `web/public/tex/`) và kiểm tra giao diện. **[NHÓM XÁC NHẬN: giấy phép của Hallmark]**
+- **Google Gemini:** tạo 3 ảnh minh họa ở trang giới thiệu (`web/public/anh/buoc-1.jpg` … `buoc-3.jpg`). Đây là ảnh minh họa, không phải ảnh khách hàng; mọi con số đặt trên ảnh lấy từ ảnh công tơ và giao diện thật.
+- **[NHÓM XÁC NHẬN]** Bổ sung Kiro hoặc công cụ AI khác nếu thành viên có dùng.
 
 ## Dịch vụ bên thứ ba
 
-- **SePay:** gửi webhook khi tài khoản ngân hàng của chủ trọ có tiền vào. Dữ liệu đi qua SePay: ngân hàng, số tài khoản, thời gian, số tiền, nội dung chuyển khoản, mã tham chiếu. Tài khoản thử nghiệm dùng nút giả lập, không qua SePay.
-  **[NHÓM XÁC NHẬN]** Ghi rõ đã đăng ký và thử với tài khoản SePay thật hay chưa.
-- **DeepSeek API:** ảnh gửi trong chat được chuyển tới máy chủ DeepSeek để đọc chỉ số. Nếu bật DeepSeek cho chat, tin nhắn và sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ) cũng đi qua DeepSeek; số điện thoại người thuê không bao giờ được đưa cho AI.
+- **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Nếu bật DeepSeek cho chat, tin nhắn và sổ trọ tóm tắt cũng đi qua DeepSeek; số điện thoại người thuê không bao giờ được đưa cho AI.
 - **Vercel:** phục vụ giao diện tĩnh.
+- **SePay:** không dùng trong sản phẩm từ 01/12/2026. Code webhook còn trong repo nhưng chỉ chạy khi đặt khóa.
 
 ## Tài sản có sẵn
 
-**[NHÓM XÁC NHẬN]** Không có mã nguồn, mẫu hay boilerplate nào do đội viết trước ngày 20/11/2026 (commit đầu tiên của repo: 28/11/2026). `web/` được khởi tạo từ mẫu của Next.js.
+**[NHÓM XÁC NHẬN]** Không có mã nguồn, mẫu hay boilerplate nào do đội viết trước ngày 20/11/2026 (commit đầu tiên của repo: 28/11/2026). `web/` được khởi tạo từ mẫu của Next.js. Token giao diện và vân giấy do script của Hallmark tạo (xem mục Công cụ AI).
 
 ## Dữ liệu
 
-- Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo.
-- Ảnh đồng hồ trong `demo-data/benchmark/` và `web/public/mau/`.
-  **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng) trước khi nộp.
+- Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo. Sản phẩm không dùng dữ liệu cá nhân thật.
+- Ảnh công tơ trong `demo-data/benchmark/` và `web/public/mau/`. **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng).
+- Ảnh chụp màn hình sản phẩm trên trang giới thiệu (`web/public/anh/tong-quan.jpg`, `nguoi-thue.jpg`) chụp từ tài khoản thử nghiệm.
 
 ## Tài nguyên do ban tổ chức cung cấp
 
