@@ -99,7 +99,7 @@ export default function TrangNguoiThue() {
 
         {d.thu_nghiem && (
           <p className="flex items-start gap-2 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Hóa đơn THỬ NGHIỆM với dữ liệu giả — không chuyển tiền thật.
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Hóa đơn thử nghiệm, dữ liệu giả. Không chuyển tiền thật.
           </p>
         )}
 

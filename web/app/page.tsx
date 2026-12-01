@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ConDau, CongTo, Logo, PhongTag } from "@/components/ui";
 
 const TINH_NANG = [
-  { icon: Camera, tieu_de: "Chụp công tơ ngay tại phòng", mo_ta: "Bấm vào phòng, chụp dải số. Ảnh được đọc hai lần để đối chiếu; mờ hoặc lệch kỳ trước thì hỏi lại chứ không đoán." },
+  { icon: Camera, tieu_de: "Chụp công tơ, gửi vào chat", mo_ta: "Gửi ảnh kèm tên phòng. Ảnh được đọc hai lần để đối chiếu; mờ hoặc lệch kỳ trước thì hỏi lại chứ không đoán." },
   { icon: MessageSquareText, tieu_de: "Nhắn như nhắn tin", mo_ta: "“Phòng 3 thêm 1 người, trừ 200k sửa vòi.” Trợ lý soạn sẵn thay đổi, bạn chỉ việc duyệt." },
   { icon: ClipboardCheck, tieu_de: "Không gì tự thay đổi", mo_ta: "Mọi thứ trợ lý làm là bản nháp. Tiền do máy tính tính theo bảng giá của bạn, không phải do AI ước lượng." },
   { icon: QrCode, tieu_de: "Mỗi phòng một link hóa đơn", mo_ta: "Người thuê mở link là thấy từng khoản và mã VietQR điền sẵn số tiền, nội dung chuyển khoản." },
@@ -15,7 +15,7 @@ const TINH_NANG = [
 function ToHoaDon() {
   const dong = [
     ["Tiền phòng", "2.800.000đ"],
-    ["Điện (11.630 → 11.718)", "308.000đ"],
+    ["Điện (11630 → 11718)", "308.000đ"],
     ["Nước (3 người)", "300.000đ"],
     ["Wifi", "50.000đ"],
     ["Rác (3 người)", "60.000đ"],

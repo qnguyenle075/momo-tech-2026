@@ -36,18 +36,18 @@ export default function DayPhong({ state }: { state: State }) {
                 (hd ? (
                   // Đã lập hóa đơn kỳ này: hiện số tiền và trạng thái thu (khớp trang Hóa đơn)
                   <span className={cn("text-xs font-medium", hd.da_thu >= hd.tong ? "text-emerald-700" : "text-stone-700")}>
-                    HĐ {vnd(hd.tong)} · {hd.da_thu >= hd.tong ? "đã thu" : hd.da_thu > 0 ? "thu một phần" : "chưa thu"}
+                    {vnd(hd.tong)} · {hd.da_thu >= hd.tong ? "đã thu" : hd.da_thu > 0 ? "thu một phần" : "chưa thu"}
                   </span>
                 ) : !daChotDu(state, p) ? (
                   <span className="text-xs font-medium text-amber-800">
-                    {p.chi_so.dien == null ? "chưa chốt · kỳ trước" : "còn thiếu số nước"}
+                    {p.chi_so.dien == null ? "Chưa chốt" : "Còn thiếu số nước"}
                   </span>
                 ) : p.du_kien?.tinh_duoc ? (
-                  <span className="text-xs text-stone-600">dự kiến {vnd(p.du_kien.tong!)}</span>
+                  <span className="text-xs text-stone-600">Dự kiến {vnd(p.du_kien.tong!)}</span>
                 ) : (
-                  <span className="text-xs text-stone-600">đã chốt đủ</span>
+                  <span className="text-xs text-stone-600">Đã chốt đủ</span>
                 ))}
-              {n > 0 && <span className="font-bien text-lg font-bold leading-none text-dau">nợ {vnd(n)}</span>}
+              {n > 0 && <span className="font-bien text-lg font-bold leading-none text-dau">Nợ {vnd(n)}</span>}
             </div>
           </Link>
         );

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use, useState, type ReactNode } from "react";
 import { browser } from "react-dom";
-import { tenKy } from "@/lib/format";
+import { kyThuong } from "@/lib/format";
 import { NhaTroProvider, tongHop, useNhaTro } from "@/lib/nha-tro";
 import { Logo, cn } from "./ui";
 
@@ -49,9 +49,9 @@ function Khung({ children }: { children: ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-bien-700 text-white lg:flex">
         <div className="px-5 pb-4 pt-5">
           <Logo sang />
-          <p className="mt-4 truncate font-semibold">{state.nha_tro.ten}</p>
-          <p className="text-sm text-bien-100">Kỳ {tenKy(state.ky_hien_tai).toLowerCase()}</p>
-          {state.nha_tro.thu_nghiem && <p className="mt-1 text-xs text-bien-100">Tài khoản thử nghiệm · dữ liệu giả</p>}
+          <p className="mt-4 line-clamp-2 font-semibold leading-snug">{state.nha_tro.ten}</p>
+          <p className="text-sm text-bien-100">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
+          {state.nha_tro.thu_nghiem && <p className="mt-1 text-xs text-bien-100">Tài khoản thử nghiệm, dữ liệu giả</p>}
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
           {MUC.map((m) => {
@@ -83,7 +83,7 @@ function Khung({ children }: { children: ReactNode }) {
           <Logo sang className="text-base" />
           <div className="min-w-0 flex-1 text-right">
             <p className="truncate text-sm font-semibold leading-tight">{state.nha_tro.ten}</p>
-            <p className="text-xs text-bien-100">Kỳ {tenKy(state.ky_hien_tai).toLowerCase()}</p>
+            <p className="text-xs text-bien-100">Kỳ thu {kyThuong(state.ky_hien_tai)}</p>
           </div>
         </header>
 

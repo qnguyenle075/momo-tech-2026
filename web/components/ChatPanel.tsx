@@ -141,18 +141,17 @@ export default function ChatPanel({
 
       <div className="flex-1 space-y-4 overflow-y-auto bg-stone-50/60 px-3 py-4 sm:px-4">
         {tins.length === 0 && (
-          <div className="mx-auto max-w-sm pt-4 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-bien-50 text-bien-700">
-              <Camera className="h-7 w-7" />
-            </span>
-            <p className="mt-3 font-semibold">Nhắn trợ lý như nhắn tin</p>
+          <div className="mx-auto max-w-sm pt-1 text-center">
+            <p className="flex items-center justify-center gap-2 font-semibold">
+              <Camera className="h-5 w-5 text-bien-700" /> Nhắn trợ lý như nhắn tin
+            </p>
             <ol className="mt-3 space-y-2 text-left text-sm text-stone-600">
               {[
-                <>Chốt số: chụp công tơ, gửi ảnh ở đây kèm tên phòng, vd <b>“phòng 1”</b> (nhiều ảnh: <b>“lần lượt phòng 1, 2, 3”</b>). Hoặc gõ <b>“điện phòng 1 là 1500”</b>.</>,
-                <>Mọi thay đổi trợ lý soạn ra nằm ở trang <b>Chờ duyệt</b>, bạn bấm Duyệt mới có hiệu lực.</>,
-                <>Nhắn <b>“lập hóa đơn tháng này”</b> và gửi link cho người thuê.</>,
+                <>Chụp công tơ, gửi ảnh kèm tên phòng: <b>“phòng 1”</b>. Nhiều ảnh: <b>“lần lượt phòng 1, 2, 3”</b>. Hoặc gõ <b>“điện phòng 1 là 1500”</b>.</>,
+                <>Thay đổi trợ lý soạn nằm ở <b>Chờ duyệt</b>. Bạn bấm Duyệt mới có hiệu lực.</>,
+                <>Nhắn <b>“lập hóa đơn tháng này”</b> rồi gửi link có mã QR cho người thuê.</>,
               ].map((c, i) => (
-                <li key={i} className="flex gap-2.5 rounded-xl bg-white p-2.5 ring-1 ring-stone-900/5">
+                <li key={i} className="flex gap-2.5 rounded-lg bg-white px-2.5 py-2 ring-1 ring-stone-900/5">
                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-bien-700 text-[11px] font-bold text-white">{i + 1}</span>
                   <span>{c}</span>
                 </li>

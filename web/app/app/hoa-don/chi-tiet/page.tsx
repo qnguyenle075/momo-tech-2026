@@ -53,7 +53,7 @@ function ChiTiet() {
         <ArrowLeft className="h-4 w-4" /> Hóa đơn
       </Link>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         {/* Tờ hóa đơn */}
         <article className="relative rounded-md border-2 border-muc p-5 sm:p-6">
           <ConDau trangThai={h.trang_thai} className="absolute right-4 top-4 scale-125" />
@@ -104,7 +104,7 @@ function ChiTiet() {
             onClick={async () => setDaChep((await guiChoNguoiThue(h)) === "da_chep")}
           >
             {daChep ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            {daChep ? "Đã chép link + lời nhắn" : "Gửi link cho người thuê (có mã QR)"}
+            {daChep ? "Đã chép link và lời nhắn" : "Gửi cho người thuê"}
           </Button>
           <a href={`/hoa-don?t=${h.token}`} target="_blank" className="block">
             <Button variant="secondary" className="w-full">

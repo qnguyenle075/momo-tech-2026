@@ -34,7 +34,8 @@ export function hoaDonKyNay(s: State, ma: string) {
 
 /** Số liệu tổng hợp dùng ở Tổng quan, thanh điều hướng. */
 export function tongHop(s: State) {
-  const kyMoi = [...new Set(s.hoa_don.map((h) => h.ky))].sort().at(-1) ?? null;
+  // "Đã thu" luôn tính cho KỲ ĐANG THU (khớp tiêu đề "Kỳ thu tháng N"); trước đây lấy kỳ của hóa đơn mới nhất
+  const kyMoi = s.ky_hien_tai;
   const hdKy = s.hoa_don.filter((h) => h.ky === kyMoi);
   const no = s.hoa_don.filter((h) => h.tong > h.da_thu);
   return {

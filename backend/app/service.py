@@ -484,9 +484,9 @@ class Service:
                 (cho if v is not None else chua).append(f"{ten} {v}" if v is not None else ten)
         phan = []
         if cho:
-            phan.append(f"chỉ số {' và '.join(cho)} đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt)")
+            phan.append(f"chỉ số {' và '.join(cho)} đang chờ chủ trọ duyệt (vào Chờ duyệt bấm Duyệt)")
         if chua:
-            phan.append(f"chưa có chỉ số {' và '.join(chua)} kỳ này (xin chủ trọ số mới)")
+            phan.append(f"chưa có chỉ số {' và '.join(chua)} kỳ này")
         return "; ".join(phan) or ly_do
 
     def thieu_so_luong_phi(self, ct: str, r: dict) -> list[str]:

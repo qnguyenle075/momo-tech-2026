@@ -3,7 +3,7 @@
 import { Banknote, ChevronDown, Landmark, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { tenKy, vnd } from "@/lib/format";
+import { ngayGio, tenKy, vnd } from "@/lib/format";
 import type { GiaoDich, State } from "@/lib/types";
 import { Badge, Button, Empty, PhongTag, cn } from "../ui";
 
@@ -14,7 +14,7 @@ const GIA_LAP = [
   ["khong_ma", "Quên ghi nội dung"],
 ] as const;
 
-const NGUON = { sepay: "SePay", gia_lap: "giả lập", mau: "dữ liệu mẫu", demo: "dữ liệu mẫu" } as Record<string, string>;
+const NGUON = { sepay: "SePay", gia_lap: "Giả lập", mau: "Dữ liệu mẫu", demo: "Dữ liệu mẫu", tay: "Ghi tay" } as Record<string, string>;
 
 function TrangThaiGD({ g }: { g: GiaoDich }) {
   if (g.trang_thai === "da_khop") return <Badge tone="green">{g.khop_boi === "chu_tro" ? "Đã khớp tay" : "Đã khớp"}</Badge>;
@@ -220,7 +220,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
       )}
 
       <section>
-        <h3 className="mb-1 text-sm font-semibold text-stone-500">Giao dịch</h3>
+        <h2 className="mb-1 mt-2 font-bien text-2xl font-semibold">Giao dịch</h2>
         {state.giao_dich.length === 0 ? (
           <Empty icon={<Banknote className="h-6 w-6" />} title="Chưa có tiền về" />
         ) : (
@@ -242,7 +242,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
                   </div>
                   <p className="truncate text-sm text-stone-600">“{g.noi_dung}”</p>
                   <p className="text-xs text-stone-400">
-                    {g.thoi_gian} · {NGUON[g.nguon] || g.nguon}
+                    {ngayGio(g.thoi_gian)} · {NGUON[g.nguon] || g.nguon}
                     {g.ghi_chu && <span className="text-amber-700"> · {g.ghi_chu}</span>}
                   </p>
                   {g.trang_thai === "chua_khop" && <KhopTay g={g} state={state} onXong={onXong} />}

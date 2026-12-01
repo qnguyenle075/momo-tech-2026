@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
 import { API_URL, api } from "@/lib/api";
-import { vnd } from "@/lib/format";
+import { usd, vnd } from "@/lib/format";
 import { useNhaTro } from "@/lib/nha-tro";
 
 type BangGia = {
@@ -52,7 +52,7 @@ export default function CaiDat() {
         ["Nước", `${vnd(bg.don_gia_nuoc)}/${bg.cach_tinh_nuoc === "theo_khoi" ? "khối" : "người"}`],
         ...(bg.phi_co_dinh || []).map((f) => {
           const theo = f.tinh_theo ?? (f.theo_nguoi ? "nguoi" : "phong");
-          const donVi = theo === "so_luong" ? `${f.don_vi || "chiếc"} (theo số lượng từng phòng)` : theo === "nguoi" ? "người" : "phòng";
+          const donVi = theo === "so_luong" ? `${f.don_vi || "chiếc"}, theo từng phòng` : theo === "nguoi" ? "người" : "phòng";
           return [f.ten, `${vnd(f.so_tien)}/${donVi}`];
         }),
         ["Làm tròn", bg.lam_tron_boi_so && bg.lam_tron_boi_so > 1 ? `đến ${vnd(bg.lam_tron_boi_so)}` : "không"],
@@ -74,8 +74,8 @@ export default function CaiDat() {
               <tbody>
                 {dong.map(([k, v]) => (
                   <tr key={k} className="border-b border-dashed border-stone-300">
-                    <td className="py-2">{k}</td>
-                    <td className="whitespace-nowrap py-2 text-right font-medium tabular-nums">{v}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 align-top">{k}</td>
+                    <td className="py-2 text-right font-medium tabular-nums">{v}</td>
                   </tr>
                 ))}
               </tbody>
@@ -122,7 +122,7 @@ export default function CaiDat() {
         {chiPhi ? (
           <>
             <p className="font-bien text-3xl font-semibold tabular-nums">
-              ${chiPhi.usd_uoc_tinh.toFixed(3)} <span className="text-lg text-stone-500">/ ngưỡng ${chiPhi.nguong_usd}</span>
+              {usd(chiPhi.usd_uoc_tinh)} <span className="text-lg text-stone-500">/ ngưỡng {usd(chiPhi.nguong_usd)}</span>
             </p>
             <p className="text-sm text-stone-600">{chiPhi.so_lan_goi.toLocaleString("vi-VN")} lần gọi mô hình trên AWS (toàn hệ thống). Chạm ngưỡng thì trợ lý tạm dừng.</p>
           </>

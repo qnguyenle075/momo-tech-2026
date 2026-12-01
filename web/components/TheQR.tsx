@@ -86,7 +86,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
               title="Link trang hóa đơn có mã QR để người thuê tự quét"
               className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-200"
             >
-              {daChep ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />} {daChep ? "Đã chép link + lời nhắn" : "Gửi cho người thuê"}
+              {daChep ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />} {daChep ? "Đã chép link và lời nhắn" : "Gửi cho người thuê"}
             </button>
           )}
           <a

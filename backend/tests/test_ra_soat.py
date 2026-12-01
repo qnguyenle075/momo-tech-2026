@@ -332,9 +332,9 @@ def test_ly_do_chua_lap_hoa_don_noi_ro_dang_cho_duyet(svc):
     m = _moc(svc, "P2")
     svc.de_xuat_chi_so("ct1", "P2", "dien", m + 70)
     dk = ngu_canh.du_kien_hoa_don(svc, "ct1", svc.ky_hien_tai(), "P2")
-    assert "CHỜ CHỦ TRỌ DUYỆT" in dk["ly_do"] and str(m + 70) in dk["ly_do"]
+    assert "chờ chủ trọ duyệt" in dk["ly_do"] and str(m + 70) in dk["ly_do"]
     assert f"số mới kỳ này {m + 70} ĐANG CHỜ DUYỆT" in ngu_canh.anh_chup(svc, "ct1")
-    with pytest.raises(LoiNghiepVu, match="CHỜ CHỦ TRỌ DUYỆT"):
+    with pytest.raises(LoiNghiepVu, match="chờ chủ trọ duyệt"):
         svc.de_xuat_lap_hoa_don("ct1", phongs=["P2"])
 
 
@@ -397,10 +397,10 @@ def test_ly_do_liet_ke_moi_chi_so_thieu():
     svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P2", {"ten_nguoi_thue": "Trung", "chi_so_dau_dien": 245,
                                                              "chi_so_dau_nuoc": 15})["id"])
     ky = svc.ky_hien_tai()
-    assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == "chưa có chỉ số điện và nước kỳ này (xin chủ trọ số mới)"
+    assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == "chưa có chỉ số điện và nước kỳ này"
     svc.de_xuat_chi_so(ct, "P2", "nuoc", 34)
     assert ngu_canh.du_kien_hoa_don(svc, ct, ky, "P2")["ly_do"] == (
-        "chỉ số nước 34 đang CHỜ CHỦ TRỌ DUYỆT (vào Chờ duyệt bấm Duyệt); chưa có chỉ số điện kỳ này (xin chủ trọ số mới)")
+        "chỉ số nước 34 đang chờ chủ trọ duyệt (vào Chờ duyệt bấm Duyệt); chưa có chỉ số điện kỳ này")
 
 
 def test_tra_loi_trong_thi_hoi_lai_mot_lan(ctx):

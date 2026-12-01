@@ -38,9 +38,9 @@ export default function Phong() {
                 {p.ten_nguoi_thue && <CongTo so={p.chi_so.dien ?? p.chi_so_truoc.dien} nho />}
                 <span className="w-28 text-right">
                   {(no.get(p.ma) ?? 0) > 0 ? (
-                    <span className="font-bien text-lg font-bold text-dau">nợ {vnd(no.get(p.ma)!)}</span>
+                    <span className="font-bien text-lg font-bold text-dau">Nợ {vnd(no.get(p.ma)!)}</span>
                   ) : (
-                    <span className="text-sm text-stone-500">không nợ</span>
+                    <span className="text-sm text-stone-500">Không nợ</span>
                   )}
                 </span>
                 <ChevronRight className="h-4 w-4 text-stone-400" />

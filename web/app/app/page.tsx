@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useEffect } from "react";
 import DayPhong from "@/components/DayPhong";
 import { Stat, TieuDe } from "@/components/ui";
-import { tenKy, vnd } from "@/lib/format";
+import { kyThuong, vnd } from "@/lib/format";
 import { tongHop, useNhaTro } from "@/lib/nha-tro";
 
 export default function TongQuan() {
   const { state, taiLai } = useNhaTro();
   const t = tongHop(state);
-  const ky = tenKy(state.ky_hien_tai).toLowerCase();
+  const ky = kyThuong(state.ky_hien_tai);
 
   // Mở Tổng quan là tải lại: hóa đơn / tiền về có thể vừa đổi ở trang khác hoặc máy khác
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function TongQuan() {
   }, [taiLai]);
 
   const viec = [
-    t.chuaChot > 0 && { href: "/app/tro-ly", chu: `${t.chuaChot} phòng chưa chốt số ${ky} · gửi ảnh công tơ cho Trợ lý`, gap: true },
+    t.chuaChot > 0 && { href: "/app/tro-ly", chu: `${t.chuaChot} phòng chưa chốt số ${ky}. Gửi ảnh công tơ cho trợ lý`, gap: true },
     t.choLap > 0 && { href: "/app/tro-ly", chu: `${t.choLap} phòng đã đủ số, chưa lập hóa đơn ${ky}`, gap: true },
     t.soNhap > 0 && { href: "/app/duyet", chu: `${t.soNhap} bản nháp đang chờ bạn duyệt`, gap: true },
     t.gdChuaKhop > 0 && { href: "/app/tien-ve", chu: `${t.gdChuaKhop} khoản tiền về chưa biết của phòng nào`, gap: true },
@@ -33,10 +33,10 @@ export default function TongQuan() {
       <TieuDe ten={`Kỳ thu ${ky}`} mo_ta={state.nha_tro.ten} />
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-        <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng còn nợ` : "Không ai nợ"} tone={t.conNo ? "warn" : "good"} />
-        <Stat label={t.kyMoi ? `Đã thu ${tenKy(t.kyMoi).toLowerCase()}` : "Đã thu"} value={vnd(t.daThu)} hint={t.phaiThu ? `trên ${vnd(t.phaiThu)}` : "chưa có hóa đơn"} tone="good" />
-        <Stat label={`Hóa đơn ${ky}`} value={`${t.daLap}/${t.dangO}`} hint={t.daLap < t.dangO ? `phòng đã lập · ${t.daChot}/${t.dangO} đã chốt số` : "đã lập đủ"} tone={t.daLap < t.dangO ? "warn" : "good"} />
-        <Stat label="Chờ duyệt" value={String(t.soNhap)} hint="bản nháp do trợ lý tạo" tone={t.soNhap ? "warn" : "default"} />
+        <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng, cộng mọi kỳ` : "Không ai nợ"} tone={t.conNo ? "warn" : "good"} />
+        <Stat label={`Đã thu ${ky}`} value={vnd(t.daThu)} hint={t.phaiThu ? `Trên ${vnd(t.phaiThu)}` : "Chưa lập hóa đơn"} tone={t.phaiThu && t.daThu >= t.phaiThu ? "good" : "default"} />
+        <Stat label="Đã lập hóa đơn" value={`${t.daLap}/${t.dangO}`} hint={`Đã chốt số ${t.daChot}/${t.dangO} phòng`} tone={t.dangO && t.daLap >= t.dangO ? "good" : "default"} />
+        <Stat label="Chờ duyệt" value={String(t.soNhap)} hint="Bản nháp trợ lý soạn" tone={t.soNhap ? "warn" : "default"} />
       </div>
 
       <section className="mt-8">

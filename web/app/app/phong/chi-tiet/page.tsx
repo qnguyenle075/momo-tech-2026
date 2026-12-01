@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ConDau, CongTo, PhongTag } from "@/components/ui";
-import { tenKy, vnd } from "@/lib/format";
+import { kyThuong, tenKy, vnd } from "@/lib/format";
 import { daChotDu, loaiCanChot, useNhaTro } from "@/lib/nha-tro";
 
 function ChiTiet() {
@@ -37,8 +37,8 @@ function ChiTiet() {
 
       <div className="flex flex-wrap items-center gap-4 border-b-2 border-muc pb-4">
         <PhongTag ma={p.ma} lon />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-bien text-4xl font-semibold leading-none">{p.ten_nguoi_thue || "Phòng trống"}</h1>
+        <div className="min-w-[11rem] flex-1">
+          <h1 className="font-bien text-3xl font-semibold leading-none sm:text-4xl">{p.ten_nguoi_thue || "Phòng trống"}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-stone-600">
             {p.ten_nguoi_thue && <span>{p.so_nguoi} người</span>}
             {p.ten_nguoi_thue &&
@@ -55,11 +55,11 @@ function ChiTiet() {
             )}
           </p>
         </div>
-        {conNo > 0 && <p className="font-bien text-3xl font-bold text-dau">nợ {vnd(conNo)}</p>}
+        {conNo > 0 && <p className="w-full font-bien text-2xl font-bold text-dau sm:w-auto sm:text-3xl">Nợ {vnd(conNo)}</p>}
       </div>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-2">
-        <section>
+      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <section className="min-w-0">
           <h2 className="font-bien text-2xl font-semibold">Công tơ</h2>
           <table className="mt-2 w-full text-[15px]">
             <thead className="text-left text-sm text-stone-600">
@@ -74,9 +74,9 @@ function ChiTiet() {
                 <tr key={l} className="border-t border-dashed border-stone-300">
                   <td className="py-2 pr-3 font-semibold">{l === "dien" ? "Điện" : "Nước"}</td>
                   <td className="py-2 pr-3">
-                    {p.chi_so_truoc[l] == null ? <span className="text-sm font-medium text-dau">chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
+                    {p.chi_so_truoc[l] == null ? <span className="text-sm font-medium text-dau">Chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
                   </td>
-                  <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-amber-800">chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
+                  <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-amber-800">Chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
                 </tr>
               ))}
             </tbody>
@@ -88,7 +88,7 @@ function ChiTiet() {
             </Link>
           )}
 
-          <h2 className="mt-8 font-bien text-2xl font-semibold">Các khoản {tenKy(state.ky_hien_tai).toLowerCase()}</h2>
+          <h2 className="mt-8 font-bien text-2xl font-semibold">Các khoản {kyThuong(state.ky_hien_tai)}</h2>
           {p.du_kien?.tinh_duoc ? (
             <table className="mt-2 w-full text-[15px]">
               <tbody>
@@ -128,7 +128,7 @@ function ChiTiet() {
           )}
         </section>
 
-        <section>
+        <section className="min-w-0">
           <h2 className="font-bien text-2xl font-semibold">Hóa đơn</h2>
           {hds.length === 0 ? (
             <p className="mt-3 text-stone-600">Chưa có hóa đơn.</p>
@@ -137,7 +137,7 @@ function ChiTiet() {
               {hds.map((h) => (
                 <li key={h.ma_hd}>
                   <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-stone-50">
-                    <span className="flex-1">{tenKy(h.ky)}</span>
+                    <span className="flex-1 whitespace-nowrap">{tenKy(h.ky)}</span>
                     <span className="font-bien text-xl font-semibold tabular-nums">{vnd(h.tong)}</span>
                     <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
                     <ChevronRight className="h-4 w-4 text-stone-400" />

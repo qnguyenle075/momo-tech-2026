@@ -52,7 +52,7 @@ export default function HoaDon() {
         <p className="font-bien text-3xl font-semibold leading-none tabular-nums">
           {vnd(daThu)} <span className="text-xl text-stone-500">/ {vnd(tong)}</span>
         </p>
-        <p className="text-sm text-stone-600">đã thu {tiLe}%</p>
+        <p className="text-sm text-stone-600">Đã thu {tiLe}%</p>
       </div>
       <div className="mt-2 h-2.5 overflow-hidden rounded-sm bg-stone-200">
         <div className="h-full bg-bien-700" style={{ width: `${tiLe}%` }} />
@@ -71,7 +71,10 @@ export default function HoaDon() {
                 <span className="font-bien text-xl font-semibold leading-none tabular-nums">{vnd(h.tong)}</span>
                 {h.trang_thai === "thu_mot_phan" && <span className="text-xs font-medium text-dau">còn {vnd(h.tong - h.da_thu)}</span>}
               </span>
-              <ConDau trangThai={h.trang_thai} className="hidden w-28 text-center sm:inline-block" />
+              {/* bọc ngoài: lớp inline-block của con dấu đè lên "hidden" nên trước đây hiện 2 con dấu trên điện thoại */}
+              <span className="hidden sm:block">
+                <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
+              </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
             </Link>
             <div className="-mt-1 pb-2 pl-15 sm:hidden">
