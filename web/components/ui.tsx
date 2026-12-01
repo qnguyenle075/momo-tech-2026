@@ -151,7 +151,28 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
   );
 }
 
-/** Tên sản phẩm (wordmark). */
-export function Logo({ className }: { className?: string; sang?: boolean }) {
-  return <span className={cn("font-bien text-xl leading-none", className)}>Trọ Nhàn</span>;
+/**
+ * Dấu hình của Trọ Nhàn: mái nhà đặt trên hai dòng kẻ sổ ("sổ nhà trọ"), trên tấm mực bo góc; kèm chữ.
+ * Vẽ bằng SVG theo token (tấm mực / chữ trên tấm mực), to nhỏ theo cỡ chữ của className. `sang`: dùng trên nền mực.
+ */
+export function DauHinh({ sang, className }: { sang?: boolean; className?: string }) {
+  const nen = sang ? "var(--color-board-type)" : "var(--color-board)";
+  const net = sang ? "var(--color-board)" : "var(--color-board-type)";
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true" className={cn("h-[1.2em] w-[1.2em] shrink-0", className)}>
+      <rect width="32" height="32" rx="8.5" fill={nen} />
+      <path d="M8 15.5 16 8.8l8 6.7" fill="none" stroke={net} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11 19.6h10M11 24h6.5" fill="none" stroke={net} strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Logo: dấu hình + chữ "Trọ Nhàn". */
+export function Logo({ className, sang }: { className?: string; sang?: boolean }) {
+  return (
+    <span className={cn("inline-flex items-center gap-[0.38em] font-bien text-xl leading-none", className)}>
+      <DauHinh sang={sang} />
+      Trọ Nhàn
+    </span>
+  );
 }

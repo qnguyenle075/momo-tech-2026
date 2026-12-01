@@ -27,8 +27,6 @@ function ChiTiet() {
   const hds = state.hoa_don.filter((h) => h.phong === ma).sort((a, b) => b.ky.localeCompare(a.ky));
   const conNo = hds.reduce((s, h) => s + Math.max(0, h.tong - h.da_thu), 0);
   const giaPhong = p.gia_phong ?? (state.nha_tro.bang_gia?.gia_phong as number | undefined);
-  // Lịch sử điện lấy từ dòng "Điện (cũ → mới)" của từng hóa đơn
-  const dien = hds.map((h) => ({ ky: h.ky, dong: h.dong.find((d) => d.ma === "DIEN") })).filter((x) => x.dong);
 
   return (
     <>
@@ -119,22 +117,6 @@ function ChiTiet() {
             </p>
           )}
 
-          {dien.length > 0 && (
-            <>
-              <h2 className="mt-9 border-t border-vach pt-7 font-bien text-[1.75rem]">Điện các kỳ trước</h2>
-              <table className="mt-3 w-full text-base">
-                <tbody>
-                  {dien.map((x) => (
-                    <tr key={x.ky} className="border-b border-dashed border-vach">
-                      <td className="py-2">{tenKy(x.ky)}</td>
-                      <td className="py-2 text-muc-2">{x.dong!.mo_ta.replace(/^Điện\s*/, "")}</td>
-                      <td className="whitespace-nowrap py-2 text-right tabular-nums">{x.dong!.so_luong} số</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
         </section>
 
         <div className="flex min-w-0 flex-col gap-6">
