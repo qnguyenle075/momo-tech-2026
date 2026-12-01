@@ -236,6 +236,7 @@ TEN_VIEC = {
     "lap_hoa_don": "lập hóa đơn", "tra_cuu_cong_no": "tra công nợ", "tra_cuu_doanh_thu": "tra doanh thu",
     "xem_phong": "xem phòng", "xem_ban_nhap": "xem bản nháp", "xem_giao_dich": "xem tiền về",
     "xem_hoa_don_ky": "xem hóa đơn cả kỳ", "xem_hoa_don": "xem hóa đơn", "sua_bang_gia": "sửa bảng giá",
+    "ghi_thu_tien": "ghi thu tiền", "huy_ghi_thu": "hủy ghi thu", "tao_hoa_don_rieng": "lập hóa đơn riêng",
 }
 
 

@@ -97,7 +97,7 @@ def noi_tra_phong(cau: str | list[str]) -> bool:
 _NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
-    r"|them_dieu_chinh|ghi_thu_tien|tao_hoa_don_rieng|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
+    r"|them_dieu_chinh|ghi_thu_tien|huy_ghi_thu|tao_hoa_don_rieng|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
     r"|so_tien|don_vi|phi_co_dinh|ma_hd|tra_phong)\b"
     # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
@@ -210,6 +210,11 @@ TOOLS = [
         "so_tien": {"type": "integer", "description": "VND, đúng số chủ trọ nói (10k = 10000, 2tr = 2000000)"},
         "mo_ta": {"type": "string", "description": "Thu khoản gì, ngắn gọn, vd 'Tiền cọc', 'Phí sửa khóa', 'Thử chuyển khoản'"},
     }, ["phong", "so_tien", "mo_ta"]),
+    _tool("huy_ghi_thu", "Chủ trọ báo một phòng CHƯA trả tiền nhưng hệ thống đang ghi đã thu (ghi nhầm, khớp nhầm), "
+          "vd 'phòng 1 chưa trả đâu, ghi nhầm rồi', 'P1 chưa thanh toán'. Đưa hóa đơn về chưa thu. Tạo bản nháp.", {
+        "phong": PHONG,
+        "ky": {"type": "string", "description": "Kỳ YYYY-MM; chỉ điền khi chủ trọ nói rõ tháng nào"},
+    }, ["phong"]),
     _tool("ghi_thu_tien", "Chủ trọ báo người thuê ĐÃ TRẢ / ĐÃ ĐÓNG / ĐÃ GỬI tiền phòng (tiền mặt, hoặc chuyển khoản mà "
           "hệ thống chưa tự khớp), vd 'phòng 3 trả tiền đủ rồi', 'P2 đóng 1 triệu'. Hệ thống tự tính số còn nợ. "
           "KHÔNG phải trả phòng / dọn đi. Tạo bản nháp.", {
@@ -260,6 +265,7 @@ QUY TẮC BẮT BUỘC:
    Chỉ được nói "đã tạo bản nháp, anh/chị bấm Duyệt" khi tool vừa trả về da_tao_ban_nhap. Không bao giờ nói "đã ghi nhận/đã trừ" khi chưa duyệt.
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
 3. Người thuê ĐÃ TRẢ / ĐÃ ĐÓNG tiền ("phòng 3 trả tiền đủ", "P2 đóng rồi", "P5 gửi 500k") → ghi_thu_tien.
+   Ngược lại, phòng CHƯA trả mà sổ đang ghi đã thu ("P1 chưa thanh toán, ghi nhầm") → huy_ghi_thu.
    "Trả phòng" / "dọn đi" / "chuyển đi" mới là người thuê rời phòng (cap_nhat_phong với tra_phong). Không rõ thì hỏi lại.
    "Hóa đơn 10k", "thu 500k" là SỐ TIỀN, không phải chỉ số đồng hồ. Hóa đơn tháng do hệ thống tính từ bảng giá và chỉ số.
    Chủ trọ muốn THU RIÊNG một khoản với số tiền nói rõ (tiền cọc, phí sửa chữa thu riêng, hóa đơn thử) → tao_hoa_don_rieng;
@@ -400,6 +406,8 @@ class Agent:
                     return {"loi": f"Số tiền {a['so_tien']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
                                    "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
                 d = svc.de_xuat_hoa_don_rieng(ct, a["phong"], a["mo_ta"], a["so_tien"])
+            elif name == "huy_ghi_thu":
+                d = svc.de_xuat_huy_thu(ct, a["phong"], a.get("ky") or None)
             elif name == "ghi_thu_tien":
                 st = a.get("so_tien")
                 d = svc.de_xuat_thu_tien(ct, a["phong"], int(st) if st else None, a.get("ky") or None)

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Banknote, Check, Copy, ExternalLink, LoaderCircle } from "lucide-react";
+import { ArrowLeft, Banknote, Check, Copy, ExternalLink, LoaderCircle, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -16,6 +16,7 @@ function ChiTiet() {
   const { state, taiLai } = useNhaTro();
   const [daChep, setDaChep] = useState(false);
   const [hoiThu, setHoiThu] = useState(false);
+  const [hoiHuy, setHoiHuy] = useState(false);
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState("");
   const h = state.hoa_don.find((x) => x.ma_hd === ma);
@@ -40,6 +41,21 @@ function ChiTiet() {
       await api(`/api/hoa-don/${h!.ma_hd}/thu`, { body: { so_tien: conLai } });
       await taiLai();
       setHoiThu(false);
+    } catch (e) {
+      setLoi((e as Error).message);
+    } finally {
+      setDang(false);
+    }
+  }
+
+  // Ghi nhầm "đã thu": đưa hóa đơn về chưa thu. Khoản chuyển khoản đã khớp thì giao dịch quay về "Chưa khớp" ở Tiền về.
+  async function huyThu() {
+    setDang(true);
+    setLoi("");
+    try {
+      await api(`/api/hoa-don/${h!.ma_hd}/huy-thu`, { body: {} });
+      await taiLai();
+      setHoiHuy(false);
     } catch (e) {
       setLoi((e as Error).message);
     } finally {
@@ -133,6 +149,27 @@ function ChiTiet() {
             ) : (
               <Button variant="ghost" className="w-full" onClick={() => setHoiThu(true)}>
                 <Banknote className="h-4 w-4" /> Đã thu tiền mặt
+              </Button>
+            ))}
+          {h.da_thu > 0 &&
+            (hoiHuy ? (
+              <div className="rounded-md border border-vach p-3 text-sm">
+                <p>
+                  Bỏ <b>{vnd(h.da_thu)}</b> đang ghi đã thu, đưa hóa đơn {h.phong} về chưa thu? Khoản chuyển khoản (nếu có) quay về
+                  “Chưa khớp” ở trang Tiền về, không bị xóa.
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" variant="dark" onClick={huyThu} disabled={dang}>
+                    {dang && <LoaderCircle className="h-4 w-4 animate-spin" />} Đúng, chưa thu
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setHoiHuy(false)} disabled={dang}>
+                    Thôi
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="ghost" className="w-full" onClick={() => setHoiHuy(true)}>
+                <Undo2 className="h-4 w-4" /> Hủy ghi thu
               </Button>
             ))}
           {loi && <p className="text-sm text-dau">{loi}</p>}

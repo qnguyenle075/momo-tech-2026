@@ -375,6 +375,7 @@ class Service:
             "ngan_hang": self._ap_ngan_hang,
             "thu_tien": self._ap_thu_tien,
             "hoa_don_rieng": self._ap_hoa_don_rieng,
+            "huy_thu": self._ap_huy_thu,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
@@ -1024,6 +1025,95 @@ class Service:
         hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})
         self.s.put(_pk(ct), hd.get("sk") or f"HD#{hd['ky']}#{hd['phong']}", hd)
         return hd
+
+    # ---------- hủy ghi thu (ghi nhầm "đã thu") ----------
+
+    @staticmethod
+    def cac_khoan_da_thu(hd: dict) -> dict:
+        """Số tiền đang tính là đã thu của hóa đơn, theo nguồn: None = ghi tay (tiền mặt / nút / trợ lý), còn lại = mã
+        giao dịch tiền về đã khớp. Cộng cả các dòng âm của những lần hủy trước."""
+        theo: dict = {}
+        for x in hd.get("lich_su_thu") or []:
+            theo[x.get("gd_id")] = theo.get(x.get("gd_id"), 0) + int(x["so_tien"])
+        return {k: v for k, v in theo.items() if v > 0}
+
+    def _luu_hd(self, ct: str, hd: dict) -> None:
+        self.s.put(_pk(ct), hd.get("sk") or f"HD#{hd['ky']}#{hd['phong']}", hd)
+
+    def _tru_thu(self, ct: str, hd: dict, so_tien: int, gd_id: str | None) -> None:
+        hd["da_thu"] = max(0, int(hd["da_thu"]) - so_tien)
+        hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
+        hd.setdefault("lich_su_thu", []).append({"so_tien": -so_tien, "gd_id": gd_id, "huy": True, "luc": self.now().isoformat()})
+        self._luu_hd(ct, hd)
+
+    def bo_khop_giao_dich(self, ct: str, gd_id: str) -> dict:
+        """Khớp nhầm: trả tiền của giao dịch khỏi MỌI hóa đơn nó đã chia vào, giao dịch quay về 'Chưa khớp'
+        (khớp lại hoặc bỏ qua ở trang Tiền về). Giao dịch là tiền thật đã về: không xóa."""
+        gd = self.s.get(_pk(ct), f"GD#{gd_id}")
+        if gd is None or gd.get("trang_thai") != "da_khop":
+            raise LoiNghiepVu("Giao dịch này không ở trạng thái đã khớp")
+        for pb in gd.get("phan_bo") or []:
+            f = self.tra_hoa_don_theo_ma(pb["ma_hd"])
+            if f and f[0] == ct:
+                con = self.cac_khoan_da_thu(f[1]).get(gd_id, 0)
+                if con > 0:
+                    self._tru_thu(ct, f[1], min(con, int(pb["so_tien"])), gd_id)
+        gd = {**gd, "trang_thai": "chua_khop", "hoa_don": [], "phan_bo": [], "khop_boi": None,
+              "ghi_chu": "Đã bỏ khớp, chờ khớp lại"}
+        self.s.put(_pk(ct), f"GD#{gd_id}", gd)
+        self.s.delete(_pk(ct), f"XULY#{gd_id}")
+        return gd
+
+    def huy_thu_hoa_don(self, ct: str, ma_hd: str) -> dict:
+        """Đưa hóa đơn về trạng thái chưa thu: bỏ các khoản ghi tay, bỏ khớp các giao dịch đã khớp vào nó."""
+        f = self.tra_hoa_don_theo_ma(ma_hd)
+        if f is None or f[0] != ct:
+            raise LoiNghiepVu(f"Không tìm thấy hóa đơn {ma_hd}")
+        khoan = self.cac_khoan_da_thu(f[1])
+        if not khoan:
+            raise LoiNghiepVu(f"Hóa đơn {ma_hd} chưa ghi thu khoản nào")
+        if khoan.get(None):
+            self._tru_thu(ct, f[1], khoan[None], None)
+        for gd_id in [k for k in khoan if k]:
+            self.bo_khop_giao_dich(ct, gd_id)
+        return self.tra_hoa_don_theo_ma(ma_hd)[1]
+
+    def de_xuat_huy_thu(self, ct: str, ma, ky: str | None = None) -> dict:
+        """Chủ trọ báo phòng CHƯA trả mà hệ thống ghi đã thu. Bản nháp chờ duyệt; bỏ trống ky = hóa đơn gần nhất có ghi thu."""
+        r = self.phong(ct, ma)
+        if ky is not None and not K.hop_le(ky):
+            raise LoiNghiepVu("Kỳ phải có dạng YYYY-MM")
+        # Không nói tháng → CHỈ hóa đơn gần nhất của phòng ("P2 chưa trả" là nói kỳ đang thu, không phải tháng cũ đã trả)
+        hds = sorted((h for h in self.hoa_dons(ct, ky) if h["phong"] == r["ma"]),
+                     key=lambda h: (h["ky"], h.get("tao_luc", "")), reverse=True)
+        if not hds:
+            raise LoiNghiepVu(f"{r['ma']} không có hóa đơn nào{' ' + K.ten_ky(ky).lower() if ky else ''}")
+        co_thu = [h for h in hds if self.cac_khoan_da_thu(h)]
+        if not co_thu or (not ky and co_thu[0] is not hds[0]):
+            ten0 = hds[0].get("mo_ta") if hds[0].get("rieng") else K.ten_ky(hds[0]["ky"]).lower()
+            raise LoiNghiepVu(f"Hóa đơn {ten0} của {r['ma']} đang ghi chưa thu đồng nào, không có gì để hủy. "
+                              "Nếu ý là tháng khác thì hỏi chủ trọ tháng nào")
+        hd = co_thu[0]
+        khoan = self.cac_khoan_da_thu(hd)
+        tong = sum(khoan.values())
+        ten = hd.get("mo_ta") if hd.get("rieng") else K.ten_ky(hd["ky"]).lower()
+        canh_bao = []
+        ck = {k: v for k, v in khoan.items() if k}
+        if ck:
+            gds = [self.s.get(_pk(ct), f"GD#{g}") or {} for g in ck]
+            nd = "; ".join(f"{vnd(g.get('so_tien', 0))} \"{g.get('noi_dung', '')}\"" for g in gds)
+            canh_bao.append({"ma": "TIEN_CHUYEN_KHOAN", "muc": "canh_bao", "thong_diep":
+                             f"Trong đó {vnd(sum(ck.values()))} là tiền CHUYỂN KHOẢN đã về tài khoản ({nd}). "
+                             "Hủy thì giao dịch quay về Chưa khớp ở trang Tiền về để khớp lại, không bị xóa."})
+        return self.tao_nhap(
+            ct, "huy_thu", {"ma": r["ma"], "ma_hd": hd["ma_hd"], "ky": hd["ky"], "so_tien": tong},
+            f"Hủy ghi thu {r['ma']} {ten}: bỏ {vnd(tong)} đang ghi đã thu, hóa đơn trở lại chưa thu",
+            canh_bao,
+        )
+
+    def _ap_huy_thu(self, ct: str, p: dict) -> str:
+        hd = self.huy_thu_hoa_don(ct, p["ma_hd"])
+        return f"Đã hủy ghi thu hóa đơn {p['ma_hd']} của {p['ma']}, còn phải thu {vnd(hd['tong'] - hd['da_thu'])}"
 
     # ---------- tra cứu (đọc, không cần duyệt) ----------
 

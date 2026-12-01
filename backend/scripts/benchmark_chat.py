@@ -192,6 +192,9 @@ KICH_BAN = [
      ["tạo 1 hóa đơn 10k cho phòng 1 để thử chuyển khoản"],
      lambda rs, svc, ct: any(n["loai"] == "hoa_don_rieng" and n["payload"]["so_tien"] == 10_000 for n in rs[-1]["ban_nhap"])
                          and not co_loai_nhap(rs[-1], "ghi_chi_so")),
+    ("phòng chưa trả mà sổ ghi đã thu", nha_tro_co_du_lieu,
+     ["phòng 1 chưa thanh toán đâu, hệ thống ghi nhầm rồi"],
+     lambda rs, svc, ct: co_loai_nhap(rs[-1], "huy_thu") and not co_loai_nhap(rs[-1], "thu_tien")),
     ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
      ["ai còn nợ tiền vậy?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),

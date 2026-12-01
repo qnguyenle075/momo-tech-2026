@@ -72,6 +72,7 @@ class App:
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/duyet", self.duyet, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/huy", self.huy, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
+        r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/huy-thu", self.huy_thu, True)
         r("POST", r"/api/ngan-hang", self.ngan_hang, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/khop", self.khop_giao_dich, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/bo-qua", self.bo_qua_giao_dich, True)
@@ -240,6 +241,10 @@ class App:
     def huy(self, req, id):
         self.svc.huy_nhap(req["ct"], id)
         return {"ok": True}
+
+    def huy_thu(self, req, ma):
+        """Chủ trọ tự bấm trên trang hóa đơn (không qua AI): đưa hóa đơn về chưa thu."""
+        return {"hoa_don": self.svc.huy_thu_hoa_don(req["ct"], ma)}
 
     def thu_tay(self, req, ma):
         hd = self.svc.ghi_thu(req["ct"], ma, int(req["body"]["so_tien"]))
