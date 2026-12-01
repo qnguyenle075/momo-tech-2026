@@ -385,12 +385,22 @@ class Agent:
         except Exception:
             traceback.print_exc()
             if self._mo_hinh != CHAT_DU_PHONG:
+                print(f"[agent] {self._mo_hinh} lỗi → chuyển {CHAT_DU_PHONG}")
                 # Mô hình ngoài (DeepSeek) lỗi / hết ngân sách riêng → cả lượt này chuyển sang Nova trên Bedrock
                 self._mo_hinh = CHAT_DU_PHONG
                 return self._goi(ct, system, messages, ep_tool)
             if not ep_tool:
                 raise
             return self.ai.converse(ct, self._mo_hinh, toolConfig={"tools": TOOLS}, **kw)  # mô hình không hỗ trợ toolChoice
+
+    def _luu_dau_vet(self, ct: str, noi_dung: str, vet: list[dict], system: str) -> None:
+        """Giữ 8 lượt gần nhất + system prompt của lượt cuối. Lỗi khi lưu không được làm hỏng câu trả lời."""
+        try:
+            cu = (self.svc.s.get(f"CT#{ct}", "DAUVET") or {}).get("luot", [])
+            luot = (cu + [{"luc": self.svc.now().isoformat(), "chu_tro": noi_dung[:500], "buoc": vet[:40]}])[-8:]
+            self.svc.s.put(f"CT#{ct}", "DAUVET", {"luot": luot, "system_luot_cuoi": system})
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
 
     def _nhap_da_xu_ly(self, ct: str, lich_su: list[dict], da_bao: set[str]) -> list[tuple[str, str]]:
         """Bản nháp tạo ở các lượt trước, nay không còn chờ: (id, 'ĐÃ DUYỆT: …' / 'đã BỎ: …'), chưa báo lần nào."""
@@ -513,6 +523,9 @@ class Agent:
         ep_tool = False  # sau lời nhắc: BẮT mô hình gọi tool (toolChoice any), không cho nói suông lần nữa
         da_hoi_trong = False
         bi_chan = False
+        # DẤU VẾT lượt này (CT#ct / DAUVET): AI nhận gì, trả gì từng vòng, gọi tool gì, bộ chặn nào can thiệp.
+        # Xem bằng scripts/xem_dau_vet.py — để tìm lỗi chỉ xảy ra trên tài khoản thật (benchmark thì đạt).
+        vet: list[dict] = [{"gui_ai": gui[:1500], "so_tin_lich_su": len(messages) - 1, "mo_hinh": self._mo_hinh}]
         qr: list[str] = []  # mã hóa đơn mà lượt này đã xem → hiện thẻ VietQR dưới câu trả lời
         tin_mau = ""  # tin nhắc đóng tiền do CODE soạn (dự phòng khi bộ lọc của Bedrock chặn câu mô hình viết)
         for _ in range(MAX_VONG):
@@ -522,7 +535,10 @@ class Agent:
             messages.append(msg)
             uses = [c["toolUse"] for c in msg["content"] if "toolUse" in c]
             text_out = bo_the_suy_nghi("".join(c.get("text", "") for c in msg["content"]))
+            vet.append({"ai_tra": "".join(c.get("text", "") for c in msg["content"])[:1200], "mo_hinh": self._mo_hinh,
+                        "goi_tool": [{"ten": u["name"], "vao": u.get("input")} for u in uses], "dung": r.get("stopReason")})
             if _bi_loc(r, text_out):
+                vet.append({"chan": "bộ lọc Bedrock chặn câu trả lời"})
                 # Lỗi thật benchmark 30/11: bộ lọc an toàn của Bedrock chặn tin nhắc nợ, câu tiếng Anh lọt ra cho chủ trọ
                 messages.pop()
                 if not bi_chan:
@@ -536,6 +552,7 @@ class Agent:
                 # Lỗi thật benchmark 30/11: mô hình chỉ "nghĩ" (<thinking>) rồi dừng, không có câu trả lời
                 # → nhắc trả lời lại MỘT lần thay vì đưa câu "Em chưa hiểu ý" cho chủ trọ.
                 da_hoi_trong = True
+                vet.append({"chan": "câu trả lời rỗng → nhắc trả lời lại"})
                 if not any((c.get("text") or "").strip() for c in msg["content"]):
                     messages[-1] = {"role": "assistant", "content": [{"text": "(trống)"}]}  # Converse không nhận tin rỗng
                 messages.append({"role": "user", "content": [{"text": NHAC_TRA_LOI_TRONG}]})
@@ -544,11 +561,13 @@ class Agent:
                 # Chốt chặn: mô hình NÓI đã làm mà KHÔNG gọi tool ghi nào → bắt làm lại (lỗi thật trên AWS 28/11)
                 if not nhap_moi and _noi_suong(text_out):
                     if not da_nhac:
+                        vet.append({"chan": "nói đã làm / hứa suông mà không có bản nháp → nhắc + ép gọi tool"})
                         da_nhac = ep_tool = True
                         messages.append({"role": "user", "content": [{"text": NHAC_CHUA_GOI_TOOL}]})
                         continue
                     if not tool_da_goi or _NOI_TAO_NHAP.search(text_out):
                         # Nhắc và ép rồi vẫn nói suông → KHÔNG để câu bịa "đã tạo bản nháp" tới chủ trọ
+                        vet.append({"chan": "vẫn nói suông sau khi ép → câu dự phòng"})
                         tra_loi = ("Em chưa ghi được gì ở lượt này. Anh/chị nói rõ giúp em: phòng nào, chỉ số điện hay nước "
                                    "(hoặc việc cần làm), số bao nhiêu nhé.")
                         break
@@ -559,6 +578,7 @@ class Agent:
                 tool_da_goi.append(u["name"])
                 out = self._chay_tool(ct, u["name"], u.get("input") or {}, anh_map, nhap_moi)
                 tin_mau = out.get("tin_nhan_mau") or tin_mau
+                vet.append({"tool": u["name"], "ket_qua": json.dumps(out, ensure_ascii=False, default=str)[:600]})
                 if u["name"] == "xem_hoa_don" and out.get("ma_hd") and out["ma_hd"] not in qr:
                     qr.append(out["ma_hd"])  # giao diện tự vẽ mã VietQR cho hóa đơn này (code tạo, không qua mô hình)
                 viec.append(ngu_canh.tom_tat_ket_qua(u["name"], out))
@@ -572,7 +592,12 @@ class Agent:
 
         if not tra_loi:
             tra_loi = "Đã tạo bản nháp, anh/chị kiểm tra và bấm Duyệt nhé." if nhap_moi else "Em chưa hiểu ý, anh/chị nói lại giúp em."
+        tho = tra_loi
         tra_loi = bo_link_la(self._lam_sach(ct, doi_ma_anh(tra_loi), bool(nhap_moi)))
+        if tra_loi != tho:
+            vet.append({"chan": "làm sạch câu trả lời (lộ nội bộ / link lạ)", "truoc": tho[:600]})
+        vet.append({"tra_loi_chu_tro": tra_loi[:1200]})
+        self._luu_dau_vet(ct, noi_dung, vet, system[0]["text"])
 
         # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),

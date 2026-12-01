@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, X } from "lucide-react";
+import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, taiAnh } from "@/lib/api";
@@ -121,6 +121,20 @@ export default function ChatPanel({
           <p className="font-semibold leading-tight">Trợ lý AI</p>
           <p className="truncate text-xs text-stone-500">Gửi ảnh đồng hồ kèm tên phòng, hoặc nhắn yêu cầu</p>
         </div>
+        {tins.length > 0 && (
+          <button
+            title="Xóa cuộc trò chuyện (dữ liệu nhà trọ giữ nguyên). Dùng khi trợ lý cứ lặp lại câu cũ."
+            disabled={dangGui}
+            onClick={async () => {
+              if (!confirm("Xóa cuộc trò chuyện? Phòng, chỉ số, hóa đơn, bản nháp vẫn giữ nguyên.")) return;
+              await api("/api/chat/xoa", { body: {} });
+              setTins([]);
+            }}
+            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Xóa trò chuyện
+          </button>
+        )}
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto bg-stone-50/60 px-3 py-4 sm:px-4">

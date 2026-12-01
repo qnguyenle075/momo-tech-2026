@@ -6,6 +6,7 @@ Endpoint:
   GET  /api/state                      toàn bộ dữ liệu cho giao diện chủ trọ
   POST /api/chat                       {text, anh: [s3 key]} → agent
   POST /api/chi-so                     {phong, loai, gia_tri, dau?} chủ trọ tự gõ chỉ số (không qua AI)
+  POST /api/chat/xoa                   xóa lịch sử trò chuyện (dữ liệu nhà trọ giữ nguyên)
   POST /api/upload-url                 {content_type} → presigned PUT
   GET  /api/anh?key=                   presigned GET để xem ảnh
   POST /api/nhap/{id}/duyet | /huy     duyệt / hủy bản nháp
@@ -61,6 +62,7 @@ class App:
         r("POST", r"/api/upload-url", self.upload_url, True)
         r("GET", r"/api/anh", self.xem_anh, True)
         r("POST", r"/api/chi-so", self.go_chi_so, True)
+        r("POST", r"/api/chat/xoa", self.xoa_chat, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/duyet", self.duyet, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/huy", self.huy, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
@@ -168,6 +170,11 @@ class App:
                 kq.pop("ok", None)
                 return kq
         return {**self.agent.chay(req["ct"], text, keys), "chay_tren": "lambda"}
+
+    def xoa_chat(self, req):
+        """Xóa lịch sử trò chuyện (dữ liệu nhà trọ, bản nháp giữ nguyên). Lịch sử cũ có câu sai thì mô hình hay chép lại."""
+        self.store.delete(f"CT#{req['ct']}", "CHAT")
+        return {"ok": True}
 
     def upload_url(self, req):
         ct_type = str(req["body"].get("content_type") or "image/jpeg")

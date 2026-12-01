@@ -529,6 +529,7 @@ Việc đang mở:
 - Ở máy local, `dev_server.py` tự tạo 2 tài khoản thử nghiệm `thu_du_lieu` và `thu_trong`, in mật khẩu khi khởi động.
 - Làm giao diện không cần AWS: `cd backend && uv run python scripts/dev_server.py` + `web/.env.local` chứa `NEXT_PUBLIC_API_URL=http://localhost:8787` + `npm run dev`. AI ở chế độ này là **AI GIẢ** (regex), chỉ để làm UI.
 - Đo mô hình: `python3 scripts/benchmark_models.py --chi-anh --presets ds+ds-think` (trong CloudShell, cần `export DEEPSEEK_API_KEY`). 10 ảnh đồng hồ thật + đáp án ở `demo-data/benchmark/` và `backend/scripts/benchmark_cases.json`.
+- **Tìm lỗi chat chỉ xảy ra trên tài khoản thật** (benchmark vẫn đạt): mỗi lượt chat lưu dấu vết ở `CT#<ct> / DAUVET` (8 lượt gần nhất: tin gửi AI, câu trả lời thô từng vòng, tool + kết quả, bộ chặn nào can thiệp, system prompt lượt cuối). Xem: `python3 scripts/xem_dau_vet.py <tên đăng nhập> [--lich-su] [--system]`. Chạy lại một câu trên bản sao dữ liệu (không đụng dữ liệu thật): `--chay-lai "câu" [--bo-lich-su] [--model deepseek:flash]`. Chủ trọ tự xóa lịch sử chat bằng nút "Xóa trò chuyện" (`POST /api/chat/xoa`).
 
 ### 17.4 Bẫy đã gặp — đừng giẫm lại
 **Sandbox AWS (FAQ của BTC):**

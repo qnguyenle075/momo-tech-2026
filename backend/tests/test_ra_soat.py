@@ -608,3 +608,51 @@ def test_chi_tiet_hoa_don_khong_dua_hoa_don_cu_da_thu_du(ctx):
     _, r = call(app, "POST", "/api/chat", {"text": "chi tiết hóa đơn phòng 1"}, tok)
     kq = bedrock.calls[-1]["messages"][-1]["content"][0]["toolResult"]["content"][0]["json"]
     assert "CHƯA LẬP" in kq["loi"] and "tong" not in kq and r["qr"] == []
+
+
+# ---------- dấu vết lượt chat + xóa trò chuyện (để tìm lỗi chỉ xảy ra trên tài khoản thật) ----------
+
+def test_luu_dau_vet_moi_luot(ctx, capsys):
+    from tests.fakes import goi_tool, tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Đã tạo bản nháp, chị bấm Duyệt."), goi_tool("xem_phong", {"phong": "P1"}),
+                 tra_loi("Anh muốn thêm thông tin gì cho người ở P1 ạ?"))
+    call(app, "POST", "/api/chat", {"text": "THÊM THÔNG TIN NGƯỜI Ở PHÒNG 1"}, tok)
+    vet = app.store.get(f"CT#{_ct(tok)}", "DAUVET")
+    luot = vet["luot"][-1]
+    assert luot["chu_tro"] == "THÊM THÔNG TIN NGƯỜI Ở PHÒNG 1" and "SỔ TRỌ HIỆN TẠI" in vet["system_luot_cuoi"]
+    loai = [next(iter(b)) for b in luot["buoc"]]
+    assert loai[0] == "gui_ai" and "chan" in loai and "tool" in loai and loai[-1] == "tra_loi_chu_tro"
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("xdv", pathlib.Path("scripts/xem_dau_vet.py"))
+    xdv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(xdv)
+    xdv.in_luot(luot)  # in được, không lỗi
+    out = capsys.readouterr().out
+    assert "[CHẶN]" in out and "[tool xem_phong]" in out and "[chủ trọ nhận]" in out
+
+
+def test_dau_vet_giu_8_luot(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    for i in range(10):
+        bedrock.them(tra_loi(f"ok {i}"))
+        call(app, "POST", "/api/chat", {"text": f"câu {i}"}, tok)
+    luot = app.store.get(f"CT#{_ct(tok)}", "DAUVET")["luot"]
+    assert len(luot) == 8 and luot[-1]["chu_tro"] == "câu 9"
+
+
+def test_xoa_cuoc_tro_chuyen(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("ok"))
+    call(app, "POST", "/api/chat", {"text": "alo"}, tok)
+    st, _ = call(app, "POST", "/api/chat/xoa", {}, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert st == 200 and s["chat"] == [] and s["phong"]  # dữ liệu nhà trọ còn nguyên
