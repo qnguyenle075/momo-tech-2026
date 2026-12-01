@@ -1,7 +1,7 @@
-// Trang giới thiệu, theme Coral (Hallmark). Hero "Desk": giấy tờ của chủ trọ trên mặt bàn nỉ, sáng từ trái:
-// tờ hóa đơn cotton có con dấu "Đã thu" ép mực san hô, và thẻ tin nhắc nợ trợ lý soạn. Số liệu và câu chữ là của
-// tài khoản thử nghiệm và mẫu tin nhắc thật của hệ thống, không bịa. Bên dưới: câu nhắn thật, ảnh chụp thật của sản phẩm,
-// kết thúc trên tấm mực bằng việc khách đến để làm: vào sổ nhà trọ.
+// Trang giới thiệu, theme Coral (Hallmark). Mọi con số, câu chữ và ảnh trên trang là của tài khoản thử nghiệm và của hệ thống
+// thật (ảnh công tơ mẫu, bản nháp, mẫu tin nhắc, giao dịch đã khớp), không bịa.
+// Thứ tự: hero "Desk" (giấy tờ trên bàn) → một tháng thu tiền kể bằng 3 khung (ảnh công tơ thật → trợ lý soạn nháp →
+// người thuê mở link) → câu nhắn thật → ảnh màn Tổng quan → tiền về tự khớp → tấm mực: chỉ soạn nháp, 3 lớp an toàn.
 
 import Link from "next/link";
 import { ConDau, Logo } from "@/components/ui";
@@ -18,9 +18,29 @@ const HOA_DON = [
 
 // Câu chủ trọ nhắn và việc trợ lý làm: đúng định dạng bản nháp của hệ thống (số liệu của tài khoản thử nghiệm)
 const NHAN = [
-  ["“phòng 3 điện 11718”", "Bản nháp: điện P3 tháng 11/2026, 11630 → 11718, dùng 88 số"],
+  ["“phòng 4 điện 10111”", "Bản nháp: điện P4 tháng 11/2026, 10020 → 10111, dùng 91 số"],
   ["“trừ phòng 4 150k tiền bóng đèn”", "Bản nháp: P4 tháng 11/2026, trừ 150.000đ"],
-  ["“ai còn nợ?”", "P2 còn 2.873.000đ, P5 còn 500.000đ, kèm tin nhắc để gửi Zalo"],
+  ["“phòng 2 trả tiền đủ rồi”", "Bản nháp: P2 đã thu 2.873.000đ tiền phòng tháng 10/2026"],
+  ["“ai còn nợ?”", "P2 còn 2.873.000đ, P5 còn 500.000đ, kèm tin nhắc soạn sẵn để gửi Zalo"],
+];
+
+// Tiền về của tài khoản thử nghiệm: nội dung chuyển khoản có mã hóa đơn nên tự khớp
+const TIEN_VE = [
+  { so: "+3.303.000đ", nd: "TR8BCF7W Đặng Quốc Phong chuyen tien phong", khop: "P6, tháng 10/2026", ghi: "" },
+  { so: "+3.309.000đ", nd: "TRF2FGNY Phạm Minh Duy chuyen tien phong", khop: "P4, tháng 10/2026", ghi: "" },
+  { so: "+2.435.000đ", nd: "TRC2C6R2 Võ Thị Em chuyen tien phong", khop: "P5, tháng 10/2026", ghi: "Trả thiếu 500.000đ, còn ghi nợ" },
+];
+
+const AN_TOAN = [
+  ["Đọc ảnh hai lần", "Mỗi ảnh công tơ được đọc hai lần và so với số tháng trước. Số lệch thì trợ lý nhắc bạn xem lại."],
+  ["Ảnh mờ thì hỏi lại", "Không đọc chắc, trợ lý nói rõ phòng nào và nhờ bạn gõ số hoặc chụp lại. Không đoán."],
+  ["Tiền do máy tính tính", "Hóa đơn tính theo bảng giá bạn đặt, bằng phép tính cố định. AI không tự cộng trừ."],
+];
+
+const MOT_THANG = [
+  { buoc: "Chụp công tơ", cau: "Đứng trước đồng hồ, chụp một tấm, gửi kèm tên phòng." },
+  { buoc: "Bấm Duyệt", cau: "Trợ lý đọc số, trừ số tháng trước, soạn sẵn bản nháp. Bạn xem rồi bấm Duyệt." },
+  { buoc: "Gửi một link", cau: "Người thuê mở link, thấy từng khoản và mã VietQR đúng số tiền." },
 ];
 
 function VaoSo({ className = "", cotton }: { className?: string; cotton?: boolean }) {
@@ -41,7 +61,7 @@ function BanGiayTo() {
       <figure className="giay-cotton relative -rotate-[1.5deg] p-7 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-bien text-[2rem] leading-none">P3, tháng 10/2026</p>
+            <p className="whitespace-nowrap font-bien text-[1.5rem] leading-none sm:text-[2rem]">P3, tháng 10/2026</p>
             <p className="mt-1.5 text-sm text-muc-3">Lê Hoàng Cường</p>
           </div>
           <ConDau trangThai="da_thu" lon className="mr-1 mt-1" />
@@ -65,12 +85,39 @@ function BanGiayTo() {
       </figure>
 
       {/* Thẻ tin nhắc: đúng mẫu tin trợ lý soạn khi chủ trọ hỏi "soạn tin nhắc phòng 2" */}
-      <figure className="giay-cotton absolute -bottom-2 right-0 w-[78%] rotate-[2.5deg] p-5 sm:-right-8">
+      <figure className="giay-cotton absolute -bottom-2 right-0 w-[78%] rotate-[2.5deg] p-5 sm:-right-3 xl:-right-8">
         <blockquote className="text-[15px] leading-snug">
           Chào bạn, tiền phòng P2 tháng 10/2026 còn 2.873.000đ. Bạn xem chi tiết và chuyển khoản qua link này giúp mình nhé.
         </blockquote>
         <figcaption className="mt-3 text-xs text-muc-3">Tin nhắc trợ lý soạn sẵn, gửi qua Zalo</figcaption>
       </figure>
+    </div>
+  );
+}
+
+/** Khung 2 của "một tháng": trợ lý đọc đúng tấm ảnh ở khung 1 và soạn bản nháp chờ duyệt (dựng lại giao diện chat thật). */
+function KhungChat() {
+  return (
+    <div className="flex h-full flex-col gap-3 p-5 sm:p-6">
+      <div className="ml-auto flex max-w-[85%] items-end gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/mau/dien-p3.jpg" alt="" width={1080} height={1920} loading="lazy" className="h-16 w-11 rounded-[6px] object-cover object-[50%_28%]" />
+        <p className="rounded-lg rounded-br-sm bg-bang px-3.5 py-2 text-[15px] text-chu-bang">phòng 3</p>
+      </div>
+      <p className="max-w-[92%] rounded-lg rounded-tl-sm bg-cotton px-3.5 py-2.5 text-[15px] leading-relaxed ring-1 ring-vach">
+        Em đọc được <span className="font-so">11718</span>. Kỳ trước <span className="font-so">11630</span>, phòng 3 dùng 88 số. Em đã soạn bản
+        nháp, anh/chị bấm Duyệt nhé.
+      </p>
+      <div className="mt-auto rounded-[10px] bg-cotton p-4 ring-1 ring-vach-dam">
+        <p className="text-[15px] font-semibold">Điện P3 tháng 11/2026</p>
+        <p className="mt-0.5 text-[15px] text-muc-2">
+          <span className="font-so">11630 → 11718</span>, dùng 88 số
+        </p>
+        <div className="mt-3 flex gap-2" aria-hidden="true">
+          <span className="nut-muc inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Duyệt</span>
+          <span className="nut-cotton inline-flex min-h-9 items-center rounded-[8px] px-4 text-sm font-medium">Bỏ</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -90,69 +137,153 @@ export default function Home() {
           <div className="grid min-h-[calc(100svh-5.5rem)] items-center gap-14 pb-14 pt-4 lg:max-h-[780px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div>
               <h1 className="font-bien text-[3.25rem] leading-[1.02] sm:text-7xl lg:text-[88px] xl:text-[100px]">Cuối tháng, khỏi đi gõ cửa.</h1>
-              <p className="mt-7 max-w-[32ch] text-2xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
-              <VaoSo className="mt-9" />
+              <p className="mt-7 max-w-[30ch] text-2xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
+              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <VaoSo />
+                <a href="#mot-thang" className="text-base font-medium text-muc underline decoration-vach-dam underline-offset-4">
+                  Xem một tháng thu tiền
+                </a>
+              </div>
             </div>
             <BanGiayTo />
           </div>
         </div>
       </section>
 
-      {/* Câu nhắn thật và việc trợ lý làm */}
-      <section className="mx-auto grid max-w-[1320px] gap-10 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div>
-          <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Nhắn như nhắn tin</h2>
-          <p className="mt-4 max-w-[34ch] text-lg text-muc-2">Trợ lý hiểu tiếng Việt thường ngày và soạn sẵn từng thay đổi.</p>
-        </div>
-        <dl className="border-t border-muc">
-          {NHAN.map(([cau, viec]) => (
-            <div key={cau} className="grid gap-1 border-b border-vach py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
-              <dt className="font-bien text-2xl">{cau}</dt>
-              <dd className="text-[17px] leading-relaxed text-muc-2">{viec}</dd>
-            </div>
+      {/* Một tháng thu tiền: ba khung liền nhau, cùng một phòng, cùng một con số */}
+      <section id="mot-thang" className="mx-auto max-w-[1320px] scroll-mt-6 px-5 py-28">
+        <h2 className="max-w-[18ch] font-bien text-5xl leading-[1.04] xl:text-6xl">Một tháng thu tiền, ba lần chạm</h2>
+        <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-muc-2">
+          Phòng 3, tháng 11. Từ tấm ảnh chụp đồng hồ tới lúc người thuê có hóa đơn trong tay.
+        </p>
+        <ol className="mt-14 grid gap-6 lg:grid-cols-3">
+          {MOT_THANG.map((b, i) => (
+            <li key={b.buoc} className="flex min-w-0 flex-col">
+              <div className="giay-cotton-phang relative h-[420px] overflow-hidden">
+                {i === 0 && (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/mau/dien-p3.jpg"
+                      width={1080}
+                      height={1920}
+                      loading="lazy"
+                      alt="Ảnh chụp công tơ điện phòng 3, mặt số 11718"
+                      className="h-full w-full object-cover object-[50%_30%]"
+                    />
+                    <span className="absolute bottom-4 left-4 rounded-[6px] bg-cotton px-2.5 py-1 font-so text-[15px] text-in shadow-[var(--edge-stock)]">
+                      11718
+                    </span>
+                  </>
+                )}
+                {i === 1 && <KhungChat />}
+                {i === 2 && (
+                  <div className="ban flex h-full items-end justify-center px-6 pt-8">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/anh/nguoi-thue.jpg"
+                      width={780}
+                      height={1520}
+                      loading="lazy"
+                      alt="Trang hóa đơn người thuê mở trên điện thoại: từng khoản tiền và mã VietQR"
+                      className="w-[72%] rounded-t-[20px] shadow-[var(--edge-stock),var(--cast-stock-lift)]"
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="mt-5 grid grid-cols-[2.25rem_minmax(0,1fr)]">
+                <span className="font-bien text-2xl leading-tight">{i + 1}</span>
+                <div>
+                  <h3 className="font-bien text-2xl leading-tight">{b.buoc}</h3>
+                  <p className="mt-1.5 text-[17px] leading-relaxed text-muc-2">{b.cau}</p>
+                </div>
+              </div>
+            </li>
           ))}
-        </dl>
+        </ol>
+      </section>
+
+      {/* Câu nhắn thật và việc trợ lý làm */}
+      <section className="ban">
+        <div className="mx-auto grid max-w-[1320px] gap-10 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div>
+            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Nhắn như nhắn tin</h2>
+            <p className="mt-5 max-w-[34ch] text-lg leading-relaxed text-muc-2">
+              Viết tắt, “2tr5”, “150k”, “phòng đó”: trợ lý hiểu tiếng Việt thường ngày và soạn sẵn từng việc.
+            </p>
+          </div>
+          <dl className="border-t border-muc">
+            {NHAN.map(([cau, viec]) => (
+              <div key={cau} className="grid gap-1 border-b border-vach py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
+                <dt className="font-bien text-2xl">{cau}</dt>
+                <dd className="text-[17px] leading-relaxed text-muc-2">{viec}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </section>
 
       {/* Ảnh chụp thật: màn Tổng quan */}
-      <section className="border-t border-vach">
-        <div className="mx-auto max-w-[1320px] px-5 py-28">
+      <section className="mx-auto max-w-[1320px] px-5 py-28">
+        <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Cả dãy phòng trên một màn hình</h2>
-          <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muc-2">Ai chưa chốt số, ai còn nợ, hóa đơn nào chưa lập: nhìn là biết, bấm vào là làm.</p>
-          <figure className="mt-12 overflow-hidden rounded-[8px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/anh/tong-quan.jpg" width={2560} height={1440} loading="lazy" alt="Màn Tổng quan: số tiền còn phải thu và sổ phòng tháng này" className="h-auto w-full" />
-          </figure>
+          <p className="max-w-[46ch] text-lg leading-relaxed text-muc-2">
+            Ai chưa chốt số, ai còn nợ, tiền đã về bao nhiêu: mở ra là biết, bấm vào là làm.
+          </p>
         </div>
+        <figure className="mt-12 overflow-hidden rounded-[10px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/anh/tong-quan.jpg" width={2304} height={1296} loading="lazy" alt="Màn Tổng quan: số tiền còn phải thu, sổ phòng tháng này và việc cần làm" className="h-auto w-full" />
+        </figure>
       </section>
 
-      {/* Ảnh chụp thật: phía người thuê */}
+      {/* Tiền về tự khớp: giao dịch thật của tài khoản thử nghiệm */}
       <section className="ban">
-        <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-5 py-28 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-          <figure className="mx-auto w-full max-w-[340px] -rotate-[1.5deg] overflow-hidden rounded-[22px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/anh/nguoi-thue.jpg" width={780} height={1520} loading="lazy" alt="Trang hóa đơn người thuê mở trên điện thoại: từng khoản tiền và mã VietQR" className="h-auto w-full" />
-          </figure>
-          <div className="max-w-[42ch]">
-            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Người thuê nhận một link</h2>
-            <p className="mt-4 text-lg leading-relaxed text-muc-2">
-              Mở ra là thấy từng khoản và mã VietQR đúng số tiền. Chuyển khoản có mã hóa đơn thì tự đánh dấu đã thu.
+        <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div>
+            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Tiền về, tự gạch nợ</h2>
+            <p className="mt-5 max-w-[38ch] text-lg leading-relaxed text-muc-2">
+              Người thuê chuyển khoản theo mã QR, nội dung có sẵn mã hóa đơn. Tiền vào tài khoản là hóa đơn tự chuyển sang đã thu. Trả thiếu
+              thì phần còn lại vẫn nằm trong sổ nợ.
             </p>
           </div>
+          <ul className="giay-cotton px-6 py-3 sm:px-8">
+            {TIEN_VE.map((g) => (
+              <li key={g.nd} className="grid gap-x-6 gap-y-1 border-b border-vach py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="min-w-0">
+                  <p className="font-bien text-2xl tabular-nums">{g.so}</p>
+                  <p className="mt-1 truncate text-[15px] text-muc-2">“{g.nd}”</p>
+                  {g.ghi && <p className="mt-0.5 text-[15px] font-medium">{g.ghi}</p>}
+                </div>
+                <p className="self-start text-[15px] sm:text-right">
+                  <span className="rounded-[6px] px-2 py-0.5 font-medium ring-1 ring-inset ring-muc">Đã khớp</span>
+                  <span className="mt-1.5 block text-muc-2">{g.khop}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* Kết trên tấm mực: điều quan trọng nhất, và việc khách đến để làm */}
+      {/* Kết trên tấm mực: điều quan trọng nhất, ba lớp an toàn, và việc khách đến để làm */}
       <section className="bg-bang text-chu-bang">
         <div className="mx-auto max-w-[1320px] px-5 py-28">
-          <p className="max-w-[20ch] font-bien text-5xl leading-[1.04] sm:text-6xl">Trợ lý chỉ soạn nháp. Bạn bấm Duyệt mới có hiệu lực.</p>
-          <p className="mt-5 max-w-[50ch] text-lg text-chu-bang/80">Tiền do bảng giá của bạn tính bằng máy tính. AI không tự cộng trừ.</p>
-          <VaoSo cotton className="mt-10" />
+          <p className="max-w-[20ch] font-bien text-5xl leading-[1.04] sm:text-6xl xl:text-7xl">Trợ lý chỉ soạn nháp. Bạn bấm Duyệt mới có hiệu lực.</p>
+          <ul className="mt-14 grid gap-8 border-t border-chu-bang/25 pt-8 md:grid-cols-3">
+            {AN_TOAN.map(([ten, cau]) => (
+              <li key={ten}>
+                <h3 className="font-bien text-2xl">{ten}</h3>
+                <p className="mt-2 max-w-[34ch] text-[17px] leading-relaxed text-chu-bang/80">{cau}</p>
+              </li>
+            ))}
+          </ul>
+          <VaoSo cotton className="mt-14" />
         </div>
       </section>
 
-      <footer className="mx-auto max-w-[1320px] px-5 py-8 text-sm text-muc-2">
-        <p>Trọ Nhàn, sổ thu tiền phòng trọ có trợ lý ghi hộ.</p>
+      <footer className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-muc-2">
+        <Logo className="text-lg text-muc" />
+        <p>Sổ thu tiền phòng trọ có trợ lý ghi hộ.</p>
       </footer>
     </main>
   );

@@ -58,14 +58,14 @@ export default function TongQuan() {
         </div>
       </div>
 
-      <div className="mt-6 grid flex-1 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="mt-6 grid flex-1 grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_23rem]">
         {/* Dấu ấn của màn hình: sổ phòng in trên một tờ giấy cotton, cao hết phần còn lại của màn hình */}
         <section className="giay-cotton-phang min-w-0 px-4 pb-3 pt-6 sm:px-7">
           <h2 className="mb-5 font-bien text-[1.75rem]">Sổ phòng {ky}</h2>
           <DayPhong state={state} />
         </section>
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="grid min-w-0 gap-6 md:grid-cols-2 2xl:flex 2xl:flex-col">
           <section className="giay-cotton-phang px-6 py-6">
             <h2 className="font-bien text-[1.75rem]">Thu tiền {ky}</h2>
             {t.phaiThu ? (
