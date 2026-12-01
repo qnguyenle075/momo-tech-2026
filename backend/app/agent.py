@@ -41,11 +41,26 @@ def _noi_suong(text: str) -> bool:
     return bool(_NOI_DA_LAM_QUA.search(text) or (_HUA_SE_LAM.search(text) and not _CHO_CHU_TRO.search(text)))
 
 
+# Câu chủ trọ nói người thuê RỜI phòng. "trả tiền", "trả đủ", "trả hết" KHÔNG tính (lỗi thật 01/12).
+_TRA_PHONG = re.compile(
+    r"trả\s+(lại\s+)?phòng|dọn\s+(đi|ra|đồ|khỏi)|chuyển\s+(đi|ra|nhà|chỗ|trọ)|không\s+(ở|thuê)\s+(nữa|tiếp)"
+    r"|ra\s+khỏi\s+phòng|hết\s+hợp\s+đồng|thanh\s+lý\s+hợp\s+đồng|đổi\s+người\s+thuê|người\s+(thuê\s+)?mới\s+vào"
+    r"|phòng\s+(thành\s+|bây\s+giờ\s+|giờ\s+)?trống|xóa\s+(hết\s+)?(thông\s+tin|tên)|đi\s+rồi|rời\s+(phòng|đi)",
+    re.I,
+)
+
+
+def noi_tra_phong(cau: str | list[str]) -> bool:
+    """Chủ trọ có nói người thuê rời phòng không (xét câu vừa nhắn và vài câu trước, vd hỏi lại rồi mới xác nhận)."""
+    ds = [cau] if isinstance(cau, str) else list(cau or [])
+    return any(_TRA_PHONG.search(c or "") for c in ds)
+
+
 # Câu báo ĐÃ TẠO bản nháp: lượt không có bản nháp nào thì câu này chắc chắn sai
 _NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
-    r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
+    r"|them_dieu_chinh|ghi_thu_tien|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
     r"|so_tien|don_vi|phi_co_dinh|ma_hd|tra_phong)\b"
     # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
@@ -125,7 +140,8 @@ TOOLS = [
         "sdt": {"type": "string"}, "gia_phong": {"type": "integer"},
         "chi_so_dau_dien": {"type": "integer", "description": "Chỉ số điện lúc bắt đầu (hoặc chỉ số điện tháng trước)"},
         "chi_so_dau_nuoc": {"type": "integer", "description": "Chỉ số nước lúc bắt đầu (hoặc chỉ số nước tháng trước)"},
-        "tra_phong": {"type": "boolean", "description": "true khi người thuê DỌN ĐI / trả phòng: xóa tên, SĐT, số người, "
+        "tra_phong": {"type": "boolean", "description": "CHỈ true khi chủ trọ nói rõ người thuê DỌN ĐI / trả phòng / chuyển đi "
+                      "(KHÔNG phải 'trả tiền': đó là ghi_thu_tien): xóa tên, SĐT, số người, "
                       "số xe; phòng thành trống (chỉ số và hóa đơn cũ giữ nguyên). Đổi người thuê: tra_phong + ten_nguoi_thue mới"},
         "xoa": {"type": "array", "items": {"type": "string", "enum": ["sdt", "gia_phong"]},
                 "description": "Xóa riêng: sdt = số điện thoại, gia_phong = giá phòng riêng (về giá chung)"},
@@ -150,6 +166,13 @@ TOOLS = [
         "phong": PHONG, "mo_ta": {"type": "string"},
         "so_tien": {"type": "integer", "description": "VND; ÂM = trừ, DƯƠNG = cộng"}, "ky": KY,
     }, ["phong", "mo_ta", "so_tien"]),
+    _tool("ghi_thu_tien", "Chủ trọ báo người thuê ĐÃ TRẢ / ĐÃ ĐÓNG / ĐÃ GỬI tiền phòng (tiền mặt, hoặc chuyển khoản mà "
+          "hệ thống chưa tự khớp), vd 'phòng 3 trả tiền đủ rồi', 'P2 đóng 1 triệu'. Hệ thống tự tính số còn nợ. "
+          "KHÔNG phải trả phòng / dọn đi. Tạo bản nháp.", {
+        "phong": PHONG,
+        "so_tien": {"type": "integer", "description": "VND đã nhận. BỎ TRỐNG khi chủ trọ nói trả đủ / trả hết / không nói số"},
+        "ky": {"type": "string", "description": "Kỳ YYYY-MM; chỉ điền khi chủ trọ nói rõ tháng nào"},
+    }, ["phong"]),
     _tool("lap_hoa_don", "Lập hóa đơn kỳ này (hệ thống tự tính tiền). Chủ trọ nói phòng nào thì điền phong; "
           "bỏ trống = mọi phòng đủ chỉ số. Tạo bản nháp.", {
         "phong": {"type": "array", "items": {"type": "string"}, "description": "Các mã phòng, vd [\"P2\"]; bỏ trống = mọi phòng"},
@@ -192,7 +215,9 @@ QUY TẮC BẮT BUỘC:
 1. MỖI yêu cầu thay đổi dữ liệu (kể cả khi giống yêu cầu trước) đều phải GỌI TOOL. Tool chỉ tạo BẢN NHÁP, chưa áp dụng.
    Chỉ được nói "đã tạo bản nháp, anh/chị bấm Duyệt" khi tool vừa trả về da_tao_ban_nhap. Không bao giờ nói "đã ghi nhận/đã trừ" khi chưa duyệt.
 2. KHÔNG tự cộng trừ ra tổng tiền. Muốn biết số tiền thì gọi tool tra cứu / xem_hoa_don và dùng đúng số trả về.
-3. Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
+3. Người thuê ĐÃ TRẢ / ĐÃ ĐÓNG tiền ("phòng 3 trả tiền đủ", "P2 đóng rồi", "P5 gửi 500k") → ghi_thu_tien.
+   "Trả phòng" / "dọn đi" / "chuyển đi" mới là người thuê rời phòng (cap_nhat_phong với tra_phong). Không rõ thì hỏi lại.
+   Số tiền là số nguyên VND: 2tr5 = 2500000, 3k5 = 3500, một trăm rưỡi = 150000, 1 xị = 100000. Khoản trừ dùng số âm.
 4. Chủ trọ sẽ nói ảnh nào của phòng nào. Nếu có ảnh mà không rõ phòng, HỎI LẠI, không được đoán.
 5. Ảnh ghi "chưa đọc chắc chắn": KHÔNG ghi chỉ số. Nói rõ ảnh phòng nào chưa đọc được; nếu có số gợi ý thì hỏi
    "có phải X không?" để chủ trọ gõ lại số đúng; hoặc nhờ chụp lại (gần, thẳng, đủ sáng, rõ các chữ số trắng).
@@ -290,6 +315,10 @@ class Agent:
                                        do_tin_cay=anh["doc"].get("do_tin_cay") if anh else None,
                                        anh_cat_key=anh["doc"].get("anh_cat_key") if anh else None)
             elif name == "cap_nhat_phong":
+                if a.get("tra_phong") and not noi_tra_phong(self._cau_chu_tro):
+                    # Lỗi thật 01/12: "phòng 3 trả tiền đủ" → mô hình bắt chữ "trả" thành trả phòng (xóa người thuê)
+                    return {"loi": "Chủ trọ KHÔNG nói người thuê dọn đi / trả phòng. Nếu ý là người thuê đã trả tiền thì "
+                                   "gọi ghi_thu_tien; nếu không rõ thì hỏi lại chủ trọ, không tạo bản nháp trả phòng."}
                 try:
                     d = svc.de_xuat_cap_nhat_phong(ct, a["phong"], a)
                 except PhiChuaTheoSoLuong as e:
@@ -313,6 +342,9 @@ class Agent:
                 d = svc.de_xuat_sua_bang_gia(ct, a)
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
+            elif name == "ghi_thu_tien":
+                st = a.get("so_tien")
+                d = svc.de_xuat_thu_tien(ct, a["phong"], int(st) if st else None, a.get("ky") or None)
             elif name == "them_dieu_chinh":
                 d = svc.de_xuat_dieu_chinh(ct, a["phong"], a["mo_ta"], a["so_tien"], a.get("ky") or None)
             elif name == "lap_hoa_don":

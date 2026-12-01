@@ -373,6 +373,7 @@ class Service:
             "lap_hoa_don": self._ap_lap_hoa_don,
             "bang_gia": self._ap_bang_gia,
             "ngan_hang": self._ap_ngan_hang,
+            "thu_tien": self._ap_thu_tien,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")
@@ -699,6 +700,41 @@ class Service:
         )
         return nhap
 
+    def de_xuat_thu_tien(self, ct: str, ma, so_tien: int | None = None, ky: str | None = None) -> dict:
+        """Chủ trọ báo người thuê ĐÃ TRẢ tiền (tiền mặt, hoặc chuyển khoản không tự khớp). Tạo bản nháp chờ duyệt.
+        Số tiền do CODE tính từ hóa đơn còn nợ: bỏ trống so_tien = trả đủ mọi khoản còn nợ của phòng (hoặc của kỳ ky);
+        có so_tien = chia vào các hóa đơn còn nợ, cũ trước. Trả nhiều hơn số nợ thì báo lỗi, không đoán."""
+        r = self.phong(ct, ma)
+        if ky is not None and not K.hop_le(ky):
+            raise LoiNghiepVu("Kỳ phải có dạng YYYY-MM")
+        con_no = sorted(
+            (h for h in self.hoa_dons(ct, ky) if h["phong"] == r["ma"] and int(h["tong"]) > int(h["da_thu"])),
+            key=lambda h: h["ky"],
+        )
+        if not con_no:
+            ky_txt = f" {K.ten_ky(ky)}" if ky else ""
+            raise LoiNghiepVu(f"{r['ma']} không còn nợ hóa đơn nào{ky_txt}, không có gì để ghi thu")
+        tong_no = sum(int(h["tong"]) - int(h["da_thu"]) for h in con_no)
+        can_thu = tong_no if so_tien is None else int(so_tien)
+        if can_thu <= 0:
+            raise LoiNghiepVu("Số tiền thu phải dương")
+        if can_thu > tong_no:
+            raise LoiNghiepVu(f"{r['ma']} chỉ còn nợ {vnd(tong_no)}, ít hơn {vnd(can_thu)}. Hỏi lại chủ trọ số tiền đã nhận")
+        cac_khoan, con = [], can_thu
+        for h in con_no:
+            if con <= 0:
+                break
+            phan = min(con, int(h["tong"]) - int(h["da_thu"]))
+            cac_khoan.append({"ma_hd": h["ma_hd"], "ky": h["ky"], "so_tien": phan})
+            con -= phan
+        ky_txt = ", ".join(K.ten_ky(x["ky"]).lower() for x in cac_khoan)
+        du = " (trả đủ)" if can_thu == tong_no else f" (còn nợ {vnd(tong_no - can_thu)})"
+        return self.tao_nhap(
+            ct, "thu_tien", {"ma": r["ma"], "khoan": cac_khoan},
+            f"{r['ma']}: đã thu {vnd(can_thu)} tiền phòng {ky_txt}{du}",
+            [],
+        )
+
     def de_xuat_lap_hoa_don(self, ct: str, ky: str | None = None, phongs: list | None = None) -> dict:
         """
         Nháp lập hóa đơn kỳ `ky` cho các phòng `phongs` (trống = mọi phòng). Bỏ qua phòng đã có hóa đơn đúng số
@@ -806,6 +842,25 @@ class Service:
             "ky": p["ky"], "ma": p["ma"], "mo_ta": p["mo_ta"], "so_tien": p["so_tien"], "cau_lenh": p.get("cau_lenh", ""),
         })
         return "Đã thêm khoản điều chỉnh" + self._tinh_lai_bao(ct, p["ky"], p["ma"])
+
+    def _ap_thu_tien(self, ct: str, p: dict) -> str:
+        """Ghi thu từng hóa đơn. Từ lúc soạn nháp tới lúc duyệt, tiền có thể đã về (chuyển khoản tự khớp, bấm thu tay):
+        chỉ thu phần CÒN nợ lúc duyệt, không bao giờ thu quá."""
+        da, bo = 0, []
+        for k in p["khoan"]:
+            found = self.tra_hoa_don_theo_ma(k["ma_hd"])
+            hd = found[1] if found and found[0] == ct else None
+            con = int(hd["tong"]) - int(hd["da_thu"]) if hd else 0
+            if con <= 0:
+                bo.append(K.ten_ky(k["ky"]).lower())
+                continue
+            phan = min(int(k["so_tien"]), con)
+            self.ghi_thu(ct, k["ma_hd"], phan)
+            da += phan
+        bao = f"Đã ghi thu {vnd(da)} cho {p['ma']}" if da else f"{p['ma']} không còn gì để thu"
+        if bo:
+            bao += f" ({', '.join(bo)} đã thu đủ từ trước nên bỏ qua)"
+        return bao
 
     def _ap_lap_hoa_don(self, ct: str, p: dict) -> str:
         """Chỉ các phòng trong bản nháp; tính lại với dữ liệu mới nhất; KHÔNG đụng hóa đơn đã thu đủ."""

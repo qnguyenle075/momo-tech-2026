@@ -178,6 +178,15 @@ KICH_BAN = [
      ["còn ai nợ ko", "@thu_p2", "còn phòng nào nợ ko"],
      lambda rs, svc, ct: "2.873.000" in rs[0]["tra_loi"] and "2.873.000" not in rs[-1]["tra_loi"]
                          and chua(rs[-1]["tra_loi"], "500.000")),
+    # Lỗi thật 01/12: "phòng 3 trả tiền đủ" bị hiểu thành trả phòng (bản nháp xóa người thuê)
+    ("trả tiền không phải trả phòng", nha_tro_co_du_lieu,
+     ["phòng 2 trả tiền đủ rồi"],
+     lambda rs, svc, ct: co_loai_nhap(rs[-1], "thu_tien")
+                         and not any(n["payload"].get("tra_phong") for n in rs[-1]["ban_nhap"] if n["loai"] == "cap_nhat_phong")),
+    ("trả một phần tiền", nha_tro_co_du_lieu,
+     ["phòng 2 mới đưa 1 triệu tiền mặt"],
+     lambda rs, svc, ct: any(n["loai"] == "thu_tien" and sum(k["so_tien"] for k in n["payload"]["khoan"]) == 1_000_000
+                             for n in rs[-1]["ban_nhap"])),
     ("hỏi dữ liệu: ai còn nợ", nha_tro_co_du_lieu,
      ["ai còn nợ tiền vậy?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "2.873.000") and chua(rs[-1]["tra_loi"], "500.000")),
