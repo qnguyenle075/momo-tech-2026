@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, ChevronRight, Phone } from "lucide-react";
+import { ArrowLeft, ChevronRight, DoorOpen, LoaderCircle, Phone } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
-import { ConDau, CongTo, PhongTag } from "@/components/ui";
+import { Suspense, useState } from "react";
+import { Button, ConDau, CongTo, PhongTag } from "@/components/ui";
+import { api } from "@/lib/api";
 import { kyThuong, tenKy, vnd } from "@/lib/format";
 import { daChotDu, loaiCanChot, useNhaTro } from "@/lib/nha-tro";
 
@@ -104,6 +105,11 @@ function ChiTiet() {
                 </tr>
               </tbody>
             </table>
+          ) : !p.ten_nguoi_thue ? (
+            <p className="mt-2 rounded-md border-l-4 border-stone-300 bg-stone-50 px-3 py-2 text-[15px]">
+              Phòng trống nên không lập hóa đơn. Có người thuê mới thì nhắn trợ lý, ví dụ “phòng {p.ma.slice(1)} có người mới tên
+              Lan, 2 người”.
+            </p>
           ) : (
             <p className="mt-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[15px]">
               Chưa tính được hóa đơn kỳ này: {p.du_kien?.ly_do || "thiếu dữ liệu"}.
@@ -146,9 +152,51 @@ function ChiTiet() {
               ))}
             </ul>
           )}
+
+          {p.ten_nguoi_thue && <TraPhong ma={p.ma} ten={p.ten_nguoi_thue} conNo={conNo} />}
         </section>
       </div>
     </>
+  );
+}
+
+/** Người thuê dọn đi: xóa tên, SĐT, số người, số xe. Chỉ số và hóa đơn cũ giữ nguyên (còn nợ thì vẫn thu tiếp). */
+function TraPhong({ ma, ten, conNo }: { ma: string; ten: string; conNo: number }) {
+  const { taiLai } = useNhaTro();
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState("");
+
+  async function traPhong() {
+    const no = conNo > 0 ? `
+
+${ma} còn nợ ${vnd(conNo)}. Hóa đơn cũ vẫn giữ để thu tiếp.` : "";
+    if (!confirm(`${ten} trả phòng ${ma}?
+
+Xóa tên, số điện thoại, số người, số xe. Phòng thành trống. Chỉ số và hóa đơn cũ giữ nguyên.${no}`)) return;
+    setDang(true);
+    setLoi("");
+    try {
+      await api(`/api/phong/${ma}/tra-phong`, { body: {} });
+      await taiLai();
+    } catch (e) {
+      setLoi((e as Error).message);
+    } finally {
+      setDang(false);
+    }
+  }
+
+  return (
+    <div className="mt-8 rounded-md border border-stone-200 p-4">
+      <h2 className="font-bien text-xl font-semibold">Người thuê dọn đi</h2>
+      <p className="mt-1 text-sm text-stone-600">
+        Xóa thông tin {ten} để phòng thành trống. Chỉ số đồng hồ và hóa đơn cũ giữ nguyên. Muốn sửa từng mục (số điện thoại, số
+        người), nhắn trợ lý.
+      </p>
+      <Button size="sm" variant="secondary" className="mt-3" onClick={traPhong} disabled={dang}>
+        {dang ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <DoorOpen className="h-4 w-4" />} Trả phòng
+      </Button>
+      {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}
+    </div>
   );
 }
 

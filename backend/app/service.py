@@ -620,6 +620,24 @@ class Service:
         r = self.phong(ct, ma)
         p: dict = {"ma": r["ma"]}
         phan = []
+        canh_bao: list[dict] = []
+        # Người thuê dọn đi: xóa thông tin người thuê, phòng thành trống. Chỉ số và hóa đơn cũ GIỮ NGUYÊN (còn nợ thì thu tiếp).
+        if thay_doi.get("tra_phong"):
+            if not r.get("ten_nguoi_thue"):
+                raise LoiNghiepVu(f"Phòng {r['ma']} đang trống, không có người thuê để trả phòng")
+            p["tra_phong"] = True
+            phan.append(f"trả phòng, xóa thông tin {r['ten_nguoi_thue']} (tên, SĐT, số người, số xe), phòng thành trống")
+            no = sum(h["tong"] - h["da_thu"] for h in self.hoa_dons(ct) if h["phong"] == r["ma"] and h["tong"] > h["da_thu"])
+            if no:
+                canh_bao.append({"ma": "CON_NO", "muc": "canh_bao", "thong_diep":
+                                 f"{r['ma']} còn nợ {vnd(no)}. Hóa đơn cũ vẫn giữ để thu tiếp."})
+        for k in thay_doi.get("xoa") or []:
+            ten = {"sdt": "số điện thoại", "gia_phong": "giá phòng riêng"}.get(k)
+            if ten is None:
+                raise LoiNghiepVu(f"Không xóa được '{k}' (chỉ xóa được sdt, gia_phong; người thuê dọn đi thì dùng trả phòng)")
+            if r.get(k) is not None:
+                p.setdefault("xoa", []).append(k)
+                phan.append(f"xóa {ten}")
         if thay_doi.get("so_nguoi") is not None:
             n = int(thay_doi["so_nguoi"])
             if not 1 <= n <= 10:
@@ -652,7 +670,7 @@ class Service:
                 phan.append(f"chỉ số {TEN_LOAI[loai]} đầu {v}")
         if not phan:
             raise LoiNghiepVu("Không có thông tin nào để cập nhật")
-        return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan))
+        return self.tao_nhap(ct, "cap_nhat_phong", p, f"Cập nhật {r['ma']}: " + ", ".join(phan), canh_bao)
 
     def de_xuat_dieu_chinh(self, ct: str, ma, mo_ta: str, so_tien: int, ky: str | None = None, cau_lenh: str = "") -> dict:
         ky = self._ky_ghi(ky)
@@ -769,6 +787,10 @@ class Service:
 
     def _ap_cap_nhat_phong(self, ct: str, p: dict) -> str:
         r = self.phong(ct, p["ma"])
+        if p.get("tra_phong"):  # làm TRƯỚC: cùng bản nháp có thể kèm người thuê mới (đổi người thuê)
+            r.update(ten_nguoi_thue=None, sdt=None, so_nguoi=1, so_luong_phi={})
+        for k in p.get("xoa") or []:
+            r[k] = None
         for k in ("so_nguoi", "ten_nguoi_thue", "sdt", "gia_phong"):
             if k in p:
                 r[k] = p[k]

@@ -5,6 +5,7 @@ Endpoint:
   POST /api/dang-ky | /api/dang-nhap   tài khoản (tài khoản thử nghiệm do đội tạo bằng scripts/tai_khoan_thu.py)
   GET  /api/state                      toàn bộ dữ liệu cho giao diện chủ trọ
   POST /api/chat                       {text, anh: [s3 key]} → agent
+  POST /api/phong/{ma}/tra-phong       chủ trọ bấm trả phòng (xóa thông tin người thuê)
   POST /api/chi-so                     {phong, loai, gia_tri, dau?} chủ trọ tự gõ chỉ số (không qua AI)
   GET  /api/phien | /api/phien/{id}    danh sách / nội dung các cuộc trò chuyện
   POST /api/phien/{id}/xoa             xóa một cuộc trò chuyện (dữ liệu nhà trọ giữ nguyên)
@@ -63,6 +64,7 @@ class App:
         r("POST", r"/api/upload-url", self.upload_url, True)
         r("GET", r"/api/anh", self.xem_anh, True)
         r("POST", r"/api/chi-so", self.go_chi_so, True)
+        r("POST", r"/api/phong/(?P<ma>P\d{1,4})/tra-phong", self.tra_phong, True)
         r("GET", r"/api/phien", self.ds_phien, True)
         r("GET", r"/api/phien/(?P<id>[a-f0-9]{12})", self.doc_phien, True)
         r("POST", r"/api/phien/(?P<id>[a-f0-9]{12})/xoa", self.xoa_phien, True)
@@ -224,6 +226,12 @@ class App:
                     "thong_bao": "Số này có điểm cần xem lại, đã để ở Chờ duyệt: " + "; ".join(c["thong_diep"] for c in d["canh_bao"])}
         kq = svc.duyet_nhap(ct, d["id"])
         return {"da_ghi": True, "thong_bao": f"{d['mo_ta']}. {kq['ket_qua']}."}
+
+    def tra_phong(self, req, ma):
+        """Chủ trọ tự bấm "Trả phòng" (không qua AI): xóa thông tin người thuê, phòng thành trống. Hóa đơn cũ giữ nguyên."""
+        d = self.svc.de_xuat_cap_nhat_phong(req["ct"], ma, {"tra_phong": True})
+        kq = self.svc.duyet_nhap(req["ct"], d["id"])
+        return {"ok": True, "thong_bao": kq["ket_qua"], "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
 
     def duyet(self, req, id):
         return self.svc.duyet_nhap(req["ct"], id)

@@ -47,7 +47,7 @@ _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
     r"|them_dieu_chinh|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
-    r"|so_tien|don_vi|phi_co_dinh|ma_hd)\b"
+    r"|so_tien|don_vi|phi_co_dinh|ma_hd|tra_phong)\b"
     # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
     r"|```\s*(json)?\s*[\[{]|\{\s*\"[a-z_]+\"\s*:", re.I
 )
@@ -125,6 +125,10 @@ TOOLS = [
         "sdt": {"type": "string"}, "gia_phong": {"type": "integer"},
         "chi_so_dau_dien": {"type": "integer", "description": "Chỉ số điện lúc bắt đầu (hoặc chỉ số điện tháng trước)"},
         "chi_so_dau_nuoc": {"type": "integer", "description": "Chỉ số nước lúc bắt đầu (hoặc chỉ số nước tháng trước)"},
+        "tra_phong": {"type": "boolean", "description": "true khi người thuê DỌN ĐI / trả phòng: xóa tên, SĐT, số người, "
+                      "số xe; phòng thành trống (chỉ số và hóa đơn cũ giữ nguyên). Đổi người thuê: tra_phong + ten_nguoi_thue mới"},
+        "xoa": {"type": "array", "items": {"type": "string", "enum": ["sdt", "gia_phong"]},
+                "description": "Xóa riêng: sdt = số điện thoại, gia_phong = giá phòng riêng (về giá chung)"},
         "so_luong_phi": {"type": "array", "description": "Số lượng cho phí tính theo số lượng, vd [{ten: 'Gửi xe', so_luong: 2}]",
                          "items": {"type": "object", "properties": {"ten": {"type": "string"}, "so_luong": {"type": "integer"}},
                                    "required": ["ten", "so_luong"]}},

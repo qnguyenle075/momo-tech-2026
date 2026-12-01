@@ -765,3 +765,43 @@ def test_prompt_noi_ro_ky_dang_thu():
     assert "Hôm nay: 01/12/2026. KỲ ĐANG THU: tháng 11/2026 (2026-11)" in sp
     assert '"tháng trước" = tháng 10/2026' in " ".join(sp.split())
     assert '"tháng 12" → 2026-12' in sp
+
+
+# ---------- xóa thông tin người thuê: trả phòng, xóa SĐT / giá riêng ----------
+
+def test_tra_phong_xoa_thong_tin_giu_hoa_don(svc):
+    no_truoc = [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]]
+    d = svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
+    assert "trả phòng" in d["mo_ta"] and d["canh_bao"][0]["ma"] == "CON_NO"  # P2 còn nợ → nhắc thu tiếp
+    assert svc.phong("ct1", "P2")["ten_nguoi_thue"]  # chưa duyệt thì chưa xóa
+    svc.duyet_nhap("ct1", d["id"])
+    r = svc.phong("ct1", "P2")
+    assert (r["ten_nguoi_thue"], r["sdt"], r["so_nguoi"], r["so_luong_phi"]) == (None, None, 1, {})
+    assert r["chi_so_dau"]["dien"] is not None  # chỉ số giữ nguyên
+    assert [h for h in svc.hoa_dons("ct1") if h["phong"] == "P2" and h["tong"] > h["da_thu"]] == no_truoc
+    with pytest.raises(LoiNghiepVu, match="đang trống"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P2", {"tra_phong": True})
+
+
+def test_doi_nguoi_thue_trong_mot_ban_nhap(svc):
+    d = svc.de_xuat_cap_nhat_phong("ct1", "P1", {"tra_phong": True, "ten_nguoi_thue": "Mai", "so_nguoi": 1})
+    svc.duyet_nhap("ct1", d["id"])
+    r = svc.phong("ct1", "P1")
+    assert (r["ten_nguoi_thue"], r["sdt"], r["so_nguoi"]) == ("Mai", None, 1)
+
+
+def test_xoa_rieng_sdt_va_gia_rieng(svc):
+    svc.duyet_nhap("ct1", svc.de_xuat_cap_nhat_phong("ct1", "P3", {"xoa": ["sdt", "gia_phong"]})["id"])
+    r = svc.phong("ct1", "P3")
+    assert r["sdt"] is None and r["gia_phong"] is None and r["ten_nguoi_thue"]
+    with pytest.raises(LoiNghiepVu, match="Không xóa được"):
+        svc.de_xuat_cap_nhat_phong("ct1", "P3", {"xoa": ["ten_nguoi_thue"]})
+
+
+def test_nut_tra_phong_khong_qua_ai(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    st, r = call(app, "POST", "/api/phong/P2/tra-phong", {}, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert st == 200 and "còn nợ" in r["canh_bao"][0] and bedrock.calls == []
+    assert s["phong"][1]["ten_nguoi_thue"] is None and s["ban_nhap"] == []
