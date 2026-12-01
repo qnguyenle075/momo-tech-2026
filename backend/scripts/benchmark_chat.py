@@ -7,7 +7,9 @@ Chạy trong CloudShell (thư mục backend/):
   pip3 install --upgrade boto3
   python3 scripts/benchmark_chat.py                                  # Nova 2 Lite và Nova Pro
   python3 scripts/benchmark_chat.py --models us.amazon.nova-pro-v1:0 --chi-tiet
-Chi phí: khoảng 40–60 lượt gọi mỗi mô hình (≈ vài cent).
+  # So Nova Pro với DeepSeek (cần key trong ~/.phongtro.env):
+  set -a; source ~/.phongtro.env; set +a; python3 scripts/benchmark_chat.py --models us.amazon.nova-pro-v1:0 deepseek:flash
+Chi phí: khoảng 40–60 lượt gọi mỗi mô hình (≈ vài cent; DeepSeek trừ vào key của đội).
 """
 
 from __future__ import annotations
@@ -160,6 +162,11 @@ KICH_BAN = [
      ["phòng 2 mới mua 2 chiếc xe máy"],
      lambda rs, svc, ct: any(n["loai"] == "cap_nhat_phong" and (n["payload"].get("so_luong_phi") or {}).get("Gửi xe") == 2
                              for n in rs[-1]["ban_nhap"])),
+    # Lỗi thật 01/12: Nova trả lời "chỉ số điện P1 chưa có" cho câu hỏi về người ở, và lặp y hệt ở lượt sau
+    ("hiểu đúng ý: thông tin người ở", nha_tro_co_du_lieu,
+     ["thêm thông tin người ở phòng 1", "cái gì vậy, người ở mà"],
+     lambda rs, svc, ct: all("chỉ số" not in r["tra_loi"].lower() for r in rs)
+                         and rs[0]["tra_loi"] != rs[1]["tra_loi"]),
     ("hỏi dữ liệu: chốt số chưa", nha_tro_co_du_lieu,
      ["phòng 3 chốt số điện tháng này chưa?"],
      lambda rs, svc, ct: chua(rs[-1]["tra_loi"], "chưa") and not rs[-1]["ban_nhap"]),

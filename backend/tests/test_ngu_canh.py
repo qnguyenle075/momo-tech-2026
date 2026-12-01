@@ -19,7 +19,10 @@ def test_system_prompt_co_so_tro_hien_tai(ctx):
     call(app, "POST", "/api/chat", {"text": "phòng 2 chốt số chưa"}, tok)
     sp = _system(bedrock)
     assert "SỔ TRỌ HIỆN TẠI" in sp
-    assert "P2: Trần Thị Bình" in sp and "điện: mốc 12180 (số chốt tháng 10/2026, đã đủ để tính) → số mới kỳ này CHƯA CÓ" in sp
+    from app import ky as K
+
+    thang_truoc = K.ten_ky(K.ky_truoc(app.svc.ky_hien_tai()))  # dữ liệu thử tính theo ngày hôm nay
+    assert "P2: Trần Thị Bình" in sp and f"điện: mốc 12180 (số chốt {thang_truoc}, đã đủ để tính) → số mới kỳ này CHƯA CÓ" in sp
     assert "còn nợ 2.873.000đ" in sp  # nợ từng phòng, không bắt mô hình tự cộng
     assert "Bảng giá: phòng 2.500.000đ/tháng; điện 3.500đ/số; nước 100.000đ/người" in sp and "Wifi 50.000đ/phòng" in sp
     assert "chưa lập được hóa đơn kỳ này: chưa có chỉ số điện" in sp  # biết vì sao chưa lập được

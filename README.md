@@ -121,7 +121,8 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 | Mô hình | Việc | Dữ liệu gửi đi |
 |---|---|---|
-| Amazon Nova 2 Lite (Bedrock) | Chat, hiểu lệnh, gọi công cụ | Tin nhắn của chủ trọ, dữ liệu nhà trọ |
+| Amazon Nova Pro (Bedrock) | Chat, hiểu lệnh, gọi công cụ (mặc định; dự phòng khi DeepSeek lỗi hoặc hết ngân sách) | Tin nhắn của chủ trọ, dữ liệu nhà trọ |
+| DeepSeek V4.1 Flash (API ngoài AWS) | Chat khi bật `MODEL_CHAT=deepseek:flash` **[NHÓM XÁC NHẬN: có bật khi nộp không]** | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
 | DeepSeek V4.1 Flash (API ngoài AWS) | Đọc ảnh đồng hồ | Ảnh chủ trọ gửi trong chat |
 | Amazon Nova Pro và Nova 2 Lite | Dự phòng đọc ảnh đồng hồ khi DeepSeek lỗi hoặc hết ngân sách | Ảnh chủ trọ gửi trong chat |
 
@@ -132,7 +133,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 - **SePay:** gửi webhook khi tài khoản ngân hàng của chủ trọ có tiền vào. Dữ liệu đi qua SePay: ngân hàng, số tài khoản, thời gian, số tiền, nội dung chuyển khoản, mã tham chiếu. Tài khoản thử nghiệm dùng nút giả lập, không qua SePay.
   **[NHÓM XÁC NHẬN]** Ghi rõ đã đăng ký và thử với tài khoản SePay thật hay chưa.
-- **DeepSeek API:** ảnh gửi trong chat được chuyển tới máy chủ DeepSeek để đọc chỉ số.
+- **DeepSeek API:** ảnh gửi trong chat được chuyển tới máy chủ DeepSeek để đọc chỉ số. Nếu bật DeepSeek cho chat, tin nhắn và sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ) cũng đi qua DeepSeek; số điện thoại người thuê không bao giờ được đưa cho AI.
 - **Vercel:** phục vụ giao diện tĩnh.
 
 ## Tài sản có sẵn

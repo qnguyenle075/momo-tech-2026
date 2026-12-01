@@ -177,7 +177,8 @@ def xem_phong(svc: Service, ct: str, phong) -> dict:
     dau = r.get("chi_so_dau") or {}
     return {
         "phong": ma,
-        "ten_nguoi_thue": r.get("ten_nguoi_thue"), "sdt": r.get("sdt"), "so_nguoi": r.get("so_nguoi"),
+        # KHÔNG đưa số điện thoại cho AI (không cần, và chat có thể chạy trên mô hình ngoài AWS)
+        "ten_nguoi_thue": r.get("ten_nguoi_thue"), "co_sdt": bool(r.get("sdt")), "so_nguoi": r.get("so_nguoi"),
         "gia_phong_rieng": r.get("gia_phong"),
         "so_luong_phi": r.get("so_luong_phi") or {},
         "phi_chua_khai_so_luong": svc.thieu_so_luong_phi(ct, r),

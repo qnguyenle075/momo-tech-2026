@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
@@ -22,6 +23,7 @@ from .ai import AI, HetLuot, HetNganSach, bo_the_suy_nghi
 from .service import LoiNghiepVu, PhiChuaTheoSoLuong, Service
 
 MAX_VONG = 6
+CHAT_DU_PHONG = "us.amazon.nova-pro-v1:0"  # MODEL_CHAT là mô hình ngoài (DeepSeek) mà lỗi / hết tiền → dùng Nova
 MAX_LICH_SU = 10  # số cặp hỏi-đáp giữ lại (kèm tóm tắt việc đã làm mỗi lượt)
 
 # Lượt không có bản nháp nào mà mô hình:
@@ -377,13 +379,18 @@ class Agent:
             tool_cfg["toolChoice"] = {"any": {}}
         kw = dict(system=system, messages=messages, inferenceConfig={"maxTokens": 800, "temperature": 0})
         try:
-            return self.ai.converse(ct, config.MODEL_CHAT, toolConfig=tool_cfg, **kw)
+            return self.ai.converse(ct, self._mo_hinh, toolConfig=tool_cfg, **kw)
         except (HetNganSach, HetLuot):
             raise
         except Exception:
+            traceback.print_exc()
+            if self._mo_hinh != CHAT_DU_PHONG:
+                # Mô hình ngoài (DeepSeek) lỗi / hết ngân sách riêng → cả lượt này chuyển sang Nova trên Bedrock
+                self._mo_hinh = CHAT_DU_PHONG
+                return self._goi(ct, system, messages, ep_tool)
             if not ep_tool:
                 raise
-            return self.ai.converse(ct, config.MODEL_CHAT, toolConfig={"tools": TOOLS}, **kw)  # mô hình không hỗ trợ toolChoice
+            return self.ai.converse(ct, self._mo_hinh, toolConfig={"tools": TOOLS}, **kw)  # mô hình không hỗ trợ toolChoice
 
     def _nhap_da_xu_ly(self, ct: str, lich_su: list[dict], da_bao: set[str]) -> list[tuple[str, str]]:
         """Bản nháp tạo ở các lượt trước, nay không còn chờ: (id, 'ĐÃ DUYỆT: …' / 'đã BỎ: …'), chưa báo lần nào."""
@@ -415,7 +422,7 @@ class Agent:
         if t:
             try:
                 r = self.ai.converse(
-                    ct, config.MODEL_CHAT,
+                    ct, self._mo_hinh,
                     system=[{"text": VIET_LAI}], messages=[{"role": "user", "content": [{"text": t}]}],
                     inferenceConfig={"maxTokens": 600, "temperature": 0},
                 )
@@ -494,6 +501,7 @@ class Agent:
             da_bao |= {i for i, _ in thay_doi}
         messages.append({"role": "user", "content": [{"text": gui}]})
 
+        self._mo_hinh = config.MODEL_CHAT  # đổi sang CHAT_DU_PHONG giữa chừng nếu mô hình ngoài lỗi
         # Câu chủ trọ nói (lượt này + lượt trước, vd trả lời "mỗi phòng" cho câu hỏi lại) để code kiểm đơn vị phí
         self._cau_chu_tro = [noi_dung] + [t["text"] for t in lich_su[-2:] if t["role"] == "user"]
         nhap_moi: list[dict] = []
@@ -573,7 +581,7 @@ class Agent:
         lich_su = (lich_su + [{"role": "user", "text": noi_dung}, moi])[-2 * MAX_LICH_SU:]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
         self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
-        return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr,
+        return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr, "mo_hinh": self._mo_hinh,
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
 
 
