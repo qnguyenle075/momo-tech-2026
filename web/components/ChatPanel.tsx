@@ -101,6 +101,14 @@ export default function ChatPanel({
   }
   const cuoi = useRef<HTMLDivElement>(null);
   const chonAnh = useRef<HTMLInputElement>(null);
+
+  /** Thêm ảnh đính kèm từ nút chọn ảnh, dán (Ctrl+V) hoặc kéo thả; tối đa 6 ảnh một tin. */
+  function themAnh(files: File[]) {
+    const anhMoi = files.filter((f) => f.type.startsWith("image/"));
+    if (!anhMoi.length) return;
+    setAnh((a) => [...a, ...anhMoi.slice(0, Math.max(0, 6 - a.length)).map((file) => ({ file, xem: URL.createObjectURL(file) }))]);
+    oNhap.current?.focus();
+  }
   const oNhap = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -317,6 +325,15 @@ export default function ChatPanel({
             e.preventDefault();
             gui();
           }}
+          // kéo thả ảnh từ máy vào ô nhập
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return;
+            e.preventDefault();
+            themAnh(Array.from(e.dataTransfer.files));
+          }}
         >
           <input
             ref={chonAnh}
@@ -325,10 +342,8 @@ export default function ChatPanel({
             multiple
             hidden
             onChange={(e) => {
-              const files = Array.from(e.target.files || []).slice(0, 6 - anh.length);
-              setAnh([...anh, ...files.map((file) => ({ file, xem: URL.createObjectURL(file) }))]);
+              themAnh(Array.from(e.target.files || []));
               e.target.value = "";
-              oNhap.current?.focus();
             }}
           />
           <button
@@ -343,6 +358,14 @@ export default function ChatPanel({
             ref={oNhap}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              // Dán ảnh (Ctrl+V ảnh chụp màn hình, ảnh chép từ Zalo...): thêm vào ảnh đính kèm. Chỉ chặn dán mặc định
+              // khi bộ nhớ tạm không có chữ, để dán chữ vẫn bình thường.
+              const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+              if (!files.length) return;
+              if (!e.clipboardData.getData("text/plain")) e.preventDefault();
+              themAnh(files);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -350,7 +373,7 @@ export default function ChatPanel({
               }
             }}
             rows={1}
-            placeholder={anh.length ? "Ảnh của phòng nào? vd: lần lượt phòng 1, 2" : "Nhắn cho trợ lý…"}
+            placeholder={anh.length ? "Ảnh của phòng nào? vd: lần lượt phòng 1, 2" : "Nhắn cho trợ lý, hoặc dán ảnh công tơ (Ctrl+V)…"}
             className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] outline-none placeholder:text-muc-3"
           />
           <button

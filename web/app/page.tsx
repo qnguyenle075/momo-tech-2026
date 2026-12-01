@@ -37,16 +37,16 @@ function VaoSo({ className = "", cotton }: { className?: string; cotton?: boolea
 /** Dấu ấn: giấy tờ trên bàn. Tờ hóa đơn cotton và thẻ tin nhắc, cùng một nguồn sáng từ trái. */
 function BanGiayTo() {
   return (
-    <div className="relative mx-auto w-full max-w-[480px] pb-24 lg:pb-28">
+    <div className="relative mx-auto w-full max-w-[560px] pb-24 lg:pb-28">
       <figure className="giay-cotton relative -rotate-[1.5deg] p-7 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-bien text-[1.7rem] leading-none">P3, tháng 10/2026</p>
+            <p className="font-bien text-[2rem] leading-none">P3, tháng 10/2026</p>
             <p className="mt-1.5 text-sm text-muc-3">Lê Hoàng Cường</p>
           </div>
           <ConDau trangThai="da_thu" lon className="mr-1 mt-1" />
         </div>
-        <table className="mt-6 w-full text-[15px]">
+        <table className="mt-7 w-full text-base">
           <tbody>
             {HOA_DON.map(([k, v]) => (
               <tr key={k} className="border-b border-vach">
@@ -80,7 +80,7 @@ export default function Home() {
     <main className="flex-1">
       {/* Hero "Desk": mặt bàn nỉ, chữ bên trái, giấy tờ bên phải; vừa một màn hình */}
       <section className="ban">
-        <div className="mx-auto max-w-6xl px-5">
+        <div className="mx-auto max-w-[1320px] px-5">
           <header className="flex items-center justify-between py-5">
             <Logo className="text-2xl" />
             <Link href="/dang-nhap" className="rounded-[8px] px-3 py-2 text-[15px] font-medium text-muc-2 transition-colors duration-[120ms] hover:text-muc">
@@ -89,8 +89,8 @@ export default function Home() {
           </header>
           <div className="grid min-h-[calc(100svh-5.5rem)] items-center gap-14 pb-14 pt-4 lg:max-h-[780px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div>
-              <h1 className="font-bien text-[3.25rem] leading-[1.02] sm:text-7xl lg:text-[80px]">Cuối tháng, khỏi đi gõ cửa.</h1>
-              <p className="mt-6 max-w-[32ch] text-xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
+              <h1 className="font-bien text-[3.25rem] leading-[1.02] sm:text-7xl lg:text-[88px] xl:text-[100px]">Cuối tháng, khỏi đi gõ cửa.</h1>
+              <p className="mt-7 max-w-[32ch] text-2xl leading-relaxed text-muc-2">Chụp công tơ, nhắn một câu. Hóa đơn và mã QR tự lập.</p>
               <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <VaoSo />
                 <p className="max-w-[28ch] text-sm text-muc-3">Ban giám khảo: dùng tài khoản thử nghiệm trong hướng dẫn.</p>
@@ -102,9 +102,9 @@ export default function Home() {
       </section>
 
       {/* Câu nhắn thật và việc trợ lý làm */}
-      <section className="mx-auto grid max-w-6xl gap-10 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <section className="mx-auto grid max-w-[1320px] gap-10 px-5 py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <h2 className="font-bien text-5xl leading-[1.04]">Nhắn như nhắn tin</h2>
+          <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Nhắn như nhắn tin</h2>
           <p className="mt-4 max-w-[34ch] text-lg text-muc-2">Trợ lý hiểu tiếng Việt thường ngày và soạn sẵn từng thay đổi.</p>
         </div>
         <dl className="border-t border-muc">
@@ -119,8 +119,8 @@ export default function Home() {
 
       {/* Ảnh chụp thật: màn Tổng quan */}
       <section className="border-t border-vach">
-        <div className="mx-auto max-w-6xl px-5 py-28">
-          <h2 className="font-bien text-5xl leading-[1.04]">Cả dãy phòng trên một màn hình</h2>
+        <div className="mx-auto max-w-[1320px] px-5 py-28">
+          <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Cả dãy phòng trên một màn hình</h2>
           <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muc-2">Ai chưa chốt số, ai còn nợ, hóa đơn nào chưa lập: nhìn là biết, bấm vào là làm.</p>
           <figure className="mt-12 overflow-hidden rounded-[8px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -131,13 +131,13 @@ export default function Home() {
 
       {/* Ảnh chụp thật: phía người thuê */}
       <section className="ban">
-        <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-28 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-          <figure className="mx-auto w-full max-w-[300px] -rotate-[1.5deg] overflow-hidden rounded-[22px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
+        <div className="mx-auto grid max-w-[1320px] items-center gap-14 px-5 py-28 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+          <figure className="mx-auto w-full max-w-[340px] -rotate-[1.5deg] overflow-hidden rounded-[22px] shadow-[var(--edge-stock),var(--cast-stock-lift)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/anh/nguoi-thue.jpg" width={780} height={1520} loading="lazy" alt="Trang hóa đơn người thuê mở trên điện thoại: từng khoản tiền và mã VietQR" className="h-auto w-full" />
           </figure>
           <div className="max-w-[42ch]">
-            <h2 className="font-bien text-5xl leading-[1.04]">Người thuê nhận một link</h2>
+            <h2 className="font-bien text-5xl leading-[1.04] xl:text-6xl">Người thuê nhận một link</h2>
             <p className="mt-4 text-lg leading-relaxed text-muc-2">
               Mở ra là thấy từng khoản và mã VietQR đúng số tiền. Chuyển khoản có mã hóa đơn thì tự đánh dấu đã thu.
             </p>
@@ -147,14 +147,14 @@ export default function Home() {
 
       {/* Kết trên tấm mực: điều quan trọng nhất, và việc khách đến để làm */}
       <section className="bg-bang text-chu-bang">
-        <div className="mx-auto max-w-6xl px-5 py-28">
+        <div className="mx-auto max-w-[1320px] px-5 py-28">
           <p className="max-w-[20ch] font-bien text-5xl leading-[1.04] sm:text-6xl">Trợ lý chỉ soạn nháp. Bạn bấm Duyệt mới có hiệu lực.</p>
           <p className="mt-5 max-w-[50ch] text-lg text-chu-bang/80">Tiền do bảng giá của bạn tính bằng máy tính. AI không tự cộng trừ.</p>
           <VaoSo cotton className="mt-10" />
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-5 py-8 text-sm text-muc-2">
+      <footer className="mx-auto max-w-[1320px] px-5 py-8 text-sm text-muc-2">
         <p>Bài dự thi MoMo Tech Contest 2026. Dữ liệu trong các tài khoản thử nghiệm là dữ liệu giả.</p>
         <p>Chạy trên Amazon Nova, Amazon Bedrock AgentCore, AWS Lambda và DynamoDB.</p>
       </footer>
