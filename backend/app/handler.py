@@ -190,7 +190,7 @@ class App:
         if p is None:
             raise HttpLoi(404, "Không tìm thấy cuộc trò chuyện")
         return {"id": p["id"], "tieu_de": p["tieu_de"],
-                "tin": [{k: t[k] for k in ("role", "text", "qr") if k in t} for t in p["tin"]]}
+                "tin": [{k: t[k] for k in ("role", "text", "qr", "anh") if k in t} for t in p["tin"]]}
 
     def xoa_phien(self, req, id):
         """Xóa một cuộc trò chuyện (phòng, chỉ số, hóa đơn, bản nháp giữ nguyên)."""

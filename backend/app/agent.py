@@ -714,11 +714,12 @@ class Agent:
         self._phien_id = chat["id"]
         self._luu_dau_vet(ct, noi_dung, vet, system[0]["text"])
 
-        # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
+        # Lưu lịch sử dạng chữ + mã ảnh S3 (để mở lại cuộc trò chuyện vẫn thấy ảnh; ảnh không gửi lại cho mô hình)
+        # + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),
                **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {}),
                **({"qr": qr} if qr else {})}
-        lich_su = lich_su + [{"role": "user", "text": noi_dung}, moi]
+        lich_su = lich_su + [{"role": "user", "text": noi_dung, **({"anh": keys[:6]} if keys else {})}, moi]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
         chat.update(tin=lich_su, da_bao=sorted(da_bao & con), cap_nhat_luc=self.svc.now().isoformat(),
                     so_no=so_no_hien_tai(self.svc, ct))

@@ -51,7 +51,14 @@ export type GiaoDich = {
   khop_boi?: "ma_hoa_don" | "chu_tro";
   phan_bo?: { ma_hd: string; so_tien: number }[];
 };
-export type TinNhan = { role: "user" | "assistant"; text: string; /** mã hóa đơn cần hiện VietQR */ qr?: string[] };
+export type TinNhan = {
+  role: "user" | "assistant";
+  text: string;
+  /** mã hóa đơn cần hiện VietQR */
+  qr?: string[];
+  /** khóa S3 của ảnh chủ trọ gửi kèm (lịch sử) */
+  anh?: string[];
+};
 export type Phien = { id: string; tieu_de: string; cap_nhat_luc: string; so_tin: number };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
 export type State = {

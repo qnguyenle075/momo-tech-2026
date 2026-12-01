@@ -108,3 +108,17 @@ def test_doi_ma_anh_viet_hoa_va_loc_goi_y(ctx):
     call(app, "POST", "/api/chat", {"text": "phòng 3", "anh": [up["key"]]}, tok)
     mo_ta = bedrock.calls[3]["messages"][-1]["content"][0]["text"]
     assert "11718" in mo_ta and "111718" not in mo_ta  # kỳ trước P3 = 11630 → 111718 vô lý, bị loại
+
+
+def test_lich_su_luu_ma_anh_de_mo_lai_van_thay_anh(ctx):
+    """Mở lại cuộc trò chuyện: tin của chủ trọ có khóa ảnh (giao diện hiện ảnh thật thay vì "(kèm 1 ảnh)")."""
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    _, up = call(app, "POST", "/api/upload-url", {"content_type": "image/jpeg"}, tok)
+    bedrock.them(*doc_dong_ho(4123, 412), tra_loi("Ảnh phòng 1 bị mờ, anh chụp lại giúp em nhé."))
+    st, r = call(app, "POST", "/api/chat", {"text": "phòng 1", "anh": [up["key"]]}, tok)
+    assert st == 200 and r["phien"]
+    st, p = call(app, "GET", f"/api/phien/{r['phien']}", token=tok)
+    assert st == 200 and p["tin"][0]["anh"] == [up["key"]]
+    st, x = call(app, "GET", "/api/anh", token=tok, q={"key": up["key"]})
+    assert st == 200 and x["url"]  # ảnh xem được bằng link tạm

@@ -5,11 +5,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, taiAnh } from "@/lib/api";
 import type { ChatKetQua, State, TinNhan } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
+import AnhS3 from "./AnhS3";
 import Markdown from "./Markdown";
 import TheQR from "./TheQR";
 import { Card, cn } from "./ui";
 
-type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
+type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
 
 // Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
 // nên chỉ hiện ảnh mẫu ở kịch bản đó.
@@ -82,6 +83,8 @@ export default function ChatPanel({
     tinBanDau.map((t) => {
       if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr };
       const { text, soAnh } = boGhiChuAnh(t.text);
+      // có khóa ảnh thì hiện ảnh thật; lịch sử cũ (trước khi lưu ảnh) thì ghi "(kèm N ảnh)"
+      if (t.anh?.length) return { role: t.role, text, anhS3: t.anh };
       return { role: t.role, text: soAnh ? `${text}${text ? "\n" : ""}(kèm ${soAnh} ảnh)` : text };
     }),
   );
@@ -215,7 +218,20 @@ export default function ChatPanel({
                     ))}
                   </div>
                 )}
-                <span className="whitespace-pre-wrap">{t.text}</span>
+                {t.anhS3 && t.anhS3.length > 0 && (
+                  <div className={cn("flex flex-wrap gap-1.5", t.text && "mb-2")}>
+                    {t.anhS3.map((k, j) => (
+                      <AnhS3
+                        key={k}
+                        s3Key={k}
+                        alt={`Ảnh ${j + 1} chủ trọ gửi`}
+                        className="h-20 w-20 ring-1 ring-giay/30"
+                        onClick={(url) => window.open(url, "_blank", "noopener")}
+                      />
+                    ))}
+                  </div>
+                )}
+                {t.text && <span className="whitespace-pre-wrap">{t.text}</span>}
               </div>
             </div>
           ) : (
