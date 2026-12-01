@@ -67,6 +67,7 @@ class App:
         r("POST", r"/api/chi-so", self.go_chi_so, True)
         r("POST", r"/api/phong/(?P<ma>P\d{1,4})/tra-phong", self.tra_phong, True)
         r("GET", r"/api/phien", self.ds_phien, True)
+        r("GET", r"/api/so-thu", self.so_thu, True)
         r("GET", r"/api/phien/(?P<id>[a-f0-9]{12})", self.doc_phien, True)
         r("POST", r"/api/phien/(?P<id>[a-f0-9]{12})/xoa", self.xoa_phien, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/duyet", self.duyet, True)
@@ -187,6 +188,14 @@ class App:
     def ds_phien(self, req):
         return {"phien": phien.danh_sach(self.store, req["ct"])}
 
+    def so_thu(self, req):
+        """Sổ thu: mọi khoản tiền đã nhận trong khoảng ngày (?tu=YYYY-MM-DD&den=YYYY-MM-DD)."""
+        q = req["q"]
+        for k in ("tu", "den"):
+            if q.get(k) and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(q[k])):
+                raise HttpLoi(400, "Ngày phải có dạng YYYY-MM-DD")
+        return {"thu": self.svc.so_thu(req["ct"], q.get("tu"), q.get("den"))}
+
     def doc_phien(self, req, id):
         p = phien.doc(self.store, req["ct"], id)
         if p is None:
@@ -249,7 +258,7 @@ class App:
         return {"hoa_don": self.svc.huy_thu_hoa_don(req["ct"], ma)}
 
     def thu_tay(self, req, ma):
-        hd = self.svc.ghi_thu(req["ct"], ma, int(req["body"]["so_tien"]))
+        hd = self.svc.ghi_thu(req["ct"], ma, int(req["body"]["so_tien"]), nguon="tien_mat")
         return {"hoa_don": hd}
 
     def ngan_hang(self, req):

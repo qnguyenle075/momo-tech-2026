@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, DoorOpen, LayoutGrid, LogOut, Menu, MessageSquareText, Receipt, Settings, X } from "lucide-react";
+import { ChartColumn, ClipboardCheck, DoorOpen, LayoutGrid, LogOut, Menu, MessageSquareText, Receipt, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use, useState, type ReactNode } from "react";
@@ -16,6 +16,7 @@ export const MUC: Muc[] = [
   { href: "/app/tro-ly", ten: "Trợ lý", icon: MessageSquareText },
   { href: "/app/duyet", ten: "Chờ duyệt", icon: ClipboardCheck, dem: (t) => t.soNhap },
   { href: "/app/hoa-don", ten: "Hóa đơn", icon: Receipt },
+  { href: "/app/so-thu", ten: "Sổ thu", icon: ChartColumn },
   // "Tiền về" (giao dịch SePay) ẩn từ 01/12: người thuê gửi biên lai, chủ trọ duyệt ở Chờ duyệt. Trang /app/tien-ve vẫn còn.
   { href: "/app/phong", ten: "Phòng", icon: DoorOpen },
   { href: "/app/cai-dat", ten: "Cài đặt", icon: Settings },

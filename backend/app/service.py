@@ -929,7 +929,7 @@ class Service:
                 bo.append(K.ten_ky(k["ky"]).lower())
                 continue
             phan = min(int(k["so_tien"]), con)
-            self.ghi_thu(ct, k["ma_hd"], phan)
+            self.ghi_thu(ct, k["ma_hd"], phan, nguon="tro_ly")
             da += phan
         bao = f"Đã ghi thu {vnd(da)} cho {p['ma']}" if da else f"{p['ma']} không còn gì để thu"
         if bo:
@@ -1044,7 +1044,7 @@ class Service:
             return self.s.get(_pk(ref["ct"]), ref["sk"])
         return self.hoa_don(ref["ct"], ref["ky"], ref["ma"])
 
-    def ghi_thu(self, ct: str, ma_hd: str, so_tien: int, gd_id: str | None = None) -> dict:
+    def ghi_thu(self, ct: str, ma_hd: str, so_tien: int, gd_id: str | None = None, nguon: str | None = None) -> dict:
         found = self.tra_hoa_don_theo_ma(ma_hd)
         if found is None or found[0] != ct:
             raise LoiNghiepVu(f"Không tìm thấy hóa đơn {ma_hd}")
@@ -1057,7 +1057,52 @@ class Service:
         hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
         hd.setdefault("lich_su_thu", []).append({"so_tien": so_tien, "gd_id": gd_id, "luc": self.now().isoformat()})
         self.s.put(_pk(ct), hd.get("sk") or f"HD#{hd['ky']}#{hd['phong']}", hd)
+        self._ghi_so_thu(ct, hd, so_tien, nguon or ("chuyen_khoan" if gd_id else "tien_mat"), gd_id)
         return hd
+
+    # ---------- sổ thu: MỌI khoản tiền đã nhận, chỉ thêm, không sửa / xóa ----------
+    # Hóa đơn có thể bị xóa (trả phòng), sổ thu thì không: là sự thật "đã nhận bao nhiêu, lúc nào, của ai".
+    # Khóa THU#{lúc ISO}#{id} nên đọc theo khoảng ngày bằng tiền tố. Hủy ghi thu = một dòng ÂM (giữ dấu vết).
+
+    NGUON_THU = ("tien_mat", "bien_lai", "tro_ly", "chuyen_khoan", "huy")
+
+    def _luc_gd(self, ct: str, gd_id: str | None) -> str | None:
+        """Thời điểm tiền về theo giao dịch ngân hàng ("2026-10-05 09:00:00") → ISO giờ VN; không có thì None."""
+        if not gd_id:
+            return None
+        gd = self.s.get(_pk(ct), f"GD#{gd_id}") or {}
+        try:
+            dt = datetime.strptime(str(gd.get("thoi_gian") or "")[:19], "%Y-%m-%d %H:%M:%S")
+            return dt.replace(tzinfo=self.now().tzinfo).isoformat()
+        except ValueError:
+            return None
+
+    def _ghi_so_thu(self, ct: str, hd: dict, so_tien: int, nguon: str, gd_id: str | None = None, luc: str | None = None) -> None:
+        luc = luc or (self._luc_gd(ct, gd_id) if nguon == "chuyen_khoan" else None) or self.now().isoformat()
+        self.s.put(_pk(ct), f"THU#{luc}#{_id()[:8]}", {
+            "luc": luc, "so_tien": int(so_tien), "nguon": nguon if nguon in self.NGUON_THU else "tien_mat",
+            "phong": hd["phong"], "ten_nguoi_thue": hd.get("ten_nguoi_thue"), "ma_hd": hd["ma_hd"], "ky": hd["ky"],
+            "khoan": hd.get("mo_ta") if hd.get("rieng") else f"Tiền phòng {K.ten_ky(hd['ky']).lower()}",
+        })
+
+    def so_thu(self, ct: str, tu: str | None = None, den: str | None = None) -> list[dict]:
+        """Các khoản đã nhận trong [tu, den] (YYYY-MM-DD, tính cả hai đầu), mới nhất trước."""
+        self._chep_so_thu_cu(ct)
+        ra = [x for x in self.s.query(_pk(ct), "THU#")
+              if (not tu or x["luc"][:10] >= tu) and (not den or x["luc"][:10] <= den)]
+        return sorted(ra, key=lambda x: x["luc"], reverse=True)[:5000]
+
+    def _chep_so_thu_cu(self, ct: str) -> None:
+        """Một lần cho dữ liệu có từ trước khi có sổ thu: chép từ lịch sử thu của các hóa đơn còn lại."""
+        if self.s.get(_pk(ct), "SOTHU#CHEP") is not None:
+            return
+        if not self.s.query(_pk(ct), "THU#"):
+            for hd in self.hoa_dons(ct):
+                for x in hd.get("lich_su_thu") or []:
+                    nguon = "huy" if x.get("huy") else ("chuyen_khoan" if x.get("gd_id") else "tien_mat")
+                    luc = (self._luc_gd(ct, x.get("gd_id")) if nguon == "chuyen_khoan" else None) or x.get("luc")
+                    self._ghi_so_thu(ct, hd, int(x["so_tien"]), nguon, x.get("gd_id"), luc)
+        self.s.put(_pk(ct), "SOTHU#CHEP", {"luc": self.now().isoformat()})
 
     # ---------- biên lai người thuê gửi (thay SePay) ----------
 
@@ -1143,7 +1188,7 @@ class Service:
         self._bo_cho_xac_nhan(ct, p["ma_hd"])
         if con <= 0:
             return f"Hóa đơn {p['ma_hd']} đã thu đủ từ trước"
-        hd = self.ghi_thu(ct, p["ma_hd"], min(int(p["so_tien"]), con))
+        hd = self.ghi_thu(ct, p["ma_hd"], min(int(p["so_tien"]), con), nguon="bien_lai")
         return f"Đã ghi thu {vnd(min(int(p['so_tien']), con))} cho {p['ma']} theo biên lai" + (
             f", còn {vnd(hd['tong'] - hd['da_thu'])}" if hd["tong"] > hd["da_thu"] else "")
 
@@ -1166,6 +1211,7 @@ class Service:
         hd["trang_thai"] = _trang_thai(hd["tong"], hd["da_thu"])
         hd.setdefault("lich_su_thu", []).append({"so_tien": -so_tien, "gd_id": gd_id, "huy": True, "luc": self.now().isoformat()})
         self._luu_hd(ct, hd)
+        self._ghi_so_thu(ct, hd, -so_tien, "huy", gd_id)
 
     def bo_khop_giao_dich(self, ct: str, gd_id: str) -> dict:
         """Khớp nhầm: trả tiền của giao dịch khỏi MỌI hóa đơn nó đã chia vào, giao dịch quay về 'Chưa khớp'
