@@ -236,6 +236,78 @@ class Service:
         self.s.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
         return nh
 
+    # ---------- hợp đồng thuê phòng (in ra ký tay) ----------
+    # Thông tin chủ trọ (CCCD...) do CHỦ TRỌ tự điền ở Cài đặt, in lên hợp đồng; KHÔNG bao giờ đưa cho AI.
+    # Người thuê tự ghi CCCD / ngày sinh / địa chỉ lên bản in. AI chỉ điền ngày bắt đầu, thời hạn, tiền cọc, ngày thu tiền;
+    # mọi con số khác (giá, phí) code lấy từ sổ trọ. Điều khoản là mẫu cố định ở giao diện, AI không viết điều khoản.
+
+    TRUONG_CHU_TRO = ("ho_ten", "ngay_sinh", "cccd", "ngay_cap", "noi_cap", "dia_chi", "sdt", "dia_chi_nha_tro")
+
+    def cai_chu_tro(self, ct: str, tt: dict) -> dict:
+        ra = {k: re.sub(r"\s+", " ", str(tt.get(k) or "")).strip()[:160] for k in self.TRUONG_CHU_TRO}
+        if ra["cccd"] and not re.fullmatch(r"\d{9}|\d{12}", ra["cccd"]):
+            raise LoiNghiepVu("Số CCCD phải có 12 chữ số (hoặc CMND 9 chữ số)")
+        prof = self.profile(ct)
+        prof["chu_tro"] = ra
+        self.luu_profile(ct, prof)
+        return ra
+
+    def de_xuat_hop_dong(self, ct: str, ma, ngay_bat_dau: str, thoi_han_thang: int, tien_coc: int,
+                         ngay_thu_tien: int = 5) -> dict:
+        r = self.phong(ct, ma)
+        if not r.get("ten_nguoi_thue"):
+            raise LoiNghiepVu(f"{r['ma']} chưa có người thuê. Thêm người thuê trước rồi mới soạn hợp đồng")
+        try:
+            bd = datetime.strptime(str(ngay_bat_dau), "%Y-%m-%d").date()
+        except ValueError:
+            raise LoiNghiepVu("Ngày bắt đầu phải có dạng YYYY-MM-DD") from None
+        thoi_han_thang, tien_coc, ngay_thu_tien = int(thoi_han_thang), int(tien_coc), int(ngay_thu_tien)
+        if not 1 <= thoi_han_thang <= 60:
+            raise LoiNghiepVu("Thời hạn hợp đồng từ 1 đến 60 tháng")
+        if not 0 <= tien_coc <= 200_000_000:
+            raise LoiNghiepVu("Tiền cọc không hợp lệ")
+        if not 1 <= ngay_thu_tien <= 28:
+            raise LoiNghiepVu("Ngày thu tiền hằng tháng từ 1 đến 28")
+        # ngày kết thúc = cùng ngày sau N tháng, lùi 1 ngày (vd 01/12/2026 + 12 tháng → 30/11/2027)
+        m = bd.month - 1 + thoi_han_thang
+        nam, thang = bd.year + m // 12, m % 12 + 1
+        import calendar
+        kt = bd.replace(year=nam, month=thang, day=min(bd.day, calendar.monthrange(nam, thang)[1]))
+        from datetime import timedelta
+        kt = kt - timedelta(days=1)
+        bg = self.profile(ct).get("bang_gia") or {}
+        p = {
+            "ma": r["ma"], "ten_nguoi_thue": r["ten_nguoi_thue"], "sdt_nguoi_thue": r.get("sdt"), "so_nguoi": r.get("so_nguoi"),
+            "ngay_bat_dau": bd.isoformat(), "ngay_ket_thuc": kt.isoformat(), "thoi_han_thang": thoi_han_thang,
+            "tien_coc": tien_coc, "ngay_thu_tien": ngay_thu_tien,
+            "gia_phong": int(r.get("gia_phong") or bg.get("gia_phong") or 0),
+            "bang_gia": bg, "so_luong_phi": r.get("so_luong_phi") or {},
+        }
+        cb = []
+        if not (self.profile(ct).get("chu_tro") or {}).get("ho_ten"):
+            cb.append({"ma": "THIEU_CHU_TRO", "muc": "canh_bao", "thong_diep":
+                       "Chưa có thông tin chủ trọ (Cài đặt → Thông tin chủ trọ). Phần Bên cho thuê sẽ để trống để ghi tay."})
+        return self.tao_nhap(
+            ct, "hop_dong", p,
+            f"Hợp đồng thuê {r['ma']} với {r['ten_nguoi_thue']}: từ {bd:%d/%m/%Y} đến {kt:%d/%m/%Y} ({thoi_han_thang} tháng), "
+            f"tiền phòng {vnd(p['gia_phong'])}/tháng, cọc {vnd(tien_coc)}, thu tiền trước ngày {ngay_thu_tien} hằng tháng",
+            cb,
+        )
+
+    def _ap_hop_dong(self, ct: str, p: dict) -> str:
+        hd = {**p, "id": _id(), "tao_luc": self.now().isoformat(), "nha_tro": self.profile(ct).get("ten"),
+              "chu_tro": self.profile(ct).get("chu_tro") or {}}
+        self.s.put(_pk(ct), f"HOPDONG#{hd['id']}", hd)
+        return f"Đã lập hợp đồng thuê {p['ma']}. Mở trang phòng {p['ma']} để xem và in"
+
+    def hop_dongs(self, ct: str) -> list[dict]:
+        return sorted(self.s.query(_pk(ct), "HOPDONG#"), key=lambda h: h["tao_luc"], reverse=True)
+
+    def xoa_hop_dong(self, ct: str, id_: str) -> None:
+        if not re.fullmatch(r"[a-f0-9]{6,40}", id_ or ""):
+            raise LoiNghiepVu("Mã hợp đồng không hợp lệ")
+        self.s.delete(_pk(ct), f"HOPDONG#{id_}")
+
     def de_xuat_ngan_hang(self, ct: str, ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
         tim = tim_ngan_hang(ngan_hang)
         if tim is None:
@@ -380,6 +452,7 @@ class Service:
             "hoa_don_rieng": self._ap_hoa_don_rieng,
             "huy_thu": self._ap_huy_thu,
             "bien_lai": self._ap_bien_lai,
+            "hop_dong": self._ap_hop_dong,
         }.get(d["loai"])
         if fn is None:
             raise LoiNghiepVu("Loại bản nháp này không còn dùng nữa, anh/chị bấm Hủy để xóa nó")

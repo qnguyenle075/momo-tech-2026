@@ -97,7 +97,7 @@ def noi_tra_phong(cau: str | list[str]) -> bool:
 _NOI_TAO_NHAP = re.compile(r"(đã|vừa)\s+tạo\s+(\d+\s+)?(bản\s+)?nháp", re.I)
 _LO_NOI_BO = re.compile(
     r"\btool\b|\(Hệ thống|Cập nhật từ lượt trước|Việc đã làm lượt này|SỔ TRỌ HIỆN TẠI|gọi (đúng )?công cụ|\b(tao_nha_tro|ghi_chi_so|cap_nhat_phong"
-    r"|them_dieu_chinh|ghi_thu_tien|huy_ghi_thu|tao_hoa_don_rieng|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
+    r"|them_dieu_chinh|ghi_thu_tien|huy_ghi_thu|soan_hop_dong|tao_hoa_don_rieng|lap_hoa_don|tra_cuu_cong_no|tra_cuu_doanh_thu|xem_hoa_don|xem_hoa_don_ky|xem_phong|xem_ban_nhap"
     r"|xem_giao_dich|cai_tai_khoan_ngan_hang|chi_so_dau_dien|chi_so_dau_nuoc|sua_bang_gia|so_luong_phi|tinh_theo"
     r"|so_tien|don_vi|phi_co_dinh|ma_hd|tra_phong)\b"
     # JSON dán cho chủ trọ (lỗi thật benchmark 30/11: ```[{"ten": "Tiền xe máy", "so_tien": 100000, ...}]```)
@@ -216,6 +216,15 @@ TOOLS = [
         "phong": PHONG,
         "ky": {"type": "string", "description": "Kỳ YYYY-MM; chỉ điền khi chủ trọ nói rõ tháng nào"},
     }, ["phong"]),
+    _tool("soan_hop_dong", "Soạn HỢP ĐỒNG THUÊ PHÒNG cho người thuê hiện tại của một phòng (để in ra ký tay). Chỉ điền "
+          "ngày bắt đầu, thời hạn, tiền cọc, ngày thu tiền; giá và phí hệ thống tự lấy từ sổ trọ. Thiếu thời hạn hoặc tiền cọc thì "
+          "HỎI LẠI, không đoán. Tạo bản nháp.", {
+        "phong": PHONG,
+        "ngay_bat_dau": {"type": "string", "description": "YYYY-MM-DD. Chủ trọ nói 'từ hôm nay' thì là ngày hôm nay"},
+        "thoi_han_thang": {"type": "integer", "description": "Số tháng (1 năm = 12)"},
+        "tien_coc": {"type": "integer", "description": "VND, đúng số chủ trọ nói; 0 nếu chủ trọ nói không cọc"},
+        "ngay_thu_tien": {"type": "integer", "description": "Ngày trong tháng phải trả tiền; bỏ trống = 5"},
+    }, ["phong", "ngay_bat_dau", "thoi_han_thang", "tien_coc"]),
     _tool("ghi_thu_tien", "Chủ trọ báo người thuê ĐÃ TRẢ / ĐÃ ĐÓNG / ĐÃ GỬI tiền phòng (tiền mặt, hoặc chuyển khoản mà "
           "hệ thống chưa tự khớp), vd 'phòng 3 trả tiền đủ rồi', 'P2 đóng 1 triệu'. Hệ thống tự tính số còn nợ. "
           "KHÔNG phải trả phòng / dọn đi. Tạo bản nháp.", {
@@ -409,6 +418,13 @@ class Agent:
                 d = svc.de_xuat_hoa_don_rieng(ct, a["phong"], a["mo_ta"], a["so_tien"])
             elif name == "huy_ghi_thu":
                 d = svc.de_xuat_huy_thu(ct, a["phong"], a.get("ky") or None)
+            elif name == "soan_hop_dong":
+                tien_trong_cau = so_tien_trong_cau(" ".join(self._cau_chu_tro))
+                if int(a["tien_coc"]) and tien_trong_cau and int(a["tien_coc"]) not in tien_trong_cau:
+                    return {"loi": f"Tiền cọc {a['tien_coc']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
+                                   "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
+                d = svc.de_xuat_hop_dong(ct, a["phong"], a["ngay_bat_dau"], a["thoi_han_thang"], a["tien_coc"],
+                                         a.get("ngay_thu_tien") or 5)
             elif name == "ghi_thu_tien":
                 st = a.get("so_tien")
                 d = svc.de_xuat_thu_tien(ct, a["phong"], int(st) if st else None, a.get("ky") or None)

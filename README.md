@@ -38,6 +38,7 @@ Muốn xem ngay một nhà trọ có sẵn dữ liệu thì dùng tài khoản t
 | Thu tiền | Người thuê quét VietQR, gửi ảnh biên lai trên trang hóa đơn; trợ lý đối chiếu, chủ trọ duyệt. Ghi thu tiền mặt bằng nút hoặc câu nhắn. Hủy ghi thu khi ghi nhầm. |
 | Sổ thu | Mọi khoản tiền đã nhận lưu riêng, chỉ thêm, không sửa, không mất khi hóa đơn bị xóa. Lọc ngày, biểu đồ, theo phòng, theo cách trả. |
 | Phòng | Người thuê, số người, số xe, giá riêng. **Trả phòng chỉ khi đã trả đủ tiền**; trả phòng xóa thông tin người thuê và hóa đơn của phòng, giữ chỉ số công tơ. |
+| Hợp đồng | *"làm hợp đồng phòng 1 từ hôm nay, 12 tháng, cọc 2tr5"* → bản nháp → trang hợp đồng thuê phòng khổ A4 để **in ra ký tay**. Điều khoản là mẫu cố định trong code (AI không viết điều khoản); AI chỉ điền ngày bắt đầu, thời hạn, tiền cọc; giá và phí lấy từ sổ trọ; số tiền ghi kèm bằng chữ. Thông tin chủ trọ (họ tên, CCCD…) nhập một lần ở Cài đặt; người thuê tự ghi CCCD, ngày sinh, địa chỉ lên bản in. |
 | Trợ lý | Trả lời số liệu từ sổ trọ (ai nợ, chốt số chưa, tháng trước dùng bao nhiêu), soạn tin nhắc nợ kèm link hóa đơn, nhiều cuộc trò chuyện riêng, lịch sử hiện lại cả ảnh đã gửi. |
 
 ## Nguyên tắc
@@ -97,7 +98,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 315 test
+cd backend && uv run pytest                                  # 318 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 
@@ -177,6 +178,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 ## Dữ liệu
 
 - Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo. Sản phẩm không dùng dữ liệu cá nhân thật.
+- Thông tin chủ trọ để in hợp đồng (họ tên, ngày sinh, số CCCD, ngày và nơi cấp, địa chỉ, SĐT) do chính chủ trọ nhập, lưu trong DynamoDB của nhà trọ đó, chỉ hiện cho chủ trọ và trên hợp đồng; **không bao giờ gửi cho mô hình AI** (có test kiểm tra). App không lưu CCCD của người thuê.
 - Ảnh công tơ trong `demo-data/benchmark/` và `web/public/mau/`. **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng).
 - Ảnh chụp màn hình sản phẩm trên trang giới thiệu (`web/public/anh/tong-quan.jpg`, `nguoi-thue.jpg`) chụp từ tài khoản thử nghiệm.
 

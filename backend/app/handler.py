@@ -75,6 +75,8 @@ class App:
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/huy-thu", self.huy_thu, True)
         r("POST", r"/api/ngan-hang", self.ngan_hang, True)
+        r("POST", r"/api/chu-tro", self.chu_tro, True)
+        r("POST", r"/api/hop-dong/(?P<id>[a-f0-9]+)/xoa", self.xoa_hop_dong, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/khop", self.khop_giao_dich, True)
         r("POST", r"/api/giao-dich/(?P<id>[A-Za-z0-9-]+)/bo-qua", self.bo_qua_giao_dich, True)
         r("POST", r"/api/gia-lap/tien-ve", self.gia_lap_tien_ve, True)
@@ -145,7 +147,8 @@ class App:
         return {
             "ky_hien_tai": ky,
             "nha_tro": {"ten": prof.get("ten"), "thu_nghiem": bool(prof.get("thu_nghiem")), "kich_ban": prof.get("kich_ban"),
-                        "ngan_hang": prof.get("ngan_hang"), "bang_gia": prof.get("bang_gia")},
+                        "ngan_hang": prof.get("ngan_hang"), "bang_gia": prof.get("bang_gia"),
+                        "chu_tro": prof.get("chu_tro")},
             "phong": [
                 {**r, "chi_so": {l: svc.chi_so(ct, ky, r["ma"], l) for l in ("dien", "nuoc")},
                  # null = chưa có mốc (phòng mới chưa nhập chỉ số đầu), KHÔNG phải 0
@@ -156,6 +159,7 @@ class App:
             "ban_nhap": svc.nhaps(ct),
             "hoa_don": sorted(svc.hoa_dons(ct), key=lambda h: (h["ky"], int(h["phong"][1:])), reverse=True),
             "giao_dich": svc.giao_dichs(ct)[:30],
+            "hop_dong": svc.hop_dongs(ct),
             "link_hoa_don_goc": f"{config.PUBLIC_WEB_URL}/hoa-don?t=",
             "ds_ngan_hang": danh_sach_ngan_hang(),
         }
@@ -260,6 +264,14 @@ class App:
     def thu_tay(self, req, ma):
         hd = self.svc.ghi_thu(req["ct"], ma, int(req["body"]["so_tien"]), nguon="tien_mat")
         return {"hoa_don": hd}
+
+    def chu_tro(self, req):
+        """Thông tin chủ trọ in lên hợp đồng (chủ trọ tự nhập, không qua AI)."""
+        return {"chu_tro": self.svc.cai_chu_tro(req["ct"], req["body"] or {})}
+
+    def xoa_hop_dong(self, req, id):
+        self.svc.xoa_hop_dong(req["ct"], id)
+        return {"ok": True}
 
     def ngan_hang(self, req):
         b = req["body"]

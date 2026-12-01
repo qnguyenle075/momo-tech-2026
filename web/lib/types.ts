@@ -67,9 +67,46 @@ export type TinNhan = {
 };
 export type Phien = { id: string; tieu_de: string; cap_nhat_luc: string; so_tin: number };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
+/** Thông tin chủ trọ in lên hợp đồng (chủ trọ tự nhập ở Cài đặt; không đưa cho AI). */
+export type ChuTro = {
+  ho_ten: string;
+  ngay_sinh: string;
+  cccd: string;
+  ngay_cap: string;
+  noi_cap: string;
+  dia_chi: string;
+  sdt: string;
+  dia_chi_nha_tro: string;
+};
+export type HopDong = {
+  id: string;
+  tao_luc: string;
+  nha_tro: string | null;
+  chu_tro: Partial<ChuTro>;
+  ma: string;
+  ten_nguoi_thue: string;
+  sdt_nguoi_thue: string | null;
+  so_nguoi: number;
+  ngay_bat_dau: string;
+  ngay_ket_thuc: string;
+  thoi_han_thang: number;
+  tien_coc: number;
+  ngay_thu_tien: number;
+  gia_phong: number;
+  bang_gia: Record<string, unknown>;
+  so_luong_phi: Record<string, number>;
+};
 export type State = {
   ky_hien_tai: string;
-  nha_tro: { ten: string; thu_nghiem: boolean; kich_ban: string | null; ngan_hang: NganHang | null; bang_gia: Record<string, unknown> | null };
+  nha_tro: {
+    ten: string;
+    thu_nghiem: boolean;
+    kich_ban: string | null;
+    ngan_hang: NganHang | null;
+    bang_gia: Record<string, unknown> | null;
+    chu_tro?: Partial<ChuTro> | null;
+  };
+  hop_dong?: HopDong[];
   phong: Phong[];
   ban_nhap: BanNhap[];
   hoa_don: HoaDon[];

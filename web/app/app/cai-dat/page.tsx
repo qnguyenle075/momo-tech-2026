@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import FormChuTro from "@/components/FormChuTro";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -97,6 +98,10 @@ export default function CaiDat() {
             mô tả nhà trọ để thiết lập.
           </p>
         )}
+      </Muc>
+
+      <Muc ten="Thông tin chủ trọ (in trên hợp đồng)">
+        <FormChuTro dau={state.nha_tro.chu_tro} onXong={taiLai} />
       </Muc>
 
       <Muc ten="Tài khoản nhận tiền">

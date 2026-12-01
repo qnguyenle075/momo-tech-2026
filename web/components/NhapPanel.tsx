@@ -3,6 +3,7 @@
 import {
   Banknote,
   Building2,
+  FileSignature,
   Check,
   ClipboardCheck,
   Gauge,
@@ -30,6 +31,7 @@ const LOAI: Record<string, { ten: string; icon: typeof Gauge }> = {
   hoa_don_rieng: { ten: "Hóa đơn riêng", icon: Receipt },
   huy_thu: { ten: "Hủy ghi thu", icon: Banknote },
   bien_lai: { ten: "Biên lai người thuê gửi", icon: Receipt },
+  hop_dong: { ten: "Hợp đồng thuê phòng", icon: FileSignature },
   lap_hoa_don: { ten: "Lập hóa đơn", icon: Receipt },
   ngan_hang: { ten: "Tài khoản nhận tiền", icon: Banknote },
   bang_gia: { ten: "Bảng giá", icon: Building2 },

@@ -146,6 +146,16 @@ a.underline:hover {
   text-decoration-color: var(--color-accent-2);
 }
 
+/* In (hợp đồng, hóa đơn): giấy trắng phẳng, không vân, không bóng, không viền */
+@media print {
+  .giay-cotton,
+  .giay-cotton-phang {
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nut-the:hover:not(:disabled),
   .nut-the:active:not(:disabled) {

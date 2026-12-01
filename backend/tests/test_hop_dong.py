@@ -1,0 +1,61 @@
+"""Hợp đồng thuê phòng: AI chỉ điền ngày, thời hạn, cọc; chủ trọ duyệt; CCCD chủ trọ không bao giờ tới AI."""
+
+import json
+
+import pytest
+
+from app import auth
+from app.seed import dung_kich_ban
+from app.service import LoiNghiepVu, Service
+from app.store import MemoryStore
+from tests.fakes import goi_tool, tra_loi
+from tests.tro_giup import call, duyet_het, tai_khoan_thu
+
+CCCD = "079123456789"
+
+
+@pytest.fixture
+def svc():
+    s = Service(MemoryStore())
+    dung_kich_ban(s, "ct1", "co_du_lieu")
+    return s
+
+
+def test_soan_duyet_luu_hop_dong(svc):
+    svc.cai_chu_tro("ct1", {"ho_ten": "Nguyễn Văn Chủ", "cccd": CCCD, "dia_chi": "Quận 3"})
+    d = svc.de_xuat_hop_dong("ct1", "P3", "2026-12-01", 12, 5_600_000)
+    assert d["loai"] == "hop_dong" and "30/11/2027" in d["mo_ta"] and d["canh_bao"] == []
+    assert svc.hop_dongs("ct1") == []  # chưa duyệt thì chưa có
+    svc.duyet_nhap("ct1", d["id"])
+    [h] = svc.hop_dongs("ct1")
+    assert h["ma"] == "P3" and h["ten_nguoi_thue"] == "Lê Hoàng Cường" and h["gia_phong"] == 2_800_000  # giá riêng của P3
+    assert h["ngay_ket_thuc"] == "2027-11-30" and h["chu_tro"]["cccd"] == CCCD
+    svc.xoa_hop_dong("ct1", h["id"])
+    assert svc.hop_dongs("ct1") == []
+
+
+def test_kiem_tra_dau_vao(svc):
+    with pytest.raises(LoiNghiepVu, match="12 chữ số"):
+        svc.cai_chu_tro("ct1", {"cccd": "123"})
+    with pytest.raises(LoiNghiepVu, match="YYYY-MM-DD"):
+        svc.de_xuat_hop_dong("ct1", "P1", "01/12/2026", 12, 0)
+    with pytest.raises(LoiNghiepVu, match="Thời hạn"):
+        svc.de_xuat_hop_dong("ct1", "P1", "2026-12-01", 0, 0)
+    d = svc.de_xuat_hop_dong("ct1", "P1", "2026-01-31", 1, 0)  # 31/01 + 1 tháng → 28/02, lùi 1 ngày
+    assert d["payload"]["ngay_ket_thuc"] == "2026-02-27" and d["canh_bao"][0]["ma"] == "THIEU_CHU_TRO"
+
+
+def test_tro_ly_soan_hop_dong_va_cccd_khong_toi_ai(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    call(app, "POST", "/api/chu-tro", {"ho_ten": "Nguyễn Văn Chủ", "cccd": CCCD}, tok)
+    bedrock.them(
+        goi_tool("soan_hop_dong", {"phong": "P1", "ngay_bat_dau": "2026-12-01", "thoi_han_thang": 6, "tien_coc": 3_000_000}),
+        tra_loi("Em đã soạn hợp đồng P1, anh bấm Duyệt nhé."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "làm hợp đồng phòng 1 từ 1/12, 6 tháng, cọc 3 triệu"}, tok)
+    assert st == 200 and [n["loai"] for n in r["ban_nhap"]] == ["hop_dong"]
+    assert CCCD not in json.dumps(bedrock.calls, ensure_ascii=False)  # mọi thứ gửi cho mô hình
+    duyet_het(app, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    assert len(s["hop_dong"]) == 1 and s["nha_tro"]["chu_tro"]["cccd"] == CCCD and auth.doc_token(tok)

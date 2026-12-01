@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button, ConDau, CongTo, PhongTag } from "@/components/ui";
 import { api } from "@/lib/api";
-import { kyThuong, tenHd, tenKy, vnd } from "@/lib/format";
+import { kyThuong, ngayVN, tenHd, tenKy, vnd } from "@/lib/format";
 import { daChotDu, loaiCanChot, useNhaTro } from "@/lib/nha-tro";
 
 function ChiTiet() {
@@ -139,6 +139,36 @@ function ChiTiet() {
             </ul>
           )}
 
+        </section>
+        <section className="giay-cotton-phang px-6 py-6 sm:px-8">
+          <h2 className="font-bien text-[1.75rem]">Hợp đồng</h2>
+          {(state.hop_dong || []).filter((x) => x.ma === p.ma).length === 0 ? (
+            <p className="mt-2 text-[15px] text-muc-2">
+              Chưa có hợp đồng. Nhắn{" "}
+              <Link href="/app/tro-ly" className="font-medium text-muc underline">
+                Trợ lý
+              </Link>
+              , ví dụ “làm hợp đồng {p.ma.toLowerCase().replace("p", "phòng ")} từ hôm nay, 12 tháng, cọc 1 tháng tiền phòng”.
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-vach border-y border-vach">
+              {(state.hop_dong || [])
+                .filter((x) => x.ma === p.ma)
+                .map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/app/hop-dong?id=${x.id}`} className="flex items-center gap-3 px-1 py-3.5 text-[15px] transition-colors duration-[120ms] hover:bg-mat">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{x.ten_nguoi_thue}</span>
+                        <span className="text-muc-2">
+                          {ngayVN(x.ngay_bat_dau)} đến {ngayVN(x.ngay_ket_thuc)}, cọc {vnd(x.tien_coc)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-medium underline underline-offset-4">Xem và in</span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          )}
         </section>
         {p.ten_nguoi_thue && <TraPhong ma={p.ma} ten={p.ten_nguoi_thue} conNo={conNo} />}
         </div>
