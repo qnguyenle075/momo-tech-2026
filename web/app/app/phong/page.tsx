@@ -23,16 +23,16 @@ export default function Phong() {
           , ví dụ “Nhà tôi có 8 phòng, 2tr5 một tháng, điện 3k5, nước 100k một người”.
         </Empty>
       ) : (
-        <ul className="divide-y divide-stone-200 border-y-2 border-muc">
+        <ul className="divide-y divide-vach border-y-2 border-muc">
           {state.phong.map((p) => (
             <li key={p.ma}>
-              <Link href={`/app/phong/chi-tiet?ma=${p.ma}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 py-3 hover:bg-stone-50">
+              <Link href={`/app/phong/chi-tiet?ma=${p.ma}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 py-3 hover:bg-mat">
                 <PhongTag ma={p.ma} />
                 <span className="min-w-0 flex-1 basis-36">
-                  <span className="block truncate font-medium">{p.ten_nguoi_thue || <span className="text-stone-500">Phòng trống</span>}</span>
-                  <span className="text-sm text-stone-600">
-                    {p.ten_nguoi_thue ? `${p.so_nguoi} người` : "—"}
-                    {p.gia_phong ? ` · giá riêng ${vnd(p.gia_phong)}` : ""}
+                  <span className="block truncate font-medium">{p.ten_nguoi_thue || <span className="text-muc-3">Phòng trống</span>}</span>
+                  <span className="text-sm text-muc-2">
+                    {p.ten_nguoi_thue ? `${p.so_nguoi} người` : "Phòng trống"}
+                    {p.gia_phong ? `, giá riêng ${vnd(p.gia_phong)}` : ""}
                   </span>
                 </span>
                 {p.ten_nguoi_thue && <CongTo so={p.chi_so.dien ?? p.chi_so_truoc.dien} nho />}
@@ -40,10 +40,10 @@ export default function Phong() {
                   {(no.get(p.ma) ?? 0) > 0 ? (
                     <span className="font-bien text-lg font-bold text-dau">Nợ {vnd(no.get(p.ma)!)}</span>
                   ) : (
-                    <span className="text-sm text-stone-500">Không nợ</span>
+                    <span className="text-sm text-muc-3">Không nợ</span>
                   )}
                 </span>
-                <ChevronRight className="h-4 w-4 text-stone-400" />
+                <ChevronRight className="h-4 w-4 text-muc-3" />
               </Link>
             </li>
           ))}

@@ -38,12 +38,13 @@ export default function TheQR({ maHd }: { maHd: string }) {
   const src = anh?.chuoi === chuoi ? anh.src : "";
 
   return (
-    <div className="mt-2 flex gap-3 rounded-lg bg-white p-3 ring-1 ring-stone-900/10">
+    // Không đóng khung: thẻ này nằm trong khung chat / khung duyệt, khung trong khung là mẫu máy làm (Hallmark gate 4)
+    <div className="mt-3 flex gap-3 border-t border-vach pt-3">
       <div className="w-32 shrink-0">
         {conLai <= 0 ? (
-          <div className="grid aspect-square place-items-center rounded-md bg-emerald-50 text-center text-sm font-medium text-emerald-800">Đã thu đủ</div>
+          <div className="grid aspect-square place-items-center rounded-md bg-xanh-nen text-center text-sm font-medium text-xanh">Đã thu đủ</div>
         ) : !nh ? (
-          <div className="grid aspect-square place-items-center rounded-md bg-stone-50 p-2 text-center text-xs text-stone-600">
+          <div className="grid aspect-square place-items-center rounded-md bg-mat p-2 text-center text-xs text-muc-2">
             Chưa cài tài khoản nhận tiền.{" "}
             <Link href="/app/cai-dat" className="font-medium text-bien-700 underline">
               Cài đặt
@@ -53,7 +54,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={`Mã VietQR hóa đơn ${h.ma_hd}`} className="aspect-square w-full" />
         ) : (
-          <div className="aspect-square w-full animate-pulse rounded-md bg-stone-100" />
+          <div className="aspect-square w-full animate-pulse rounded-md bg-mat-2" />
         )}
       </div>
       <div className="min-w-0 flex-1 text-sm">
@@ -63,11 +64,11 @@ export default function TheQR({ maHd }: { maHd: string }) {
         </div>
         <p className="mt-1.5 font-bien text-2xl font-semibold leading-none tabular-nums">{vnd(Math.max(conLai, 0))}</p>
         {nh && (
-          <p className="mt-1 truncate text-xs text-stone-500">
-            {nh.ten_ngan_hang} · {nh.so_tk}
+          <p className="mt-1 truncate text-xs text-muc-3">
+            {nh.ten_ngan_hang}, {nh.so_tk}
           </p>
         )}
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muc-3">
           Nội dung CK: <b className="font-mono text-muc">{h.ma_hd}</b>
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -75,7 +76,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
             <a
               href={src}
               download={`QR-${h.phong}-${h.ky}.png`}
-              className="inline-flex items-center gap-1 rounded-md bg-bien-700 px-2 py-1 text-xs font-medium text-white hover:bg-bien-800"
+              className="inline-flex items-center gap-1 rounded-md bg-bien-700 px-2 py-1 text-xs font-medium text-tren-bien hover:bg-bien-800"
             >
               <Download className="h-3.5 w-3.5" /> Tải ảnh QR
             </a>
@@ -84,7 +85,7 @@ export default function TheQR({ maHd }: { maHd: string }) {
             <button
               onClick={async () => setDaChep((await guiChoNguoiThue(h)) === "da_chep")}
               title="Link trang hóa đơn có mã QR để người thuê tự quét"
-              className="inline-flex items-center gap-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-200"
+              className="inline-flex items-center gap-1 rounded-md bg-mat-2 px-2 py-1 text-xs font-medium text-muc-2 hover:bg-vach"
             >
               {daChep ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />} {daChep ? "Đã chép link và lời nhắn" : "Gửi cho người thuê"}
             </button>

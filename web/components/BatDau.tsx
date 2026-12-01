@@ -28,7 +28,7 @@ export default function BatDau() {
     }
   }
 
-  const input = "w-full rounded-xl border-0 bg-white px-3.5 py-2.5 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-bien-600 outline-none";
+  const input = "w-full rounded-xl border-0 bg-giay px-3.5 py-2.5 ring-1 ring-inset ring-vach-dam placeholder:text-muc-3 focus:ring-2 focus:ring-bien-600 outline-none";
 
   return (
     <div className="max-w-md">
@@ -37,7 +37,7 @@ export default function BatDau() {
           <button
             key={f}
             onClick={() => setMoForm(f)}
-            className={cn("rounded-lg px-3 py-1.5 font-medium", moForm === f ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-white")}
+            className={cn("rounded-lg px-3 py-1.5 font-medium", moForm === f ? "bg-muc text-tren-bien" : "text-muc-2 hover:bg-giay")}
           >
             {f === "dang-nhap" ? "Đăng nhập" : "Đăng ký"}
           </button>
@@ -45,7 +45,7 @@ export default function BatDau() {
       </div>
 
       <form
-        className="mt-3 space-y-2.5 rounded-2xl bg-white/80 p-4 shadow-sm ring-1 ring-stone-900/5"
+        className="mt-3 space-y-2.5 rounded-2xl bg-giay/80 p-4 shadow-sm ring-1 ring-muc/5"
         onSubmit={(e) => {
           e.preventDefault();
           chay(() =>
@@ -71,7 +71,7 @@ export default function BatDau() {
           {moForm === "dang-ky" ? "Đăng ký" : "Đăng nhập"}
         </Button>
       </form>
-      {loi && <p className="mt-3 text-sm text-red-600">{loi}</p>}
+      {loi && <p className="mt-3 text-sm text-dau">{loi}</p>}
     </div>
   );
 }

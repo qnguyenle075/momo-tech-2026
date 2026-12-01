@@ -16,7 +16,7 @@ export default function AnhS3({ s3Key, alt, className, onClick }: { s3Key: strin
       huy = true;
     };
   }, [s3Key]);
-  if (!url) return <div className={cn("animate-pulse rounded-lg bg-stone-100", className)} />;
+  if (!url) return <div className={cn("animate-pulse rounded-lg bg-mat-2", className)} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt={alt} className={cn("cursor-zoom-in rounded-lg object-cover", className)} onClick={() => onClick?.(url)} />

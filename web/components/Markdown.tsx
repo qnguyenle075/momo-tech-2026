@@ -61,10 +61,10 @@ export default function Markdown({ text }: { text: string }) {
       return;
     }
     flush();
-    if (/^\s*-{3,}\s*$/.test(line)) blocks.push(<hr key={`h${idx}`} className="my-2 border-stone-200" />);
+    if (/^\s*-{3,}\s*$/.test(line)) blocks.push(<hr key={`h${idx}`} className="my-2 border-vach" />);
     else if (/^\s*>\s?/.test(line))
       blocks.push(
-        <p key={`q${idx}`} className="border-l-2 border-amber-400 pl-2 text-stone-700">
+        <p key={`q${idx}`} className="border-l-2 border-vang-vien pl-2 text-muc-2">
           {inline(line.replace(/^\s*>\s?/, ""), `q${idx}`)}
         </p>,
       );

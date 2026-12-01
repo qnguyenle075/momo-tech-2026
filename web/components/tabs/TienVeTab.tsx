@@ -51,7 +51,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
           Chọn hóa đơn <ChevronDown className={cn("h-4 w-4 transition", mo && "rotate-180")} />
         </Button>
         {hoiBoQua ? (
-          <span className="flex flex-wrap items-center gap-1 text-sm text-stone-600">
+          <span className="flex flex-wrap items-center gap-1 text-sm text-muc-2">
             Không phải tiền phòng? Không hoàn tác được.
             <Button size="sm" variant="dark" onClick={() => goi(`/api/giao-dich/${g.id}/bo-qua`, {})} disabled={dang}>
               Đúng, bỏ qua
@@ -67,22 +67,22 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
         )}
       </div>
       {mo && (
-        <div className="mt-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200">
+        <div className="mt-2 rounded-xl bg-mat p-2 ring-1 ring-vach">
           {conNo.length === 0 ? (
-            <p className="p-1 text-sm text-stone-500">Không còn hóa đơn nào đang nợ.</p>
+            <p className="p-1 text-sm text-muc-3">Không còn hóa đơn nào đang nợ.</p>
           ) : (
             <ul className="space-y-1">
               {conNo.map((h) => (
                 <li key={h.ma_hd}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-white">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-giay">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[#1747a6]"
+                      className="h-4 w-4 accent-bien-700"
                       checked={chon.includes(h.ma_hd)}
                       onChange={(e) => setChon((c) => (e.target.checked ? [...c, h.ma_hd] : c.filter((x) => x !== h.ma_hd)))}
                     />
                     <PhongTag ma={h.phong} />
-                    <span className="min-w-0 flex-1 truncate text-stone-600">{tenKy(h.ky)}</span>
+                    <span className="min-w-0 flex-1 truncate text-muc-2">{tenKy(h.ky)}</span>
                     <span className="tabular-nums">{vnd(h.tong - h.da_thu)}</span>
                   </label>
                 </li>
@@ -95,7 +95,7 @@ function KhopTay({ g, state, onXong }: { g: GiaoDich; state: State; onXong: () =
           </Button>
         </div>
       )}
-      {loi && <p className="mt-1 text-sm text-red-600">{loi}</p>}
+      {loi && <p className="mt-1 text-sm text-dau">{loi}</p>}
     </div>
   );
 }
@@ -108,7 +108,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
   const [tenTk, setTenTk] = useState(nh?.ten_tk || "");
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState("");
-  const input = "w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-bien-600 outline-none";
+  const input = "w-full rounded-lg border-0 bg-giay px-3 py-2 text-sm ring-1 ring-inset ring-vach-dam focus:ring-2 focus:ring-bien-600 outline-none";
 
   async function luu(e: React.FormEvent) {
     e.preventDefault();
@@ -127,17 +127,19 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
   }
 
   return (
-    <div className={cn("rounded-xl p-3 ring-1", nh ? "bg-white ring-stone-200" : "bg-amber-50 ring-amber-200")}>
+    <div className={cn("rounded-xl p-3 ring-1", nh ? "bg-giay ring-vach" : "bg-vang-nen ring-vang-vien")}>
       <div className="flex items-start gap-2.5">
-        <Landmark className={cn("mt-0.5 h-4.5 w-4.5 shrink-0", nh ? "text-stone-500" : "text-amber-700")} />
+        <Landmark className={cn("mt-0.5 h-4.5 w-4.5 shrink-0", nh ? "text-muc-3" : "text-vang")} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Tài khoản nhận tiền</p>
           {nh ? (
-            <p className="text-sm text-stone-600">
-              {nh.ten_ngan_hang} · <span className="tabular-nums">{nh.so_tk}</span> · {nh.ten_tk}
+            <p className="text-sm text-muc-2">
+              {nh.ten_ngan_hang}, số tài khoản <span className="tabular-nums">{nh.so_tk}</span>
+              <br />
+              {nh.ten_tk}
             </p>
           ) : (
-            <p className="text-sm text-amber-800">Chưa cài — hóa đơn chưa có mã VietQR để người thuê quét.</p>
+            <p className="text-sm text-vang">Chưa cài. Hóa đơn chưa có mã VietQR để người thuê quét.</p>
           )}
         </div>
         {nh && !state.nha_tro.thu_nghiem && !mo && (
@@ -147,7 +149,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
         )}
       </div>
       {state.nha_tro.thu_nghiem ? (
-        <p className="mt-1.5 text-xs text-stone-500">Tài khoản thử nghiệm dùng tài khoản ngân hàng giả, không đổi được.</p>
+        <p className="mt-1.5 text-xs text-muc-3">Tài khoản thử nghiệm dùng tài khoản ngân hàng giả, không đổi được.</p>
       ) : (
         mo && (
           <form onSubmit={luu} className="mt-3 space-y-2">
@@ -160,7 +162,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
             </select>
             <input className={input} placeholder="Số tài khoản" inputMode="numeric" value={soTk} onChange={(e) => setSoTk(e.target.value)} />
             <input className={input} placeholder="Tên chủ tài khoản" value={tenTk} onChange={(e) => setTenTk(e.target.value)} />
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-muc-3">
               Số tài khoản dùng để tạo mã VietQR. Khi bật SePay, giao dịch tiền vào tài khoản này (số tiền, nội dung) đi qua SePay để tự khớp hóa đơn.
             </p>
             <div className="flex gap-2">
@@ -174,7 +176,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
                 </Button>
               )}
             </div>
-            {loi && <p className="text-sm text-red-600">{loi}</p>}
+            {loi && <p className="text-sm text-dau">{loi}</p>}
           </form>
         )
       )}
@@ -202,9 +204,9 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
   return (
     <div className="space-y-4">
       {state.nha_tro.thu_nghiem && (
-        <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
-          <p className="text-sm font-medium text-sky-900">Giả lập tiền vào tài khoản</p>
-          <p className="text-xs text-sky-800/80">
+        <div className="rounded-xl bg-bien-50 p-3 ring-1 ring-bien-100">
+          <p className="text-sm font-medium text-bien-900">Giả lập tiền vào tài khoản</p>
+          <p className="text-xs text-bien-800/80">
             Bản thật nhận tiền tự động qua SePay. Hệ thống tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -215,7 +217,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
               </Button>
             ))}
           </div>
-          {loi && <p className="mt-2 text-sm text-red-600">{loi}</p>}
+          {loi && <p className="mt-2 text-sm text-dau">{loi}</p>}
         </div>
       )}
 
@@ -224,26 +226,26 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
         {state.giao_dich.length === 0 ? (
           <Empty icon={<Banknote className="h-6 w-6" />} title="Chưa có tiền về" />
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-vach">
             {state.giao_dich.map((g) => (
               <li key={g.id} className="flex items-start gap-3 py-2.5">
                 <span
                   className={cn(
                     "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                    g.trang_thai === "da_khop" ? "bg-emerald-50 text-emerald-700" : g.trang_thai === "bo_qua" ? "bg-stone-100 text-stone-500" : "bg-amber-50 text-amber-700",
+                    g.trang_thai === "da_khop" ? "bg-xanh-nen text-xanh" : g.trang_thai === "bo_qua" ? "bg-mat-2 text-muc-3" : "bg-vang-nen text-vang",
                   )}
                 >
                   <Banknote className="h-4.5 w-4.5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold tabular-nums text-emerald-700">+{vnd(g.so_tien)}</p>
+                    <p className="font-semibold tabular-nums text-xanh">+{vnd(g.so_tien)}</p>
                     <TrangThaiGD g={g} />
                   </div>
-                  <p className="truncate text-sm text-stone-600">“{g.noi_dung}”</p>
-                  <p className="text-xs text-stone-400">
-                    {ngayGio(g.thoi_gian)} · {NGUON[g.nguon] || g.nguon}
-                    {g.ghi_chu && <span className="text-amber-700"> · {g.ghi_chu}</span>}
+                  <p className="truncate text-sm text-muc-2">“{g.noi_dung}”</p>
+                  <p className="text-xs text-muc-3">
+                    {ngayGio(g.thoi_gian)}, {(NGUON[g.nguon] || g.nguon).toLowerCase()}
+                    {g.ghi_chu && <span className="block text-vang">{g.ghi_chu}</span>}
                   </p>
                   {g.trang_thai === "chua_khop" && <KhopTay g={g} state={state} onXong={onXong} />}
                 </div>

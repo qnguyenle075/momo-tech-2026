@@ -21,7 +21,7 @@ type ChiPhi = { usd_uoc_tinh: number; so_lan_goi: number; nguong_usd: number };
 
 function Muc({ ten, children }: { ten: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-3 border-b border-stone-200 py-6 md:grid-cols-[220px_minmax(0,1fr)]">
+    <section className="grid gap-3 border-b border-vach py-6 md:grid-cols-[220px_minmax(0,1fr)]">
       <h2 className="font-bien text-2xl font-semibold leading-tight">{ten}</h2>
       <div className="min-w-0">{children}</div>
     </section>
@@ -73,14 +73,14 @@ export default function CaiDat() {
             <table className="w-full max-w-md text-[15px]">
               <tbody>
                 {dong.map(([k, v]) => (
-                  <tr key={k} className="border-b border-dashed border-stone-300">
+                  <tr key={k} className="border-b border-dashed border-vach">
                     <td className="whitespace-nowrap py-2 pr-4 align-top">{k}</td>
                     <td className="py-2 text-right font-medium tabular-nums">{v}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-sm text-stone-600">
+            <p className="mt-2 text-sm text-muc-2">
               Muốn đổi giá, nhắn{" "}
               <Link href="/app/tro-ly" className="font-medium text-bien-700 underline">
                 Trợ lý
@@ -89,7 +89,7 @@ export default function CaiDat() {
             </p>
           </>
         ) : (
-          <p className="text-stone-600">
+          <p className="text-muc-2">
             Chưa có bảng giá. Nhắn{" "}
             <Link href="/app/tro-ly" className="font-medium text-bien-700 underline">
               Trợ lý
@@ -100,10 +100,10 @@ export default function CaiDat() {
       </Muc>
 
       <Muc ten="Tự nhận tiền (SePay)">
-        <p className="text-[15px] text-stone-700">
+        <p className="text-[15px] text-muc-2">
           Gắn địa chỉ này vào webhook của SePay để tiền chuyển vào tài khoản tự khớp với hóa đơn theo mã trong nội dung chuyển khoản.
         </p>
-        <div className="mt-2 flex max-w-xl items-center gap-2 rounded-md border border-stone-300 bg-stone-50 px-3 py-2">
+        <div className="mt-2 flex max-w-xl items-center gap-2 rounded-md border border-vach bg-mat px-3 py-2">
           <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-sm">{webhook}</code>
           <button
             title="Chép"
@@ -111,7 +111,7 @@ export default function CaiDat() {
               await navigator.clipboard.writeText(webhook);
               setDaChep(true);
             }}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-stone-200"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-vach"
           >
             {daChep ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           </button>
@@ -122,12 +122,12 @@ export default function CaiDat() {
         {chiPhi ? (
           <>
             <p className="font-bien text-3xl font-semibold tabular-nums">
-              {usd(chiPhi.usd_uoc_tinh)} <span className="text-lg text-stone-500">/ ngưỡng {usd(chiPhi.nguong_usd)}</span>
+              {usd(chiPhi.usd_uoc_tinh)} <span className="text-lg text-muc-3">/ ngưỡng {usd(chiPhi.nguong_usd)}</span>
             </p>
-            <p className="text-sm text-stone-600">{chiPhi.so_lan_goi.toLocaleString("vi-VN")} lần gọi mô hình trên AWS (toàn hệ thống). Chạm ngưỡng thì trợ lý tạm dừng.</p>
+            <p className="text-sm text-muc-2">{chiPhi.so_lan_goi.toLocaleString("vi-VN")} lần gọi mô hình trên AWS (toàn hệ thống). Chạm ngưỡng thì trợ lý tạm dừng.</p>
           </>
         ) : (
-          <p className="text-stone-600">Đang tải…</p>
+          <p className="text-muc-2">Đang tải…</p>
         )}
       </Muc>
 

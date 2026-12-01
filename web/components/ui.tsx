@@ -9,14 +9,14 @@ export function cn(...c: (string | false | null | undefined)[]) {
 
 /** Khối nội dung: nền trắng, viền mảnh, không đổ bóng lớn. */
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-lg border border-stone-200 bg-white", className)}>{children}</div>;
+  return <div className={cn("rounded-lg border border-vach bg-giay", className)}>{children}</div>;
 }
 
 const TONE = {
-  green: "bg-emerald-50 text-emerald-800 ring-emerald-700/25",
-  amber: "bg-amber-50 text-amber-900 ring-amber-700/25",
-  red: "bg-red-50 text-dau ring-dau/30",
-  gray: "bg-stone-100 text-stone-700 ring-stone-500/20",
+  green: "bg-xanh-nen text-xanh ring-xanh/25",
+  amber: "bg-vang-nen text-vang ring-vang/25",
+  red: "bg-dau-nen text-dau ring-dau/30",
+  gray: "bg-mat-2 text-muc-2 ring-vach-dam/20",
   teal: "bg-bien-50 text-bien-800 ring-bien-700/20",
   sky: "bg-bien-50 text-bien-800 ring-bien-700/20",
 } as const;
@@ -30,10 +30,10 @@ export function Badge({ tone = "gray", children, className }: { tone?: keyof typ
 }
 
 const BTN = {
-  primary: "bg-bien-700 text-white hover:bg-bien-800",
-  secondary: "bg-white text-muc ring-1 ring-inset ring-stone-300 hover:bg-stone-50",
-  ghost: "text-stone-700 hover:bg-stone-100",
-  dark: "bg-muc text-white hover:bg-black",
+  primary: "bg-bien-700 text-tren-bien hover:bg-bien-800",
+  secondary: "bg-giay text-muc ring-1 ring-inset ring-vach-dam hover:bg-mat",
+  ghost: "text-muc-2 hover:bg-mat-2",
+  dark: "bg-muc text-tren-bien hover:bg-muc-2",
 } as const;
 
 export function Button({
@@ -46,7 +46,8 @@ export function Button({
     <button
       {...p}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bien-600 disabled:cursor-not-allowed disabled:opacity-50",
+        // chỉ chuyển màu (không transition all); focus do globals.css vẽ, hiện tức thì
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" && "min-h-9 px-3 py-1.5 text-sm",
         size === "md" && "min-h-10 px-4 py-2 text-sm",
         size === "lg" && "min-h-12 px-6 py-3 text-base",
@@ -62,7 +63,7 @@ export function PhongTag({ ma, className, lon }: { ma: string; className?: strin
   return (
     <span
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-[5px] bg-bien-700 font-bien font-semibold leading-none text-white shadow-[inset_0_0_0_2px_#1747a6,inset_0_0_0_3.5px_#fff]",
+        "inline-grid shrink-0 place-items-center rounded-[5px] bg-bien-700 font-bien font-semibold leading-none text-tren-bien shadow-[inset_0_0_0_2px_var(--color-bien-700),inset_0_0_0_3.5px_var(--color-tren-bien)]",
         lon ? "h-16 min-w-20 px-3 text-4xl" : "h-9 min-w-11 px-1.5 text-lg",
         className,
       )}
@@ -78,13 +79,13 @@ export function CongTo({ so, oToiThieu = 5, do: soDo, nho, className }: { so: nu
   return (
     <span className={cn("inline-flex items-stretch gap-px rounded-[3px] bg-cong-to p-[3px] font-bien font-semibold leading-none", className)} aria-label={so == null ? "chưa có" : String(so)}>
       {[...chu].map((c, i) => (
-        <span key={i} className={cn("grid place-items-center rounded-[2px] bg-white text-cong-to", nho ? "h-6 w-[18px] text-base" : "h-8 w-6 text-xl")}>
+        <span key={i} className={cn("grid place-items-center rounded-[2px] bg-giay text-cong-to", nho ? "h-6 w-[18px] text-base" : "h-8 w-6 text-xl")}>
           {c}
         </span>
       ))}
       {soDo != null &&
         [...soDo].map((c, i) => (
-          <span key={`d${i}`} className={cn("grid place-items-center rounded-[2px] bg-dau text-white", nho ? "h-6 w-[18px] text-base" : "h-8 w-6 text-xl")}>
+          <span key={`d${i}`} className={cn("grid place-items-center rounded-[2px] bg-dau text-tren-bien", nho ? "h-6 w-[18px] text-base" : "h-8 w-6 text-xl")}>
             {c}
           </span>
         ))}
@@ -93,16 +94,16 @@ export function CongTo({ so, oToiThieu = 5, do: soDo, nho, className }: { so: nu
 }
 
 const DAU = {
-  da_thu: { chu: "ĐÃ THU", lop: "text-emerald-700 border-emerald-700" },
-  thu_mot_phan: { chu: "THU MỘT PHẦN", lop: "text-amber-700 border-amber-700" },
-  chua_thu: { chu: "CHƯA THU", lop: "text-dau border-dau" },
+  da_thu: { chu: "Đã thu", lop: "text-xanh border-xanh" },
+  thu_mot_phan: { chu: "Thu một phần", lop: "text-vang border-vang" },
+  chua_thu: { chu: "Chưa thu", lop: "text-dau border-dau" },
 } as const;
 
-/** Con dấu trạng thái hóa đơn, đóng hơi nghiêng như dấu mực. */
+/** Con dấu trạng thái hóa đơn, đóng hơi nghiêng như dấu mực. Chữ thường có hoa đầu, không giãn chữ (nhãn, không phải logo). */
 export function ConDau({ trangThai, className }: { trangThai: keyof typeof DAU; className?: string }) {
   const d = DAU[trangThai];
   return (
-    <span className={cn("inline-block -rotate-6 whitespace-nowrap rounded-[3px] border-2 px-1.5 py-px font-bien text-[13px] font-bold leading-tight tracking-wide opacity-90", d.lop, className)}>
+    <span className={cn("inline-block -rotate-3 whitespace-nowrap rounded-[3px] border-2 px-2 py-px font-bien text-base font-bold leading-tight", d.lop, className)}>
       {d.chu}
     </span>
   );
@@ -114,7 +115,7 @@ export function TieuDe({ ten, mo_ta, children }: { ten: ReactNode; mo_ta?: React
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b-2 border-muc pb-3">
       <div className="min-w-0">
         <h1 className="font-bien text-4xl font-semibold leading-none sm:text-[44px]">{ten}</h1>
-        {mo_ta && <p className="mt-2 text-[15px] text-stone-600">{mo_ta}</p>}
+        {mo_ta && <p className="mt-2 text-[15px] text-muc-2">{mo_ta}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
@@ -123,13 +124,16 @@ export function TieuDe({ ten, mo_ta, children }: { ten: ReactNode; mo_ta?: React
 
 export function Stat({ label, value, hint, icon, tone = "default" }: { label: string; value: string; hint?: string; icon?: ReactNode; tone?: "default" | "warn" | "good" }) {
   return (
-    <div className="min-w-0 border-l-4 border-stone-200 py-1 pl-3" style={{ borderColor: tone === "warn" ? "#d1242f" : tone === "good" ? "#047857" : undefined }}>
-      <p className="flex items-center gap-1.5 text-sm text-stone-600">
+    // Không sọc màu bên trái (mẫu "card có sọc" của máy): màu trạng thái nằm ở chính con số
+    <div className="min-w-0 border-t border-vach pt-3">
+      <p className="flex items-center gap-1.5 text-sm text-muc-2">
         {icon}
         {label}
       </p>
-      <p className="mt-0.5 font-bien text-3xl font-semibold leading-tight tabular-nums">{value}</p>
-      {hint && <p className="text-sm text-stone-500">{hint}</p>}
+      <p className={cn("mt-0.5 font-bien text-3xl font-semibold leading-tight tabular-nums", tone === "warn" ? "text-dau" : tone === "good" ? "text-xanh" : "")}>
+        {value}
+      </p>
+      {hint && <p className="text-sm text-muc-3">{hint}</p>}
     </div>
   );
 }
@@ -137,20 +141,24 @@ export function Stat({ label, value, hint, icon, tone = "default" }: { label: st
 export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-lg border border-stone-200 text-stone-500">{icon}</span>
-      <p className="mt-3 font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-sm text-sm text-stone-600">{children}</div>}
+      <span className="text-muc-3" aria-hidden="true">
+        {icon}
+      </span>
+      <p className="mt-2 font-medium">{title}</p>
+      {children && <div className="mt-1 max-w-sm text-sm text-muc-2">{children}</div>}
     </div>
   );
 }
 
-/** Logo: một biển số nhà "Trọ Nhàn". */
+/** Logo: một biển số nhà "Trọ Nhàn" (chữ in hoa hợp lệ: đây là wordmark). */
 export function Logo({ className, sang }: { className?: string; sang?: boolean }) {
   return (
     <span
       className={cn(
         "inline-flex items-center rounded-[5px] px-2.5 py-1 font-bien text-xl font-bold leading-none tracking-wide",
-        sang ? "bg-white text-bien-700 shadow-[inset_0_0_0_2px_#fff,inset_0_0_0_3.5px_#1747a6]" : "bg-bien-700 text-white shadow-[inset_0_0_0_2px_#1747a6,inset_0_0_0_3.5px_#fff]",
+        sang
+          ? "bg-giay text-bien-700 shadow-[inset_0_0_0_2px_var(--color-giay),inset_0_0_0_3.5px_var(--color-bien-700)]"
+          : "bg-bien-700 text-tren-bien shadow-[inset_0_0_0_2px_var(--color-bien-700),inset_0_0_0_3.5px_var(--color-tren-bien)]",
         className,
       )}
     >

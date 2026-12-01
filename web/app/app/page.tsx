@@ -41,22 +41,21 @@ export default function TongQuan() {
 
       <section className="mt-8">
         <h2 className="font-bien text-2xl font-semibold">Dãy phòng</h2>
-        <p className="mb-3 text-sm text-stone-600">Bấm vào một phòng để xem chỉ số và hóa đơn.</p>
+        <p className="mb-3 text-sm text-muc-2">Bấm vào một phòng để xem chỉ số và hóa đơn.</p>
         <DayPhong state={state} />
       </section>
 
       <section className="mt-8">
         <h2 className="mb-2 font-bien text-2xl font-semibold">Việc cần làm</h2>
         {viec.length === 0 ? (
-          <p className="rounded-lg border border-stone-200 px-4 py-3 text-stone-600">Không còn việc gì. Tiền đã thu đủ, số đã chốt.</p>
+          <p className="rounded-lg border border-vach px-4 py-3 text-muc-2">Không còn việc gì. Tiền đã thu đủ, số đã chốt.</p>
         ) : (
-          <ul className="divide-y divide-stone-200 border-y border-stone-200">
+          <ul className="divide-y divide-vach border-y border-vach">
             {viec.map((v) => (
               <li key={v.href + v.chu}>
-                <Link href={v.href} className="flex items-center gap-3 px-1 py-3 hover:bg-stone-50">
-                  <span className={v.gap ? "h-2.5 w-2.5 shrink-0 rounded-full bg-dau" : "h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"} />
+                <Link href={v.href} className="flex items-center gap-3 px-1 py-3 hover:bg-mat">
                   <span className="flex-1">{v.chu}</span>
-                  <ChevronRight className="h-4 w-4 text-stone-400" />
+                  <ChevronRight className="h-4 w-4 text-muc-3" />
                 </Link>
               </li>
             ))}

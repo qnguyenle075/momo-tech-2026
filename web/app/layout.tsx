@@ -16,7 +16,7 @@ const bien = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: "Trọ Nhàn — tính tiền phòng trọ",
+  title: "Trọ Nhàn: tính tiền phòng trọ",
   description: "Chụp công tơ, nhắn một câu: lập hóa đơn, gửi mã QR, đối soát tiền về cho chủ trọ.",
 };
 
@@ -25,7 +25,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className={`${font.variable} ${bien.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-white text-muc">{children}</body>
+      <body className="flex min-h-full flex-col bg-giay text-muc">{children}</body>
     </html>
   );
 }

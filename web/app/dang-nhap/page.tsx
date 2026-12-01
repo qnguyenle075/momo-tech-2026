@@ -5,7 +5,7 @@ import { Logo } from "@/components/ui";
 export default function DangNhap() {
   return (
     <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="hidden flex-col justify-between bg-bien-700 p-10 text-white lg:flex">
+      <section className="hidden flex-col justify-between bg-bien-700 p-10 text-tren-bien lg:flex">
         <Link href="/">
           <Logo sang />
         </Link>
@@ -18,7 +18,7 @@ export default function DangNhap() {
         </Link>
         <div className="my-auto w-full max-w-md py-10">
           <h1 className="font-bien text-4xl font-semibold">Đăng nhập</h1>
-          <p className="mb-6 mt-2 text-stone-600">Ban giám khảo dùng tài khoản thử nghiệm được ghi trong tài liệu hướng dẫn.</p>
+          <p className="mb-6 mt-2 text-muc-2">Ban giám khảo dùng tài khoản thử nghiệm được ghi trong tài liệu hướng dẫn.</p>
           <BatDau />
         </div>
       </section>

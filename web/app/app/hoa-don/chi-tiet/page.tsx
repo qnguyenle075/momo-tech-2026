@@ -22,7 +22,7 @@ function ChiTiet() {
 
   if (!h)
     return (
-      <p className="py-10 text-stone-600">
+      <p className="py-10 text-muc-2">
         Không tìm thấy hóa đơn.{" "}
         <Link href="/app/hoa-don" className="text-bien-700 underline">
           Về danh sách
@@ -49,7 +49,7 @@ function ChiTiet() {
 
   return (
     <>
-      <Link href="/app/hoa-don" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-600 hover:text-muc">
+      <Link href="/app/hoa-don" className="mb-3 inline-flex items-center gap-1 text-sm text-muc-2 hover:text-muc">
         <ArrowLeft className="h-4 w-4" /> Hóa đơn
       </Link>
 
@@ -61,14 +61,14 @@ function ChiTiet() {
             <PhongTag ma={h.phong} lon />
             <div>
               <p className="font-bien text-3xl font-semibold leading-none">{tenKy(h.ky)}</p>
-              <p className="mt-1 text-stone-600">{h.ten_nguoi_thue}</p>
+              <p className="mt-1 text-muc-2">{h.ten_nguoi_thue}</p>
             </div>
           </div>
 
           <table className="mt-6 w-full text-[15px]">
             <tbody>
               {h.dong.map((d) => (
-                <tr key={d.ma} className="border-b border-dashed border-stone-300">
+                <tr key={d.ma} className="border-b border-dashed border-vach">
                   <td className="py-2 pr-3">{d.mo_ta}</td>
                   <td className="whitespace-nowrap py-2 text-right tabular-nums">{vnd(d.thanh_tien)}</td>
                 </tr>
@@ -78,7 +78,7 @@ function ChiTiet() {
                 <td className="pt-3 text-right font-bien text-2xl font-semibold tabular-nums">{vnd(h.tong)}</td>
               </tr>
               {h.da_thu > 0 && (
-                <tr className="text-emerald-800">
+                <tr className="text-xanh">
                   <td className="py-1">Đã thu</td>
                   <td className="py-1 text-right tabular-nums">−{vnd(h.da_thu)}</td>
                 </tr>
@@ -91,7 +91,7 @@ function ChiTiet() {
               )}
             </tbody>
           </table>
-          <p className="mt-4 text-sm text-stone-600">
+          <p className="mt-4 text-sm text-muc-2">
             Nội dung chuyển khoản: <b className="font-mono text-muc">{h.ma_hd}</b>
           </p>
         </article>
@@ -113,7 +113,7 @@ function ChiTiet() {
           </a>
           {conLai > 0 &&
             (hoiThu ? (
-              <div className="rounded-md border border-stone-300 p-3 text-sm">
+              <div className="rounded-md border border-vach p-3 text-sm">
                 <p>
                   Xác nhận đã nhận tiền mặt <b>{vnd(conLai)}</b> của {h.phong}?
                 </p>
@@ -133,7 +133,7 @@ function ChiTiet() {
             ))}
           {loi && <p className="text-sm text-dau">{loi}</p>}
           {!nh && (
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-muc-2">
               Chưa có mã QR vì chưa cài tài khoản nhận tiền.{" "}
               <Link href="/app/cai-dat" className="font-medium text-bien-700 underline">
                 Cài đặt

@@ -1,9 +1,12 @@
 /* VOICE   công cụ làm việc hằng ngày của chủ trọ: gọn, chắc, dễ đọc ngoài trời trên điện thoại
    IDEA    đồ vật thật của nhà trọ Việt Nam: biển số phòng tráng men xanh, mặt số công tơ điện, con dấu mực đỏ
-   PICTURE dãy cửa phòng có biển số (Tổng quan), mặt số công tơ cho mọi chỉ số, dấu "ĐÃ THU" trên hóa đơn
-   COLOUR  nền trắng, mực #15171c; xanh biển số #1747a6 dẫn dắt; đỏ dấu #d1242f chỉ cho tiền và cảnh báo
-   TYPE    Barlow Condensed (chữ biển số, con số) + Be Vietnam Pro (nội dung)
-   LAYOUT  máy tính: cột điều hướng xanh biển số sát mép trái + nội dung; điện thoại: thanh trên + thanh dưới */
+   PICTURE dãy cửa phòng có biển số (Tổng quan), mặt số công tơ cho mọi chỉ số, con dấu "Đã thu" trên hóa đơn
+   COLOUR  giấy hơi ngả xanh, mực xanh đen; xanh biển số CHỈ cho nút chính, mục đang chọn, trạng thái;
+           đỏ dấu cho nợ và lỗi; xanh lá cho đã thu; vàng cho việc đang chờ. Mọi màu đi qua token dưới đây.
+   TYPE    Barlow Condensed (chữ biển số: tiêu đề, mã phòng, con số lớn) + Be Vietnam Pro (nội dung, nhãn, nút)
+   LAYOUT  màn hình ứng dụng: cột điều hướng nền trung tính (máy tính), thanh trên + thanh dưới (điện thoại)
+   RULES   theo Hallmark (github.com/Nutlope/hallmark), phạm vi app screen: không màu ngoài token, không nhãn IN HOA
+           giãn chữ, không chuỗi nối bằng dấu chấm giữa, viền focus hiện tức thì, có phương án giảm chuyển động */
 @import "tailwindcss";
 
 @theme inline {
@@ -12,20 +15,81 @@
 }
 
 @theme {
-  --color-bien-50: #eef3fd;
-  --color-bien-100: #dbe5fb;
-  --color-bien-200: #b9cbf5;
-  --color-bien-600: #1f56c9;
+  /* Giấy và mực: trung tính ngả về sắc xanh biển số (hue 262) */
+  --color-giay: oklch(99.3% 0.003 262);
+  --color-mat: oklch(97.4% 0.005 262); /* nền phụ: thanh bên, ô nhập, vùng tô */
+  --color-mat-2: oklch(94.8% 0.007 262); /* nút phụ, chip, hover */
+  --color-vach: oklch(90.5% 0.008 262); /* đường kẻ mảnh */
+  --color-vach-dam: oklch(62% 0.014 262); /* viền ô nhập, đạt 3:1 trên giấy */
+  --color-muc: oklch(21% 0.014 262); /* chữ chính */
+  --color-muc-2: oklch(40% 0.014 262); /* chữ phụ */
+  --color-muc-3: oklch(51% 0.012 262); /* chữ mờ, vẫn trên 4.5:1 */
+
+  /* Xanh biển số: thương hiệu, dùng tiết kiệm */
+  --color-bien-50: oklch(96.6% 0.016 262);
+  --color-bien-100: oklch(92.8% 0.034 262);
+  --color-bien-200: oklch(85.5% 0.07 262);
+  --color-bien-600: oklch(50% 0.17 262);
   --color-bien-700: #1747a6;
-  --color-bien-800: #123a87;
-  --color-bien-900: #0d2b63;
-  --color-dau: #d1242f;
-  --color-muc: #15171c;
-  --color-cong-to: #17181b;
+  --color-bien-800: oklch(37% 0.14 262);
+  --color-bien-900: oklch(29% 0.1 262);
+  --color-tren-bien: oklch(99.3% 0.003 262); /* chữ đặt trên nền xanh / nền mực */
+
+  /* Trạng thái */
+  --color-dau: #d1242f; /* nợ, lỗi, con dấu "Chưa thu" */
+  --color-dau-nen: oklch(96.5% 0.018 25);
+  --color-xanh: oklch(47% 0.1 160); /* đã thu */
+  --color-xanh-nen: oklch(96.5% 0.025 160);
+  --color-vang: oklch(46% 0.09 70); /* đang chờ, cần xem */
+  --color-vang-nen: oklch(97% 0.03 88);
+  --color-vang-vien: oklch(76% 0.13 80);
+
+  /* Đồ vật */
+  --color-cua: oklch(95.6% 0.012 85); /* mặt cánh cửa phòng */
+  --color-cong-to: oklch(19% 0.006 262); /* mặt số công tơ */
+}
+
+/* Floor: không tràn ngang ở mọi bề rộng */
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font-be-vietnam), system-ui, sans-serif;
-  background: #fff;
+  background: var(--color-giay);
   color: var(--color-muc);
+  caret-color: var(--color-bien-700);
+}
+
+::selection {
+  background: var(--color-bien-100);
+  color: var(--color-muc);
+}
+
+/* Tiêu đề dài (tên người thuê, tên nhà trọ) xuống dòng thay vì tràn */
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+/* Floor: mọi phần tử bấm được có viền focus rõ, hiện tức thì (không chuyển động) */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-bien-700);
+  outline-offset: 2px;
+  transition: none;
+}
+
+/* Floor: người dùng chọn giảm chuyển động thì tắt quay, nhấp nháy, cuộn mượt */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

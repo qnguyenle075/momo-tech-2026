@@ -37,7 +37,7 @@ function NutSaoChep({ text }: { text: string }) {
         setOk(true);
         setTimeout(() => setOk(false), 1500);
       }}
-      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muc-3 hover:bg-mat-2 hover:text-muc-2"
     >
       {ok ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       {ok ? "Đã chép" : "Sao chép"}
@@ -115,7 +115,7 @@ export default function ChatPanel({
               ? `Ảnh ${i + 1}: biên lai ${d.so_tien.toLocaleString("vi-VN")}đ`
               : `Ảnh ${i + 1}: không đọc được số`,
         )
-        .join(" · ");
+        .join("\n");
       setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length, qr: r.qr }]);
       await onXong();
     } catch (e) {
@@ -128,44 +128,44 @@ export default function ChatPanel({
 
   return (
     <Card className="flex h-[calc(100dvh-12.5rem)] flex-col overflow-hidden lg:h-[calc(100dvh-10rem)]">
-      <div className="flex items-center gap-3 border-b border-stone-100 px-4 py-3">
-        <span className="grid h-9 w-9 place-items-center rounded-md bg-bien-700 text-white">
+      <div className="flex items-center gap-3 border-b border-vach px-4 py-3">
+        <span className="grid h-9 w-9 place-items-center rounded-md bg-bien-700 text-tren-bien">
           <NotebookPen className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0">
           <p className="font-semibold leading-tight">Trợ lý AI</p>
-          <p className="truncate text-xs text-stone-500">Gửi ảnh đồng hồ kèm tên phòng, hoặc nhắn yêu cầu</p>
+          <p className="truncate text-xs text-muc-3">Gửi ảnh đồng hồ kèm tên phòng, hoặc nhắn yêu cầu</p>
         </div>
         {dauKhung && <div className="ml-auto flex shrink-0 items-center gap-1">{dauKhung}</div>}
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto bg-stone-50/60 px-3 py-4 sm:px-4">
+      <div className="flex-1 space-y-4 overflow-y-auto bg-mat/60 px-3 py-4 sm:px-4">
         {tins.length === 0 && (
           <div className="mx-auto max-w-sm pt-1 text-center">
             <p className="flex items-center justify-center gap-2 font-semibold">
               <Camera className="h-5 w-5 text-bien-700" /> Nhắn trợ lý như nhắn tin
             </p>
-            <ol className="mt-3 space-y-2 text-left text-sm text-stone-600">
+            <ol className="mt-3 space-y-2 text-left text-sm text-muc-2">
               {[
                 <>Chụp công tơ, gửi ảnh kèm tên phòng: <b>“phòng 1”</b>. Nhiều ảnh: <b>“lần lượt phòng 1, 2, 3”</b>. Hoặc gõ <b>“điện phòng 1 là 1500”</b>.</>,
                 <>Thay đổi trợ lý soạn nằm ở <b>Chờ duyệt</b>. Bạn bấm Duyệt mới có hiệu lực.</>,
                 <>Nhắn <b>“lập hóa đơn tháng này”</b> rồi gửi link có mã QR cho người thuê.</>,
               ].map((c, i) => (
-                <li key={i} className="flex gap-2.5 rounded-lg bg-white px-2.5 py-2 ring-1 ring-stone-900/5">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-bien-700 text-[11px] font-bold text-white">{i + 1}</span>
+                <li key={i} className="flex gap-2.5 rounded-lg bg-giay px-2.5 py-2 ring-1 ring-muc/5">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-bien-700 text-[11px] font-bold text-tren-bien">{i + 1}</span>
                   <span>{c}</span>
                 </li>
               ))}
             </ol>
             {coAnhMau && (
               <>
-                <p className="mt-4 text-sm font-medium text-stone-600">Không có đồng hồ ở đây? Thử ảnh thật:</p>
+                <p className="mt-4 text-sm font-medium text-muc-2">Không có đồng hồ ở đây? Thử ảnh thật:</p>
                 <div className="mt-2 flex flex-wrap justify-center gap-2">
                   {ANH_MAU.map((m) => (
                     <button
                       key={m.src}
                       onClick={() => dungAnhMau(m)}
-                      className="flex items-center gap-2 rounded-xl bg-white p-1.5 pr-3 text-sm font-medium ring-1 ring-stone-900/10 hover:ring-bien-600"
+                      className="flex items-center gap-2 rounded-xl bg-giay p-1.5 pr-3 text-sm font-medium ring-1 ring-muc/10 hover:ring-bien-600"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={m.src} alt="" className="h-9 w-9 rounded-lg object-cover" />
@@ -181,12 +181,12 @@ export default function ChatPanel({
         {tins.map((t, i) =>
           t.role === "user" ? (
             <div key={i} className="flex justify-end">
-              <div className="max-w-[85%] rounded-lg rounded-br-sm bg-bien-700 px-3.5 py-2 text-[15px] text-white shadow-sm">
+              <div className="max-w-[85%] rounded-lg rounded-br-sm bg-bien-700 px-3.5 py-2 text-[15px] text-tren-bien shadow-sm">
                 {t.anh && t.anh.length > 0 && (
                   <div className="mb-2 flex flex-wrap gap-1.5">
                     {t.anh.map((src) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={src} src={src} alt="" className="h-20 w-20 rounded-lg object-cover ring-1 ring-white/30" />
+                      <img key={src} src={src} alt="" className="h-20 w-20 rounded-lg object-cover ring-1 ring-giay/30" />
                     ))}
                   </div>
                 )}
@@ -195,18 +195,18 @@ export default function ChatPanel({
             </div>
           ) : (
             <div key={i} className="flex gap-2">
-              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-bien-700 text-white">
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-bien-700 text-tren-bien">
                 <NotebookPen className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 max-w-[88%]">
                 <div
                   className={cn(
                     "rounded-lg rounded-tl-sm px-3.5 py-2.5 text-[15px] leading-relaxed ring-1",
-                    t.loi ? "bg-red-50 text-red-800 ring-red-200" : "bg-white ring-stone-900/5",
+                    t.loi ? "bg-dau-nen text-dau ring-dau" : "bg-giay ring-muc/5",
                   )}
                 >
                   <Markdown text={t.text} />
-                  {t.ghiChu && <p className="mt-2 rounded-lg bg-stone-50 px-2 py-1 text-xs text-stone-500">{t.ghiChu}</p>}
+                  {t.ghiChu && <p className="mt-2 whitespace-pre-line rounded-md bg-mat px-2 py-1 text-xs text-muc-2">{t.ghiChu}</p>}
                 </div>
                 {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
                 <div className="mt-1 flex items-center gap-1">
@@ -214,7 +214,7 @@ export default function ChatPanel({
                   {!!t.soNhap && (
                     <button
                       onClick={moDuyet}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-50"
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-vang hover:bg-vang-nen"
                     >
                       <ClipboardCheck className="h-3.5 w-3.5" /> {t.soNhap} bản nháp chờ duyệt
                     </button>
@@ -227,27 +227,27 @@ export default function ChatPanel({
 
         {dangGui && (
           <div className="flex gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-bien-700 text-white">
+            <span className="grid h-7 w-7 place-items-center rounded-md bg-bien-700 text-tren-bien">
               <NotebookPen className="h-3.5 w-3.5" />
             </span>
-            <div className="flex items-center gap-2 rounded-lg rounded-tl-sm bg-white px-4 py-3 ring-1 ring-stone-900/5">
+            <div className="flex items-center gap-2 rounded-lg rounded-tl-sm bg-giay px-4 py-3 ring-1 ring-muc/5">
               <span className="flex gap-1">
                 {[0, 1, 2].map((d) => (
-                  <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-stone-400" style={{ animationDelay: `${d * 0.15}s` }} />
+                  <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-muc-3" style={{ animationDelay: `${d * 0.15}s` }} />
                 ))}
               </span>
-              {dangDocAnh && <span className="text-sm text-stone-500">Đang đọc ảnh đồng hồ (2 lần để đối chiếu) · 10–20 giây</span>}
+              {dangDocAnh && <span className="text-sm text-muc-3">Đang đọc ảnh đồng hồ hai lần để đối chiếu, mất khoảng 10 đến 20 giây</span>}
             </div>
           </div>
         )}
         <div ref={cuoi} />
       </div>
 
-      <div className="border-t border-stone-100 bg-white p-3">
+      <div className="border-t border-vach bg-giay p-3">
         {soNhap > 0 && (
           <button
             onClick={moDuyet}
-            className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-50 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-amber-200"
+            className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-vang-nen py-1.5 text-sm font-medium text-vang ring-1 ring-vang-vien"
           >
             <ClipboardCheck className="h-4 w-4" /> {soNhap} bản nháp đang chờ bạn duyệt
           </button>
@@ -270,7 +270,7 @@ export default function ChatPanel({
               key={g}
               disabled={dangGui}
               onClick={() => gui(g)}
-              className="whitespace-nowrap rounded-full bg-stone-100 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-200 disabled:opacity-50"
+              className="whitespace-nowrap rounded-full bg-mat-2 px-3 py-1.5 text-xs font-medium text-muc-2 hover:bg-vach disabled:opacity-50"
             >
               {g}
             </button>
@@ -281,10 +281,10 @@ export default function ChatPanel({
             {anh.map((a) => (
               <div key={a.xem} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={a.xem} alt="" className="h-16 w-16 rounded-xl object-cover ring-1 ring-stone-900/10" />
+                <img src={a.xem} alt="" className="h-16 w-16 rounded-xl object-cover ring-1 ring-muc/10" />
                 <button
                   title="Bỏ ảnh"
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-stone-900 text-white"
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-muc text-tren-bien"
                   onClick={() => setAnh(anh.filter((x) => x !== a))}
                 >
                   <X className="h-3 w-3" />
@@ -294,7 +294,7 @@ export default function ChatPanel({
           </div>
         )}
         <form
-          className="flex items-end gap-2 rounded-2xl bg-stone-50 p-1.5 ring-1 ring-stone-200 focus-within:ring-2 focus-within:ring-bien-600"
+          className="flex items-end gap-2 rounded-2xl bg-mat p-1.5 ring-1 ring-vach focus-within:ring-2 focus-within:ring-bien-600"
           onSubmit={(e) => {
             e.preventDefault();
             gui();
@@ -317,7 +317,7 @@ export default function ChatPanel({
             type="button"
             title="Đính kèm ảnh đồng hồ / biên lai"
             onClick={() => chonAnh.current?.click()}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-stone-500 hover:bg-white hover:text-bien-700"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muc-3 hover:bg-giay hover:text-bien-700"
           >
             <ImagePlus className="h-5 w-5" />
           </button>
@@ -333,12 +333,12 @@ export default function ChatPanel({
             }}
             rows={1}
             placeholder={anh.length ? "Ảnh của phòng nào? vd: lần lượt phòng 1, 2" : "Nhắn cho trợ lý…"}
-            className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] outline-none placeholder:text-stone-400"
+            className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] outline-none placeholder:text-muc-3"
           />
           <button
             disabled={dangGui || (!text.trim() && anh.length === 0)}
             title="Gửi"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-bien-700 text-white shadow-sm hover:bg-bien-800 disabled:bg-stone-300"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-bien-700 text-tren-bien shadow-sm hover:bg-bien-800 disabled:bg-vach-dam"
           >
             {dangGui ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Send className="h-4.5 w-4.5" />}
           </button>

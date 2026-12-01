@@ -41,7 +41,7 @@ export default function HoaDon() {
           <button
             key={k}
             onClick={() => setChon(k)}
-            className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium", ky === k ? "bg-muc text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200")}
+            className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium", ky === k ? "bg-muc text-tren-bien" : "bg-mat-2 text-muc-2 hover:bg-vach")}
           >
             {tenKy(k)}
           </button>
@@ -50,32 +50,32 @@ export default function HoaDon() {
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
         <p className="font-bien text-3xl font-semibold leading-none tabular-nums">
-          {vnd(daThu)} <span className="text-xl text-stone-500">/ {vnd(tong)}</span>
+          {vnd(daThu)} <span className="text-xl text-muc-3">/ {vnd(tong)}</span>
         </p>
-        <p className="text-sm text-stone-600">Đã thu {tiLe}%</p>
+        <p className="text-sm text-muc-2">Đã thu {tiLe}%</p>
       </div>
-      <div className="mt-2 h-2.5 overflow-hidden rounded-sm bg-stone-200">
+      <div className="mt-2 h-2.5 overflow-hidden rounded-sm bg-vach">
         <div className="h-full bg-bien-700" style={{ width: `${tiLe}%` }} />
       </div>
 
-      <ul className="mt-5 divide-y divide-stone-200 border-y-2 border-muc">
+      <ul className="mt-5 divide-y divide-vach border-y-2 border-muc">
         {ds.map((h) => (
           <li key={h.ma_hd}>
-            <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-stone-50">
+            <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-mat">
               <PhongTag ma={h.phong} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{h.ten_nguoi_thue}</span>
-                <span className="text-xs text-stone-500">{h.ma_hd}</span>
+                <span className="text-xs text-muc-3">{h.ma_hd}</span>
               </span>
               <span className="flex flex-col items-end gap-1">
                 <span className="font-bien text-xl font-semibold leading-none tabular-nums">{vnd(h.tong)}</span>
-                {h.trang_thai === "thu_mot_phan" && <span className="text-xs font-medium text-dau">còn {vnd(h.tong - h.da_thu)}</span>}
+                {h.trang_thai === "thu_mot_phan" && <span className="text-xs font-medium text-dau">Còn {vnd(h.tong - h.da_thu)}</span>}
               </span>
               {/* bọc ngoài: lớp inline-block của con dấu đè lên "hidden" nên trước đây hiện 2 con dấu trên điện thoại */}
               <span className="hidden sm:block">
                 <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muc-3" />
             </Link>
             <div className="-mt-1 pb-2 pl-15 sm:hidden">
               <ConDau trangThai={h.trang_thai} />

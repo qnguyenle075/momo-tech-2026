@@ -38,18 +38,18 @@ function DanhSach({
       <div className="p-2">
         <button
           onClick={moi}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-bien-700 px-3 py-2 text-sm font-medium text-white hover:bg-bien-800"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-bien-700 px-3 py-2 text-sm font-medium text-tren-bien hover:bg-bien-800"
         >
           <MessageSquarePlus className="h-4 w-4" /> Cuộc trò chuyện mới
         </button>
       </div>
       <ul className="flex-1 overflow-y-auto px-2 pb-2">
         {ds === null ? (
-          <li className="flex justify-center py-6 text-stone-400">
+          <li className="flex justify-center py-6 text-muc-3">
             <LoaderCircle className="h-5 w-5 animate-spin" />
           </li>
         ) : ds.length === 0 ? (
-          <li className="px-2 py-4 text-center text-sm text-stone-500">Chưa có cuộc trò chuyện nào</li>
+          <li className="px-2 py-4 text-center text-sm text-muc-3">Chưa có cuộc trò chuyện nào</li>
         ) : (
           ds.map((p) => (
             <li key={p.id} className="group relative">
@@ -57,18 +57,18 @@ function DanhSach({
                 onClick={() => chon(p.id)}
                 className={cn(
                   "w-full rounded-md py-2 pl-2.5 pr-8 text-left",
-                  p.id === dangMo ? "bg-bien-50 ring-1 ring-bien-200" : "hover:bg-stone-100",
+                  p.id === dangMo ? "bg-bien-50 ring-1 ring-bien-200" : "hover:bg-mat-2",
                 )}
               >
-                <span className={cn("block truncate text-sm", p.id === dangMo ? "font-semibold text-bien-900" : "text-stone-800")}>
+                <span className={cn("block truncate text-sm", p.id === dangMo ? "font-semibold text-bien-900" : "text-muc-2")}>
                   {p.tieu_de}
                 </span>
-                <span className="text-xs text-stone-500">{thoiGian(p.cap_nhat_luc)}</span>
+                <span className="text-xs text-muc-3">{thoiGian(p.cap_nhat_luc)}</span>
               </button>
               <button
                 title="Xóa cuộc trò chuyện này"
                 onClick={() => xoa(p)}
-                className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-stone-400 hover:bg-red-50 hover:text-dau sm:opacity-0 sm:group-hover:opacity-100"
+                className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muc-3 hover:bg-dau-nen hover:text-dau sm:opacity-0 sm:group-hover:opacity-100"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -139,11 +139,11 @@ export default function TroLy() {
       <Card className="hidden h-[calc(100dvh-10rem)] overflow-hidden lg:block">{danhSach}</Card>
 
       {moDsDienThoai && (
-        <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setMoDsDienThoai(false)}>
-          <div className="absolute inset-y-0 left-0 w-[85%] max-w-xs bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-stone-100 px-3 py-2">
+        <div className="fixed inset-0 z-40 bg-muc/40 lg:hidden" onClick={() => setMoDsDienThoai(false)}>
+          <div className="absolute inset-y-0 left-0 w-[85%] max-w-xs bg-giay shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-vach px-3 py-2">
               <p className="font-semibold">Cuộc trò chuyện</p>
-              <button title="Đóng" onClick={() => setMoDsDienThoai(false)} className="grid h-8 w-8 place-items-center rounded-md hover:bg-stone-100">
+              <button title="Đóng" onClick={() => setMoDsDienThoai(false)} className="grid h-8 w-8 place-items-center rounded-md hover:bg-mat-2">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -172,7 +172,7 @@ export default function TroLy() {
                 <button
                   title="Các cuộc trò chuyện"
                   onClick={() => setMoDsDienThoai(true)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100 lg:hidden"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muc-2 hover:bg-mat-2 lg:hidden"
                 >
                   <History className="h-4 w-4" /> Lịch sử
                 </button>
@@ -188,7 +188,7 @@ export default function TroLy() {
           />
         ) : (
           <Card className="grid h-[calc(100dvh-12.5rem)] place-items-center lg:h-[calc(100dvh-10rem)]">
-            <LoaderCircle className="h-6 w-6 animate-spin text-stone-400" />
+            <LoaderCircle className="h-6 w-6 animate-spin text-muc-3" />
           </Card>
         )}
       </div>

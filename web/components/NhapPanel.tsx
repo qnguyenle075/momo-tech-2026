@@ -80,9 +80,9 @@ export default function NhapPanel({
 
   const theQR =
     vuaLap.length > 0 ? (
-      <div className="mb-4 rounded-lg border-l-4 border-emerald-600 bg-emerald-50/60 p-3">
-        <p className="font-semibold text-emerald-900">
-          Đã lập {vuaLap.length} hóa đơn · mã QR để gửi người thuê
+      <div className="mb-4 rounded-lg border-l-4 border-xanh bg-xanh-nen/60 p-3">
+        <p className="font-semibold text-xanh">
+          Đã lập {vuaLap.length} hóa đơn. Mã QR để gửi người thuê:
         </p>
         <div className="grid gap-x-3 sm:grid-cols-2">
           {vuaLap.map((m) => (
@@ -97,11 +97,11 @@ export default function NhapPanel({
   return (
     <>
       {theQR}
-      <Card className="overflow-hidden ring-amber-300/70">
-        <div className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2.5">
-          <ClipboardCheck className="h-4.5 w-4.5 text-amber-700" />
-          <p className="flex-1 font-semibold text-amber-900">
-            Chờ bạn duyệt · {nhaps.length}
+      <Card className="overflow-hidden ring-vang-vien/70">
+        <div className="flex items-center gap-2 border-b border-vang-vien bg-vang-nen px-4 py-2.5">
+          <ClipboardCheck className="h-4.5 w-4.5 text-vang" />
+          <p className="flex-1 font-semibold text-vang">
+            Chờ bạn duyệt ({nhaps.length})
           </p>
           {nhaps.length > 1 && (
             <Button
@@ -114,7 +114,7 @@ export default function NhapPanel({
             </Button>
           )}
         </div>
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-vach">
           {nhaps.map((n) => {
             const loai = LOAI[n.loai] || { ten: n.loai, icon: ClipboardCheck };
             const anhKey = (n.payload as { anh_key?: string }).anh_key;
@@ -126,40 +126,30 @@ export default function NhapPanel({
             const coLoi = n.canh_bao.some((c) => c.muc === "loi");
             return (
               <li key={n.id} className="flex gap-3 px-4 py-3">
-                <span
-                  className={cn(
-                    "mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                    coLoi
-                      ? "bg-red-50 text-red-600"
-                      : "bg-stone-100 text-stone-600",
-                  )}
-                >
-                  <loai.icon className="h-4.5 w-4.5" />
+                <span title={loai.ten} aria-label={loai.ten} className={cn("mt-0.5 shrink-0", coLoi ? "text-dau" : "text-muc-3")}>
+                  <loai.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
-                    {loai.ten}
-                  </p>
-                  <p className="mt-0.5 font-medium leading-snug">{n.mo_ta}</p>
+                  <p className="font-medium leading-snug">{n.mo_ta}</p>
                   {anhCatKey && (
                     <div className="mt-2">
                       <AnhS3
                         s3Key={anhCatKey}
                         alt="Dải số đã phóng to"
-                        className="h-16 w-full max-w-sm ring-1 ring-stone-900/10"
+                        className="h-16 w-full max-w-sm ring-1 ring-muc/10"
                         onClick={setAnhMo}
                       />
-                      <p className="mt-0.5 text-xs text-stone-500">
-                        Dải số AI đã cắt và phóng to — đối chiếu nhanh trước khi
+                      <p className="mt-0.5 text-xs text-muc-3">
+                        Dải số AI đã cắt và phóng to. Đối chiếu nhanh trước khi
                         duyệt
                       </p>
                     </div>
                   )}
                   {xemTruoc && (
-                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-stone-50 p-2.5 text-sm sm:grid-cols-3">
+                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-mat p-2.5 text-sm sm:grid-cols-3">
                       {xemTruoc.map((x) => (
                         <span key={x.ma} className="flex justify-between gap-2">
-                          <span className="text-stone-500">{x.ma}</span>
+                          <span className="text-muc-3">{x.ma}</span>
                           <b className="tabular-nums">{vnd(x.tong)}</b>
                         </span>
                       ))}
@@ -171,8 +161,8 @@ export default function NhapPanel({
                       className={cn(
                         "mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-sm",
                         c.muc === "loi"
-                          ? "bg-red-50 text-red-700"
-                          : "bg-amber-50 text-amber-800",
+                          ? "bg-dau-nen text-dau"
+                          : "bg-vang-nen text-vang",
                       )}
                     >
                       <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -216,13 +206,13 @@ export default function NhapPanel({
           })}
         </ul>
         {loi && (
-          <p className="border-t border-stone-100 px-4 py-2 text-sm text-red-600">
+          <p className="border-t border-vach px-4 py-2 text-sm text-dau">
             {loi}
           </p>
         )}
         {anhMo && (
           <div
-            className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+            className="fixed inset-0 z-50 grid place-items-center bg-muc/75 p-4"
             onClick={() => setAnhMo(null)}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}

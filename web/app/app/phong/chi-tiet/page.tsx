@@ -16,7 +16,7 @@ function ChiTiet() {
 
   if (!p)
     return (
-      <p className="py-10 text-stone-600">
+      <p className="py-10 text-muc-2">
         Không tìm thấy phòng.{" "}
         <Link href="/app/phong" className="text-bien-700 underline">
           Về danh sách
@@ -32,7 +32,7 @@ function ChiTiet() {
 
   return (
     <>
-      <Link href="/app/phong" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-600 hover:text-muc">
+      <Link href="/app/phong" className="mb-3 inline-flex items-center gap-1 text-sm text-muc-2 hover:text-muc">
         <ArrowLeft className="h-4 w-4" /> Phòng
       </Link>
 
@@ -40,7 +40,7 @@ function ChiTiet() {
         <PhongTag ma={p.ma} lon />
         <div className="min-w-[11rem] flex-1">
           <h1 className="font-bien text-3xl font-semibold leading-none sm:text-4xl">{p.ten_nguoi_thue || "Phòng trống"}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-stone-600">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muc-2">
             {p.ten_nguoi_thue && <span>{p.so_nguoi} người</span>}
             {p.ten_nguoi_thue &&
               Object.entries(p.so_luong_phi || {}).map(([ten, n]) => (
@@ -63,7 +63,7 @@ function ChiTiet() {
         <section className="min-w-0">
           <h2 className="font-bien text-2xl font-semibold">Công tơ</h2>
           <table className="mt-2 w-full text-[15px]">
-            <thead className="text-left text-sm text-stone-600">
+            <thead className="text-left text-sm text-muc-2">
               <tr>
                 <th className="py-1 font-medium" />
                 <th className="py-1 font-medium">Kỳ trước</th>
@@ -72,17 +72,17 @@ function ChiTiet() {
             </thead>
             <tbody>
               {loaiCanChot(state).map((l) => (
-                <tr key={l} className="border-t border-dashed border-stone-300">
+                <tr key={l} className="border-t border-dashed border-vach">
                   <td className="py-2 pr-3 font-semibold">{l === "dien" ? "Điện" : "Nước"}</td>
                   <td className="py-2 pr-3">
                     {p.chi_so_truoc[l] == null ? <span className="text-sm font-medium text-dau">Chưa có chỉ số đầu</span> : <CongTo so={p.chi_so_truoc[l]} nho />}
                   </td>
-                  <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-amber-800">Chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
+                  <td className="py-2">{p.chi_so[l] == null ? <span className="text-sm text-vang">Chưa chốt</span> : <CongTo so={p.chi_so[l]} nho />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {loaiCanChot(state).length === 1 && <p className="mt-1 text-sm text-stone-600">Nước tính theo người, không cần đồng hồ nước.</p>}
+          {loaiCanChot(state).length === 1 && <p className="mt-1 text-sm text-muc-2">Nước tính theo người, không cần đồng hồ nước.</p>}
           {p.ten_nguoi_thue && !daChotDu(state, p) && (
             <Link href="/app/tro-ly" className="mt-3 inline-block font-medium text-bien-700 underline">
               Gửi ảnh công tơ cho Trợ lý
@@ -94,7 +94,7 @@ function ChiTiet() {
             <table className="mt-2 w-full text-[15px]">
               <tbody>
                 {p.du_kien.dong!.map((d) => (
-                  <tr key={d.mo_ta} className="border-b border-dashed border-stone-300">
+                  <tr key={d.mo_ta} className="border-b border-dashed border-vach">
                     <td className="py-1.5 pr-3">{d.mo_ta}</td>
                     <td className="whitespace-nowrap py-1.5 text-right tabular-nums">{vnd(d.thanh_tien)}</td>
                   </tr>
@@ -106,12 +106,12 @@ function ChiTiet() {
               </tbody>
             </table>
           ) : !p.ten_nguoi_thue ? (
-            <p className="mt-2 rounded-md border-l-4 border-stone-300 bg-stone-50 px-3 py-2 text-[15px]">
+            <p className="mt-2 rounded-md border-l-4 border-vach bg-mat px-3 py-2 text-[15px]">
               Phòng trống nên không lập hóa đơn. Có người thuê mới thì nhắn trợ lý, ví dụ “phòng {p.ma.slice(1)} có người mới tên
               Lan, 2 người”.
             </p>
           ) : (
-            <p className="mt-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[15px]">
+            <p className="mt-2 rounded-md border-l-4 border-vang-vien bg-vang-nen px-3 py-2 text-[15px]">
               Chưa tính được hóa đơn kỳ này: {p.du_kien?.ly_do || "thiếu dữ liệu"}.
             </p>
           )}
@@ -122,9 +122,9 @@ function ChiTiet() {
               <table className="mt-2 w-full text-[15px]">
                 <tbody>
                   {dien.map((x) => (
-                    <tr key={x.ky} className="border-b border-dashed border-stone-300">
+                    <tr key={x.ky} className="border-b border-dashed border-vach">
                       <td className="py-2">{tenKy(x.ky)}</td>
-                      <td className="py-2 text-stone-600">{x.dong!.mo_ta.replace(/^Điện\s*/, "")}</td>
+                      <td className="py-2 text-muc-2">{x.dong!.mo_ta.replace(/^Điện\s*/, "")}</td>
                       <td className="whitespace-nowrap py-2 text-right tabular-nums">{x.dong!.so_luong} số</td>
                     </tr>
                   ))}
@@ -137,16 +137,16 @@ function ChiTiet() {
         <section className="min-w-0">
           <h2 className="font-bien text-2xl font-semibold">Hóa đơn</h2>
           {hds.length === 0 ? (
-            <p className="mt-3 text-stone-600">Chưa có hóa đơn.</p>
+            <p className="mt-3 text-muc-2">Chưa có hóa đơn.</p>
           ) : (
-            <ul className="mt-2 divide-y divide-stone-200 border-y border-stone-200">
+            <ul className="mt-2 divide-y divide-vach border-y border-vach">
               {hds.map((h) => (
                 <li key={h.ma_hd}>
-                  <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-stone-50">
+                  <Link href={`/app/hoa-don/chi-tiet?ma=${h.ma_hd}`} className="flex items-center gap-3 px-1 py-3 hover:bg-mat">
                     <span className="flex-1 whitespace-nowrap">{tenKy(h.ky)}</span>
                     <span className="font-bien text-xl font-semibold tabular-nums">{vnd(h.tong)}</span>
                     <ConDau trangThai={h.trang_thai} className="w-28 text-center" />
-                    <ChevronRight className="h-4 w-4 text-stone-400" />
+                    <ChevronRight className="h-4 w-4 text-muc-3" />
                   </Link>
                 </li>
               ))}
@@ -186,9 +186,9 @@ Xóa tên, số điện thoại, số người, số xe. Phòng thành trống. 
   }
 
   return (
-    <div className="mt-8 rounded-md border border-stone-200 p-4">
+    <div className="mt-8 rounded-md border border-vach p-4">
       <h2 className="font-bien text-xl font-semibold">Người thuê dọn đi</h2>
-      <p className="mt-1 text-sm text-stone-600">
+      <p className="mt-1 text-sm text-muc-2">
         Xóa thông tin {ten} để phòng thành trống. Chỉ số đồng hồ và hóa đơn cũ giữ nguyên. Muốn sửa từng mục (số điện thoại, số
         người), nhắn trợ lý.
       </p>

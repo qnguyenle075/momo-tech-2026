@@ -17,14 +17,14 @@ export default function VietQR({ bin, soTk, soTien, noiDung }: { bin: string; so
   }, [bin, soTk, soTien, noiDung]);
 
   return (
-    <div className="mx-auto w-56 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-900/10">
+    <div className="mx-auto w-56 rounded-2xl bg-giay p-3 shadow-sm ring-1 ring-muc/10">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="Mã VietQR" className="aspect-square w-full" />
       ) : (
-        <div className="aspect-square w-full animate-pulse rounded-lg bg-stone-100" />
+        <div className="aspect-square w-full animate-pulse rounded-lg bg-mat-2" />
       )}
-      <p className="mt-2 text-center text-[11px] font-semibold tracking-wider text-stone-500">VIETQR · NAPAS 247</p>
+      <p className="mt-2 text-center text-xs text-muc-2">Quét bằng app ngân hàng (VietQR)</p>
     </div>
   );
 }
