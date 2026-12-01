@@ -14,11 +14,7 @@ export default function Duyet() {
       <NhapPanel nhaps={state.ban_nhap} onXong={taiLai} />
       {state.ban_nhap.length === 0 && (
         <Empty icon={<ClipboardCheck className="h-6 w-6" />} title="Không có gì cần duyệt">
-          Chụp công tơ ở{" "}
-          <Link href="/app/chot-so" className="font-medium text-bien-700 underline">
-            Chốt số
-          </Link>{" "}
-          hoặc nhắn{" "}
+          Gửi ảnh công tơ hoặc nhắn{" "}
           <Link href="/app/tro-ly" className="font-medium text-bien-700 underline">
             Trợ lý
           </Link>

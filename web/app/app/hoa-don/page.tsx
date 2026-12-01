@@ -18,11 +18,11 @@ export default function HoaDon() {
       <>
         <TieuDe ten="Hóa đơn" />
         <Empty icon={<Receipt className="h-6 w-6" />} title="Chưa có hóa đơn">
-          Chốt số điện các phòng ở{" "}
-          <Link href="/app/chot-so" className="font-medium text-bien-700 underline">
-            Chốt số
+          Gửi ảnh công tơ các phòng cho{" "}
+          <Link href="/app/tro-ly" className="font-medium text-bien-700 underline">
+            Trợ lý
           </Link>
-          , rồi nhắn trợ lý “lập hóa đơn tháng này”.
+          , duyệt chỉ số, rồi nhắn “lập hóa đơn tháng này”.
         </Empty>
       </>
     );

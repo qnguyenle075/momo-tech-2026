@@ -83,8 +83,8 @@ function ChiTiet() {
           </table>
           {loaiCanChot(state).length === 1 && <p className="mt-1 text-sm text-stone-600">Nước tính theo người, không cần đồng hồ nước.</p>}
           {p.ten_nguoi_thue && !daChotDu(state, p) && (
-            <Link href="/app/chot-so" className="mt-3 inline-block font-medium text-bien-700 underline">
-              Chốt số kỳ này
+            <Link href="/app/tro-ly" className="mt-3 inline-block font-medium text-bien-700 underline">
+              Gửi ảnh công tơ cho Trợ lý
             </Link>
           )}
 

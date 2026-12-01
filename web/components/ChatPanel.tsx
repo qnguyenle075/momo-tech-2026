@@ -1,7 +1,6 @@
 "use client";
 
 import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, X } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, taiAnh } from "@/lib/api";
 import type { ChatKetQua, State, TinNhan } from "@/lib/types";
@@ -149,7 +148,7 @@ export default function ChatPanel({
             <p className="mt-3 font-semibold">Nhắn trợ lý như nhắn tin</p>
             <ol className="mt-3 space-y-2 text-left text-sm text-stone-600">
               {[
-                <>Chốt số điện: vào trang <Link href="/app/chot-so" className="font-medium text-bien-700 underline">Chốt số</Link>, chụp công tơ ở từng phòng. Hoặc gửi ảnh ở đây kèm <b>“phòng 1”</b>.</>,
+                <>Chốt số: chụp công tơ, gửi ảnh ở đây kèm tên phòng, vd <b>“phòng 1”</b> (nhiều ảnh: <b>“lần lượt phòng 1, 2, 3”</b>). Hoặc gõ <b>“điện phòng 1 là 1500”</b>.</>,
                 <>Mọi thay đổi trợ lý soạn ra nằm ở trang <b>Chờ duyệt</b>, bạn bấm Duyệt mới có hiệu lực.</>,
                 <>Nhắn <b>“lập hóa đơn tháng này”</b> và gửi link cho người thuê.</>,
               ].map((c, i) => (

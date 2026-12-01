@@ -2,17 +2,25 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import DayPhong from "@/components/DayPhong";
 import { Stat, TieuDe } from "@/components/ui";
 import { tenKy, vnd } from "@/lib/format";
 import { tongHop, useNhaTro } from "@/lib/nha-tro";
 
 export default function TongQuan() {
-  const { state } = useNhaTro();
+  const { state, taiLai } = useNhaTro();
   const t = tongHop(state);
+  const ky = tenKy(state.ky_hien_tai).toLowerCase();
+
+  // Mở Tổng quan là tải lại: hóa đơn / tiền về có thể vừa đổi ở trang khác hoặc máy khác
+  useEffect(() => {
+    void taiLai();
+  }, [taiLai]);
 
   const viec = [
-    t.chuaChot > 0 && { href: "/app/chot-so", chu: `${t.chuaChot} phòng chưa chốt số điện ${tenKy(state.ky_hien_tai).toLowerCase()}`, gap: true },
+    t.chuaChot > 0 && { href: "/app/tro-ly", chu: `${t.chuaChot} phòng chưa chốt số ${ky} · gửi ảnh công tơ cho Trợ lý`, gap: true },
+    t.choLap > 0 && { href: "/app/tro-ly", chu: `${t.choLap} phòng đã đủ số, chưa lập hóa đơn ${ky}`, gap: true },
     t.soNhap > 0 && { href: "/app/duyet", chu: `${t.soNhap} bản nháp đang chờ bạn duyệt`, gap: true },
     t.gdChuaKhop > 0 && { href: "/app/tien-ve", chu: `${t.gdChuaKhop} khoản tiền về chưa biết của phòng nào`, gap: true },
     t.phongNo > 0 && { href: "/app/hoa-don", chu: `${t.phongNo} phòng còn nợ, tổng ${vnd(t.conNo)}`, gap: false },
@@ -22,12 +30,12 @@ export default function TongQuan() {
 
   return (
     <>
-      <TieuDe ten={tenKy(state.ky_hien_tai)} mo_ta={state.nha_tro.ten} />
+      <TieuDe ten={`Kỳ thu ${ky}`} mo_ta={state.nha_tro.ten} />
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
         <Stat label="Còn phải thu" value={vnd(t.conNo)} hint={t.phongNo ? `${t.phongNo} phòng còn nợ` : "Không ai nợ"} tone={t.conNo ? "warn" : "good"} />
         <Stat label={t.kyMoi ? `Đã thu ${tenKy(t.kyMoi).toLowerCase()}` : "Đã thu"} value={vnd(t.daThu)} hint={t.phaiThu ? `trên ${vnd(t.phaiThu)}` : "chưa có hóa đơn"} tone="good" />
-        <Stat label="Chốt số kỳ này" value={`${t.daChot}/${state.phong.length}`} hint="phòng đã có chỉ số điện" />
+        <Stat label={`Hóa đơn ${ky}`} value={`${t.daLap}/${t.dangO}`} hint={t.daLap < t.dangO ? `phòng đã lập · ${t.daChot}/${t.dangO} đã chốt số` : "đã lập đủ"} tone={t.daLap < t.dangO ? "warn" : "good"} />
         <Stat label="Chờ duyệt" value={String(t.soNhap)} hint="bản nháp do trợ lý tạo" tone={t.soNhap ? "warn" : "default"} />
       </div>
 

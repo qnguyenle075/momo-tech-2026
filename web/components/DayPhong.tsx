@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { vnd } from "@/lib/format";
-import { daChotDu } from "@/lib/nha-tro";
+import { daChotDu, hoaDonKyNay } from "@/lib/nha-tro";
 import type { State } from "@/lib/types";
 import { CongTo, PhongTag, cn } from "./ui";
 
@@ -16,6 +16,7 @@ export default function DayPhong({ state }: { state: State }) {
       {state.phong.map((p) => {
         const n = no.get(p.ma) ?? 0;
         const trong = !p.ten_nguoi_thue;
+        const hd = hoaDonKyNay(state, p.ma);
         return (
           <Link
             key={p.ma}
@@ -32,7 +33,12 @@ export default function DayPhong({ state }: { state: State }) {
               {/* Chưa chốt: hiện số kỳ trước, mờ đi, để biết sắp tới cần đọc quanh số nào */}
               {!trong && <CongTo so={p.chi_so.dien ?? p.chi_so_truoc.dien} nho className={p.chi_so.dien == null ? "opacity-35" : ""} />}
               {!trong &&
-                (!daChotDu(state, p) ? (
+                (hd ? (
+                  // Đã lập hóa đơn kỳ này: hiện số tiền và trạng thái thu (khớp trang Hóa đơn)
+                  <span className={cn("text-xs font-medium", hd.da_thu >= hd.tong ? "text-emerald-700" : "text-stone-700")}>
+                    HĐ {vnd(hd.tong)} · {hd.da_thu >= hd.tong ? "đã thu" : hd.da_thu > 0 ? "thu một phần" : "chưa thu"}
+                  </span>
+                ) : !daChotDu(state, p) ? (
                   <span className="text-xs font-medium text-amber-800">
                     {p.chi_so.dien == null ? "chưa chốt · kỳ trước" : "còn thiếu số nước"}
                   </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, DoorOpen, Gauge, LayoutGrid, LogOut, Menu, MessageSquareText, Receipt, Settings, Wallet, X } from "lucide-react";
+import { ClipboardCheck, DoorOpen, LayoutGrid, LogOut, Menu, MessageSquareText, Receipt, Settings, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use, useState, type ReactNode } from "react";
@@ -14,7 +14,6 @@ type Muc = { href: string; ten: string; icon: typeof Receipt; dem?: (t: ReturnTy
 export const MUC: Muc[] = [
   { href: "/app", ten: "Tổng quan", icon: LayoutGrid },
   { href: "/app/tro-ly", ten: "Trợ lý", icon: MessageSquareText },
-  { href: "/app/chot-so", ten: "Chốt số", icon: Gauge, dem: (t) => t.chuaChot },
   { href: "/app/duyet", ten: "Chờ duyệt", icon: ClipboardCheck, dem: (t) => t.soNhap },
   { href: "/app/hoa-don", ten: "Hóa đơn", icon: Receipt },
   { href: "/app/tien-ve", ten: "Tiền về", icon: Wallet, dem: (t) => t.gdChuaKhop },

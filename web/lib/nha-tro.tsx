@@ -27,6 +27,11 @@ export function daChotDu(s: State, p: State["phong"][number]) {
   return loaiCanChot(s).every((l) => p.chi_so[l] != null);
 }
 
+/** Hóa đơn của phòng trong KỲ ĐANG THU (nếu đã lập). */
+export function hoaDonKyNay(s: State, ma: string) {
+  return s.hoa_don.find((h) => h.ky === s.ky_hien_tai && h.phong === ma);
+}
+
 /** Số liệu tổng hợp dùng ở Tổng quan, thanh điều hướng. */
 export function tongHop(s: State) {
   const kyMoi = [...new Set(s.hoa_don.map((h) => h.ky))].sort().at(-1) ?? null;
@@ -38,8 +43,12 @@ export function tongHop(s: State) {
     daThu: hdKy.reduce((t, h) => t + h.da_thu, 0),
     conNo: no.reduce((t, h) => t + h.tong - h.da_thu, 0),
     phongNo: new Set(no.map((h) => h.phong)).size,
-    chuaChot: s.phong.filter((p) => p.ten_nguoi_thue && !daChotDu(s, p)).length,
-    daChot: s.phong.filter((p) => p.ten_nguoi_thue && daChotDu(s, p)).length,
+    chuaChot: s.phong.filter((p) => p.ten_nguoi_thue && !daChotDu(s, p) && !hoaDonKyNay(s, p.ma)).length,
+    daChot: s.phong.filter((p) => p.ten_nguoi_thue && (daChotDu(s, p) || hoaDonKyNay(s, p.ma))).length,
+    // chốt đủ số nhưng chưa lập hóa đơn kỳ đang thu
+    choLap: s.phong.filter((p) => p.ten_nguoi_thue && daChotDu(s, p) && !hoaDonKyNay(s, p.ma)).length,
+    daLap: s.hoa_don.filter((h) => h.ky === s.ky_hien_tai).length,
+    dangO: s.phong.filter((p) => p.ten_nguoi_thue).length,
     soNhap: s.ban_nhap.length,
     gdChuaKhop: s.giao_dich.filter((g) => g.trang_thai === "chua_khop").length,
   };
@@ -87,6 +96,18 @@ export function NhaTroProvider({ children, choTai }: { children: ReactNode; choT
       huy = true;
     };
   }, [router, xuLyLoi]);
+
+  useEffect(() => {
+    const lai = () => {
+      if (document.visibilityState === "visible" && token.get()) void taiLai();
+    };
+    document.addEventListener("visibilitychange", lai);
+    window.addEventListener("focus", lai);
+    return () => {
+      document.removeEventListener("visibilitychange", lai);
+      window.removeEventListener("focus", lai);
+    };
+  }, [taiLai]);
 
   const giaTri = useMemo(() => (state ? { state, taiLai, thoat } : null), [state, taiLai, thoat]);
   if (!giaTri) return <>{choTai(loi)}</>;
