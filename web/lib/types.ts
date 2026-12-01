@@ -49,6 +49,7 @@ export type GiaoDich = {
   phan_bo?: { ma_hd: string; so_tien: number }[];
 };
 export type TinNhan = { role: "user" | "assistant"; text: string; /** mã hóa đơn cần hiện VietQR */ qr?: string[] };
+export type Phien = { id: string; tieu_de: string; cap_nhat_luc: string; so_tin: number };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
 export type State = {
   ky_hien_tai: string;
@@ -57,7 +58,6 @@ export type State = {
   ban_nhap: BanNhap[];
   hoa_don: HoaDon[];
   giao_dich: GiaoDich[];
-  chat: TinNhan[];
   link_hoa_don_goc: string;
   ds_ngan_hang: { bin: string; ten: string }[];
 };
@@ -66,6 +66,8 @@ export type ChatKetQua = {
   ban_nhap: BanNhap[];
   tool: string[];
   qr?: string[];
+  /** Mã cuộc trò chuyện (phiên) chứa tin vừa gửi */
+  phien?: string;
   anh: Record<
     string,
     { loai?: string; chi_so?: number | null; so_tien?: number | null; do_tin_cay?: number; can_chup_lai?: boolean; goi_y?: number[]; anh_cat_key?: string }

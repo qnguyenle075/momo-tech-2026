@@ -178,7 +178,8 @@ def test_ghi_chu_lich_su_khong_chua_ten_ham(ctx):
     tok = tai_khoan_thu(app)
     bedrock.them(goi_tool("lap_hoa_don", {"phong": ["P2"]}), tra_loi("P2 chưa có số điện kỳ này ạ."))
     call(app, "POST", "/api/chat", {"text": "lập hóa đơn phòng 2"}, tok)
-    viec = app.store.get(f"CT#{_ct(tok)}", "CHAT")["tin"][-1]["viec"]
+    _, r = call(app, "GET", "/api/phien", token=tok)
+    viec = app.store.get(f"CT#{_ct(tok)}", f"PHIEN#{r['phien'][0]['id']}")["tin"][-1]["viec"]
     assert viec and "lap_hoa_don" not in viec[0] and viec[0].startswith("lập hóa đơn: KHÔNG làm được")
 
 
@@ -200,15 +201,16 @@ def test_bao_mo_hinh_ban_nhap_da_duyet(ctx):
     _, s = call(app, "GET", "/api/state", token=tok)
     moc = s["phong"][1]["chi_so_truoc"]["dien"]
     bedrock.them(goi_tool("ghi_chi_so", {"phong": "P2", "loai": "dien", "gia_tri": moc + 50}), tra_loi("Đã tạo bản nháp."))
-    call(app, "POST", "/api/chat", {"text": f"điện phòng 2 mới {moc + 50}"}, tok)
+    _, r1 = call(app, "POST", "/api/chat", {"text": f"điện phòng 2 mới {moc + 50}"}, tok)
+    ph = r1["phien"]
     duyet_het(app, tok)
     bedrock.them(tra_loi("ok"), tra_loi("ok"))
-    call(app, "POST", "/api/chat", {"text": "xin hóa đơn phòng 2"}, tok)
+    call(app, "POST", "/api/chat", {"text": "xin hóa đơn phòng 2", "phien": ph}, tok)
     gui = bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
     assert "ĐÃ DUYỆT Điện P2" in gui and gui.endswith("xin hóa đơn phòng 2")
-    call(app, "POST", "/api/chat", {"text": "cảm ơn"}, tok)  # chỉ báo một lần
+    call(app, "POST", "/api/chat", {"text": "cảm ơn", "phien": ph}, tok)  # chỉ báo một lần
     assert "ĐÃ DUYỆT" not in bedrock.calls[-1]["messages"][-1]["content"][0]["text"]
-    lich_su = app.store.get(f"CT#{_ct(tok)}", "CHAT")["tin"]
+    lich_su = app.store.get(f"CT#{_ct(tok)}", f"PHIEN#{ph}")["tin"]
     assert not any("Cập nhật từ lượt trước" in t["text"] for t in lich_su)  # không lưu ghi chú vào lịch sử
 
 
@@ -476,7 +478,8 @@ def test_xem_hoa_don_tra_ma_de_hien_qr_va_luu_lich_su(ctx):
     _, s = call(app, "GET", "/api/state", token=tok)
     ma = next(h["ma_hd"] for h in s["hoa_don"] if h["phong"] == "P5" and h["tong"] > h["da_thu"])
     assert r["qr"] == [ma] and "tpbank" not in r["tra_loi"]
-    assert s["chat"][-1]["qr"] == [ma]  # tải lại trang vẫn thấy QR
+    _, p = call(app, "GET", f"/api/phien/{r['phien']}", token=tok)
+    assert p["tin"][-1]["qr"] == [ma]  # mở lại cuộc trò chuyện vẫn thấy QR
 
 
 def test_duyet_lap_hoa_don_tra_ve_cac_hoa_don_vua_lap(svc):
@@ -646,13 +649,46 @@ def test_dau_vet_giu_8_luot(ctx):
     assert len(luot) == 8 and luot[-1]["chu_tro"] == "câu 9"
 
 
-def test_xoa_cuoc_tro_chuyen(ctx):
+def test_phien_tro_chuyen_rieng_biet(ctx):
+    """Mỗi cuộc trò chuyện là một phiên: AI chỉ thấy lịch sử của phiên đang mở; xóa phiên không đụng dữ liệu nhà trọ."""
     from tests.fakes import tra_loi
 
     app, bedrock = ctx
     tok = tai_khoan_thu(app)
-    bedrock.them(tra_loi("ok"))
-    call(app, "POST", "/api/chat", {"text": "alo"}, tok)
-    st, _ = call(app, "POST", "/api/chat/xoa", {}, tok)
+    bedrock.them(tra_loi("Chỉ số điện của P1 chưa có."), tra_loi("ok"), tra_loi("Anh muốn thêm tên hay số người ạ?"))
+    _, a = call(app, "POST", "/api/chat", {"text": "THÊM THÔNG TIN NGƯỜI Ở PHÒNG 1"}, tok)
+    _, a2 = call(app, "POST", "/api/chat", {"text": "tiếp", "phien": a["phien"]}, tok)
+    assert a2["phien"] == a["phien"] and len(bedrock.calls[-1]["messages"]) == 3  # cùng phiên: thấy lượt trước
+    _, b = call(app, "POST", "/api/chat", {"text": "thêm thông tin người ở phòng 1"}, tok)  # cuộc trò chuyện mới
+    assert b["phien"] != a["phien"] and len(bedrock.calls[-1]["messages"]) == 1  # phiên mới: không mang câu sai cũ
+    _, ds = call(app, "GET", "/api/phien", token=tok)
+    assert [p["id"] for p in ds["phien"]] == [b["phien"], a["phien"]]  # mới nhất trước
+    assert ds["phien"][1]["tieu_de"] == "Thêm thông tin người ở phòng 1" and ds["phien"][1]["so_tin"] == 4
+    st, _ = call(app, "POST", f"/api/phien/{a['phien']}/xoa", {}, tok)
+    _, ds = call(app, "GET", "/api/phien", token=tok)
     _, s = call(app, "GET", "/api/state", token=tok)
-    assert st == 200 and s["chat"] == [] and s["phong"]  # dữ liệu nhà trọ còn nguyên
+    assert st == 200 and [p["id"] for p in ds["phien"]] == [b["phien"]] and s["phong"]
+    st, _ = call(app, "GET", f"/api/phien/{a['phien']}", token=tok)
+    assert st == 404
+
+
+def test_phien_khac_nha_tro_khong_doc_duoc(ctx):
+    from tests.fakes import tra_loi
+
+    app, bedrock = ctx
+    tok1, tok2 = tai_khoan_thu(app), tai_khoan_thu(app)
+    bedrock.them(tra_loi("ok"), tra_loi("ok"))
+    _, a = call(app, "POST", "/api/chat", {"text": "bí mật"}, tok1)
+    st, _ = call(app, "GET", f"/api/phien/{a['phien']}", token=tok2)
+    assert st == 404
+    _, b = call(app, "POST", "/api/chat", {"text": "x", "phien": a["phien"]}, tok2)  # mã phiên nhà trọ khác → phiên mới
+    assert b["phien"] != a["phien"] and len(bedrock.calls[-1]["messages"]) == 1
+
+
+def test_chuyen_lich_su_chat_cu_thanh_phien(ctx):
+    app, _ = ctx
+    tok = tai_khoan_thu(app)
+    app.store.put(f"CT#{_ct(tok)}", "CHAT", {"tin": [{"role": "user", "text": "cũ"}, {"role": "assistant", "text": "ok"}]})
+    _, ds = call(app, "GET", "/api/phien", token=tok)
+    assert ds["phien"][0]["tieu_de"] == "Trò chuyện trước đây" and ds["phien"][0]["so_tin"] == 2
+    assert app.store.get(f"CT#{_ct(tok)}", "CHAT") is None

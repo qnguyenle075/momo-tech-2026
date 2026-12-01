@@ -14,8 +14,8 @@ def test_dung_agentcore_khi_co_arn(ctx, monkeypatch):
     monkeypatch.setattr(config, "AGENT_RUNTIME_ARN", "arn:aws:bedrock-agentcore:us-east-1:1:runtime/x")
     nhan = {}
 
-    def gia(ct, text, anh):
-        nhan.update(ct=ct, text=text, anh=anh)
+    def gia(ct, text, anh, phien_id=None):
+        nhan.update(ct=ct, text=text, anh=anh, phien=phien_id)
         return {"ok": True, "tra_loi": "từ agentcore", "ban_nhap": [], "tool": [], "anh": {}, "chay_tren": "agentcore"}
 
     app.goi_agentcore = gia

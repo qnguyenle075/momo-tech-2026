@@ -112,13 +112,14 @@ def test_nho_viec_da_lam_luot_truoc(ctx):
     app, bedrock = ctx
     tok = tai_khoan_thu(app)
     bedrock.them(goi_tool("tra_cuu_cong_no", {}), tra_loi("P2 và P5 còn nợ."), tra_loi("Là 2 phòng ạ."))
-    call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
-    call(app, "POST", "/api/chat", {"text": "vậy tổng mấy phòng"}, tok)
+    _, r = call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
+    call(app, "POST", "/api/chat", {"text": "vậy tổng mấy phòng", "phien": r["phien"]}, tok)
     msgs = bedrock.calls[-1]["messages"]
     tl_truoc = msgs[-2]["content"][0]["text"]  # câu trả lời lượt trước, gửi lại kèm ghi chú
     assert tl_truoc.startswith("P2 và P5 còn nợ.") and "Việc đã làm lượt này: tra công nợ: 2 khoản" in tl_truoc
-    _, s = call(app, "GET", "/api/state", token=tok)
-    assert all("Việc đã làm" not in t["text"] for t in s["chat"])  # giao diện không thấy ghi chú nội bộ
+    _, p = call(app, "GET", f"/api/phien/{r['phien']}", token=tok)
+    assert all("Việc đã làm" not in t["text"] for t in p["tin"])  # giao diện không thấy ghi chú nội bộ
+    assert all("viec" not in t for t in p["tin"])
 
 
 def test_xem_phong_tra_ve_lich_su_va_hoa_don(ctx):

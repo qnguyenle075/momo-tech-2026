@@ -1,10 +1,10 @@
 "use client";
 
-import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, Trash2, X } from "lucide-react";
+import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, taiAnh } from "@/lib/api";
-import type { ChatKetQua, State } from "@/lib/types";
+import type { ChatKetQua, State, TinNhan } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import Markdown from "./Markdown";
 import TheQR from "./TheQR";
@@ -51,13 +51,25 @@ export default function ChatPanel({
   onXong,
   soNhap,
   moDuyet,
+  phienId,
+  tinBanDau,
+  onPhien,
+  dauKhung,
 }: {
   state: State;
   onXong: () => Promise<void>;
   soNhap: number;
   moDuyet: () => void;
+  /** Cuộc trò chuyện đang mở; null = cuộc trò chuyện mới (máy chủ tạo khi gửi tin đầu tiên). */
+  phienId: string | null;
+  tinBanDau: TinNhan[];
+  /** Gọi sau mỗi tin: mã cuộc trò chuyện (mới tạo hoặc đang mở) để trang cập nhật danh sách. */
+  onPhien: (id: string) => void;
+  /** Nút ở đầu khung chat (mở danh sách cuộc trò chuyện trên điện thoại, tạo cuộc trò chuyện mới). */
+  dauKhung?: ReactNode;
 }) {
-  const [tins, setTins] = useState<Tin[]>(() => state.chat.map((t) => ({ role: t.role, text: t.text, qr: t.qr })));
+  const [tins, setTins] = useState<Tin[]>(() => tinBanDau.map((t) => ({ role: t.role, text: t.text, qr: t.qr })));
+  const phien = useRef(phienId);
   const [text, setText] = useState("");
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
@@ -89,7 +101,11 @@ export default function ChatPanel({
     setDangDocAnh(anhGui.length > 0);
     try {
       const keys = await Promise.all(anhGui.map(async (a) => taiAnh(await thuNhoAnh(a.file))));
-      const r = await api<ChatKetQua>("/api/chat", { body: { text: noiDung, anh: keys } });
+      const r = await api<ChatKetQua>("/api/chat", { body: { text: noiDung, anh: keys, phien: phien.current } });
+      if (r.phien) {
+        phien.current = r.phien;
+        onPhien(r.phien);
+      }
       const docAnh = Object.values(r.anh || {})
         .map((d, i) =>
           d.can_chup_lai
@@ -121,20 +137,7 @@ export default function ChatPanel({
           <p className="font-semibold leading-tight">Trợ lý AI</p>
           <p className="truncate text-xs text-stone-500">Gửi ảnh đồng hồ kèm tên phòng, hoặc nhắn yêu cầu</p>
         </div>
-        {tins.length > 0 && (
-          <button
-            title="Xóa cuộc trò chuyện (dữ liệu nhà trọ giữ nguyên). Dùng khi trợ lý cứ lặp lại câu cũ."
-            disabled={dangGui}
-            onClick={async () => {
-              if (!confirm("Xóa cuộc trò chuyện? Phòng, chỉ số, hóa đơn, bản nháp vẫn giữ nguyên.")) return;
-              await api("/api/chat/xoa", { body: {} });
-              setTins([]);
-            }}
-            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Xóa trò chuyện
-          </button>
-        )}
+        {dauKhung && <div className="ml-auto flex shrink-0 items-center gap-1">{dauKhung}</div>}
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto bg-stone-50/60 px-3 py-4 sm:px-4">

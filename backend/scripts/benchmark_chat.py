@@ -207,7 +207,8 @@ def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
                     moc = svc.moc_truoc(ct, svc.ky_hien_tai(), "P1", "dien")
                     svc.duyet_nhap(ct, svc.de_xuat_chi_so(ct, "P1", "dien", moc + 98)["id"])
                     continue
-                rs.append(agent.chay(ct, msg))
+                # cùng một cuộc trò chuyện (phiên) cho mọi lượt của kịch bản
+                rs.append(agent.chay(ct, msg, phien_id=rs[-1]["phien"] if rs else None))
             # Câu dự phòng (bị bộ lọc lộ nội bộ thay) luôn tính là sai
             ok = bool(cham(rs, svc, ct)) and not any("chưa làm được yêu cầu này" in r["tra_loi"] for r in rs)
         except Exception as e:  # noqa: BLE001

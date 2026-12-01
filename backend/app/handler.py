@@ -6,7 +6,8 @@ Endpoint:
   GET  /api/state                      toàn bộ dữ liệu cho giao diện chủ trọ
   POST /api/chat                       {text, anh: [s3 key]} → agent
   POST /api/chi-so                     {phong, loai, gia_tri, dau?} chủ trọ tự gõ chỉ số (không qua AI)
-  POST /api/chat/xoa                   xóa lịch sử trò chuyện (dữ liệu nhà trọ giữ nguyên)
+  GET  /api/phien | /api/phien/{id}    danh sách / nội dung các cuộc trò chuyện
+  POST /api/phien/{id}/xoa             xóa một cuộc trò chuyện (dữ liệu nhà trọ giữ nguyên)
   POST /api/upload-url                 {content_type} → presigned PUT
   GET  /api/anh?key=                   presigned GET để xem ảnh
   POST /api/nhap/{id}/duyet | /huy     duyệt / hủy bản nháp
@@ -29,7 +30,7 @@ import traceback
 import uuid
 from typing import Any, Callable
 
-from . import auth, config, files, ngu_canh, payments
+from . import auth, config, files, ngu_canh, payments, phien
 from .agent import Agent, doc_anh_co_cache
 from .ai import AI, HetLuot, HetNganSach
 from .ngan_hang import danh_sach as danh_sach_ngan_hang
@@ -62,7 +63,9 @@ class App:
         r("POST", r"/api/upload-url", self.upload_url, True)
         r("GET", r"/api/anh", self.xem_anh, True)
         r("POST", r"/api/chi-so", self.go_chi_so, True)
-        r("POST", r"/api/chat/xoa", self.xoa_chat, True)
+        r("GET", r"/api/phien", self.ds_phien, True)
+        r("GET", r"/api/phien/(?P<id>[a-f0-9]{12})", self.doc_phien, True)
+        r("POST", r"/api/phien/(?P<id>[a-f0-9]{12})/xoa", self.xoa_phien, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/duyet", self.duyet, True)
         r("POST", r"/api/nhap/(?P<id>[a-f0-9]+)/huy", self.huy, True)
         r("POST", r"/api/hoa-don/(?P<ma>TR[A-Z0-9]+)/thu", self.thu_tay, True)
@@ -146,7 +149,6 @@ class App:
             "ban_nhap": svc.nhaps(ct),
             "hoa_don": sorted(svc.hoa_dons(ct), key=lambda h: (h["ky"], int(h["phong"][1:])), reverse=True),
             "giao_dich": svc.giao_dichs(ct)[:30],
-            "chat": (self.store.get(f"CT#{ct}", "CHAT") or {}).get("tin", []),
             "link_hoa_don_goc": f"{config.PUBLIC_WEB_URL}/hoa-don?t=",
             "ds_ngan_hang": danh_sach_ngan_hang(),
         }
@@ -158,9 +160,12 @@ class App:
             if not k.startswith(f"{req['ct']}/"):
                 raise HttpLoi(403, "Ảnh không thuộc nhà trọ này")
         text = str(b.get("text") or "")[:1000]
+        ph = str(b.get("phien") or "") or None
+        if ph and not phien.hop_le(ph):
+            raise HttpLoi(400, "Mã cuộc trò chuyện không hợp lệ")
         if config.AGENT_RUNTIME_ARN:
             try:
-                kq = self.goi_agentcore(req["ct"], text, keys)
+                kq = self.goi_agentcore(req["ct"], text, keys, ph)
             except Exception:
                 traceback.print_exc()  # AgentCore lỗi → vẫn phục vụ được bằng agent trong Lambda
                 kq = None
@@ -169,11 +174,23 @@ class App:
                     raise HttpLoi(int(kq.get("status", 500)), kq.get("loi", "Lỗi agent"))
                 kq.pop("ok", None)
                 return kq
-        return {**self.agent.chay(req["ct"], text, keys), "chay_tren": "lambda"}
+        return {**self.agent.chay(req["ct"], text, keys, ph), "chay_tren": "lambda"}
 
-    def xoa_chat(self, req):
-        """Xóa lịch sử trò chuyện (dữ liệu nhà trọ, bản nháp giữ nguyên). Lịch sử cũ có câu sai thì mô hình hay chép lại."""
-        self.store.delete(f"CT#{req['ct']}", "CHAT")
+    # ---------- phiên trò chuyện ----------
+
+    def ds_phien(self, req):
+        return {"phien": phien.danh_sach(self.store, req["ct"])}
+
+    def doc_phien(self, req, id):
+        p = phien.doc(self.store, req["ct"], id)
+        if p is None:
+            raise HttpLoi(404, "Không tìm thấy cuộc trò chuyện")
+        return {"id": p["id"], "tieu_de": p["tieu_de"],
+                "tin": [{k: t[k] for k in ("role", "text", "qr") if k in t} for t in p["tin"]]}
+
+    def xoa_phien(self, req, id):
+        """Xóa một cuộc trò chuyện (phòng, chỉ số, hóa đơn, bản nháp giữ nguyên)."""
+        phien.xoa(self.store, req["ct"], id)
         return {"ok": True}
 
     def upload_url(self, req):
@@ -288,7 +305,7 @@ def _du_lieu_gia(prof: dict) -> bool:
     return bool(prof.get("thu_nghiem") or prof.get("demo"))
 
 
-def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:
+def goi_agentcore(ct: str, text: str, anh: list[str], phien_id: str | None = None) -> dict:
     """Gọi agent trên AgentCore Runtime. Quyền gọi được cấp bằng resource policy trên runtime."""
     import boto3
     from botocore.config import Config
@@ -296,7 +313,7 @@ def goi_agentcore(ct: str, text: str, anh: list[str]) -> dict:
     # Đọc nhiều ảnh đồng hồ có thể mất ~30–60 giây; boto3 mặc định chỉ chờ 60 giây. Không tự gọi lại (tránh đọc 2 lần).
     client = boto3.client("bedrock-agentcore", region_name=config.REGION,
                           config=Config(read_timeout=110, connect_timeout=10, retries={"max_attempts": 1}))
-    payload = {"ct": ct, "text": text, "anh": anh, "cau_hinh": config.cau_hinh_gui_agent()}
+    payload = {"ct": ct, "text": text, "anh": anh, "phien": phien_id, "cau_hinh": config.cau_hinh_gui_agent()}
     r = client.invoke_agent_runtime(
         agentRuntimeArn=config.AGENT_RUNTIME_ARN,
         runtimeSessionId=f"phongtro-{ct}-{uuid.uuid4().hex}",  # tối thiểu 33 ký tự

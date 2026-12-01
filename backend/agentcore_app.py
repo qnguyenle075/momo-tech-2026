@@ -49,7 +49,8 @@ def invoke(payload: dict) -> dict:
 
     _ap_cau_hinh(payload.get("cau_hinh") or {})
     try:
-        kq = _agent().chay(str(payload["ct"]), str(payload.get("text") or ""), list(payload.get("anh") or []))
+        kq = _agent().chay(str(payload["ct"]), str(payload.get("text") or ""), list(payload.get("anh") or []),
+                           payload.get("phien") or None)
         return {"ok": True, **kq, "chay_tren": "agentcore"}
     except LoiNghiepVu as e:
         return {"ok": False, "status": 400, "loi": str(e)}

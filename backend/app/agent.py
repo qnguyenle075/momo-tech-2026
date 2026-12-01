@@ -18,7 +18,7 @@ from typing import Callable
 
 from . import config
 from . import ky as K
-from . import ngu_canh
+from . import ngu_canh, phien
 from .ai import AI, HetLuot, HetNganSach, bo_the_suy_nghi
 from .service import LoiNghiepVu, PhiChuaTheoSoLuong, Service
 
@@ -397,7 +397,8 @@ class Agent:
         """Giữ 8 lượt gần nhất + system prompt của lượt cuối. Lỗi khi lưu không được làm hỏng câu trả lời."""
         try:
             cu = (self.svc.s.get(f"CT#{ct}", "DAUVET") or {}).get("luot", [])
-            luot = (cu + [{"luc": self.svc.now().isoformat(), "chu_tro": noi_dung[:500], "buoc": vet[:40]}])[-8:]
+            luot = (cu + [{"luc": self.svc.now().isoformat(), "phien": getattr(self, "_phien_id", None),
+                           "chu_tro": noi_dung[:500], "buoc": vet[:40]}])[-8:]
             self.svc.s.put(f"CT#{ct}", "DAUVET", {"luot": luot, "system_luot_cuoi": system})
         except Exception:  # noqa: BLE001
             traceback.print_exc()
@@ -449,11 +450,12 @@ class Agent:
 
     # ---------- vòng lặp ----------
 
-    def chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
+    def chay(self, ct: str, text: str, anh_keys: list[str] | None = None, phien_id: str | None = None) -> dict:
+        """phien_id: phiên trò chuyện đang mở; trống / không còn → tạo phiên mới (trả về trong kết quả)."""
         with self.svc.phien():  # AgentCore gọi thẳng hàm này (không qua handler)
-            return self._chay(ct, text, anh_keys)
+            return self._chay(ct, text, anh_keys, phien_id)
 
-    def _chay(self, ct: str, text: str, anh_keys: list[str] | None = None) -> dict:
+    def _chay(self, ct: str, text: str, anh_keys: list[str] | None = None, phien_id: str | None = None) -> dict:
         anh_map: dict[str, dict] = {}
         mo_ta_anh = []
         keys = anh_keys or []
@@ -492,7 +494,8 @@ class Agent:
         if not noi_dung:
             raise LoiNghiepVu("Tin nhắn trống")
 
-        chat = self.svc.s.get(f"CT#{ct}", "CHAT") or {}
+        # AI chỉ nhớ lịch sử của PHIÊN đang mở (mỗi cuộc trò chuyện một phiên riêng)
+        chat = phien.doc(self.svc.s, ct, phien_id) or phien.moi(text or noi_dung, self.svc.now().isoformat())
         lich_su = chat.get("tin", [])
         messages = []
         for t in lich_su[-2 * MAX_LICH_SU:]:
@@ -597,16 +600,19 @@ class Agent:
         if tra_loi != tho:
             vet.append({"chan": "làm sạch câu trả lời (lộ nội bộ / link lạ)", "truoc": tho[:600]})
         vet.append({"tra_loi_chu_tro": tra_loi[:1200]})
+        self._phien_id = chat["id"]
         self._luu_dau_vet(ct, noi_dung, vet, system[0]["text"])
 
         # Lưu lịch sử dạng chữ (không lưu ảnh) + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),
                **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {}),
                **({"qr": qr} if qr else {})}
-        lich_su = (lich_su + [{"role": "user", "text": noi_dung}, moi])[-2 * MAX_LICH_SU:]
+        lich_su = lich_su + [{"role": "user", "text": noi_dung}, moi]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
-        self.svc.s.put(f"CT#{ct}", "CHAT", {"tin": lich_su, "da_bao": sorted(da_bao & con)})
+        chat.update(tin=lich_su, da_bao=sorted(da_bao & con), cap_nhat_luc=self.svc.now().isoformat())
+        phien.luu(self.svc.s, ct, chat)
         return {"tra_loi": tra_loi, "ban_nhap": nhap_moi, "tool": tool_da_goi, "qr": qr, "mo_hinh": self._mo_hinh,
+                "phien": chat["id"],
                 "anh": {k: v["doc"] for k, v in anh_map.items()}}
 
 

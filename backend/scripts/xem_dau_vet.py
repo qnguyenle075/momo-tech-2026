@@ -6,9 +6,9 @@ Dùng khi lỗi chỉ xảy ra trên tài khoản thật mà benchmark_chat.py v
 Chạy trong CloudShell (thư mục backend/):
   python3 scripts/xem_dau_vet.py <tên đăng nhập>                       # 3 lượt gần nhất
   python3 scripts/xem_dau_vet.py <tên> --so-luot 8 --system             # kèm system prompt (sổ trọ) lượt cuối
-  python3 scripts/xem_dau_vet.py <tên> --lich-su                        # lịch sử chat mô hình đang thấy
+  python3 scripts/xem_dau_vet.py <tên> --lich-su                        # cuộc trò chuyện gần nhất (AI thấy 10 cặp cuối)
   python3 scripts/xem_dau_vet.py <tên> --chay-lai "thêm thông tin người ở phòng 1"
-  python3 scripts/xem_dau_vet.py <tên> --chay-lai "..." --bo-lich-su    # thử: không có lịch sử thì còn lỗi không?
+  python3 scripts/xem_dau_vet.py <tên> --chay-lai "..." --bo-lich-su    # thử trong cuộc trò chuyện MỚI (không lịch sử)
   python3 scripts/xem_dau_vet.py <tên> --chay-lai "..." --model deepseek:flash
 Chạy lại tốn một lượt gọi AI thật (vài phần mười cent), không tính vào bộ đếm chi phí của hệ thống.
 """
@@ -74,13 +74,16 @@ def chay_lai(t, ct: str, text: str, bo_lich_su: bool, model: str | None) -> None
         if "LastEvaluatedKey" not in r:
             break
         kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
-    if bo_lich_su:
-        mem.delete(f"CT#{ct}", "CHAT")
+    from app import phien
+
+    # Chạy tiếp trong cuộc trò chuyện gần nhất (như chủ trọ gõ thêm), hoặc cuộc trò chuyện mới nếu --bo-lich-su
+    ds = phien.danh_sach(mem, ct)
+    phien_id = None if bo_lich_su or not ds else ds[0]["id"]
     if model:
         config.MODEL_CHAT = model
     config.BUDGET_USD, config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
     agent = Agent(Service(mem), AI(mem, client=boto3.client("bedrock-runtime", region_name="us-east-1")))
-    kq = agent.chay(ct, text)
+    kq = agent.chay(ct, text, phien_id=phien_id)
     print(f"\n>>> CHẠY LẠI trên bản sao ({config.MODEL_CHAT}{', KHÔNG lịch sử' if bo_lich_su else ''}):")
     in_luot(mem.get(f"CT#{ct}", "DAUVET")["luot"][-1])
     print(f"\nbản nháp tạo ra (chỉ trong bản sao): {[n['mo_ta'] for n in kq['ban_nhap']]}")
@@ -112,8 +115,14 @@ def main() -> int:
     if a.system and vet.get("system_luot_cuoi"):
         print("\n══════ SYSTEM PROMPT lượt cuối ══════\n" + vet["system_luot_cuoi"])
     if a.lich_su:
-        print("\n══════ LỊCH SỬ CHAT ══════")
-        for m in (doc(t, f"CT#{ct}", "CHAT") or {}).get("tin", []):
+        from boto3.dynamodb.conditions import Key
+
+        r = t.query(KeyConditionExpression=Key("pk").eq(f"CT#{ct}") & Key("sk").begins_with("PHIEN#"))
+        ds = [json.loads(i["data"]) for i in r["Items"]]
+        cu = (doc(t, f"CT#{ct}", "CHAT") or {}).get("tin") or []  # dữ liệu trước khi có phiên
+        gan = max(ds, key=lambda p: p["cap_nhat_luc"]) if ds else {"tieu_de": "(lịch sử cũ)", "tin": cu}
+        print(f"\n══════ CUỘC TRÒ CHUYỆN GẦN NHẤT: {gan['tieu_de']} ══════")
+        for m in gan["tin"]:
             print(f"  {m['role']}: {m['text'][:300]!r}" + (f"  (việc: {m['viec']})" if m.get("viec") else ""))
     if a.chay_lai:
         chay_lai(t, ct, a.chay_lai, a.bo_lich_su, a.model)
