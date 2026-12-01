@@ -6,16 +6,27 @@ Chủ trọ chụp ảnh công tơ và nhắn tin bằng tiếng Việt thườn
 
 ## Dùng thử
 
-- **Link sản phẩm:** https://tronhan.vercel.app
-- **Tài khoản:** dùng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (nhà trọ 6 phòng, dữ liệu giả của tháng 9 và tháng 10/2026), hoặc tự đăng ký để bắt đầu từ nhà trọ trống. Tài khoản thử nghiệm do đội tạo bằng `backend/scripts/tai_khoan_thu.py`; mọi màn hình của tài khoản này ghi rõ "dữ liệu giả".
+**Link sản phẩm:** https://tronhan.vercel.app
 
-Kịch bản thử nhanh:
-1. **Trợ lý:** chọn ảnh công tơ mẫu "Đồng hồ P3" rồi gửi. Trợ lý đọc số, trừ số tháng trước và soạn bản nháp. Vào **Chờ duyệt** bấm **Duyệt**.
-2. Nhắn *"phòng 3 trừ 200k tiền sửa vòi nước"*, rồi *"lập hóa đơn phòng 3"*, và duyệt.
-3. Nhắn *"tạo hóa đơn tiền cọc 2 triệu cho phòng 1"*: hóa đơn riêng một khoản, có mã QR riêng.
-4. **Hóa đơn** → chọn một hóa đơn → **Xem như người thuê**: trang có từng khoản, mã VietQR và nút **"Tôi đã chuyển khoản, gửi biên lai"**. Gửi một ảnh biên lai; quay lại **Chờ duyệt** xem trợ lý đối chiếu (số tiền, mã hóa đơn, tài khoản nhận, dấu hiệu chỉnh sửa).
-5. Hỏi *"ai còn nợ?"*, *"phòng 2 trả tiền đủ rồi"*, *"phòng 1 chưa thanh toán đâu, ghi nhầm rồi"*.
-6. **Sổ thu:** mọi khoản tiền đã nhận, lọc theo ngày, biểu đồ theo tháng, theo phòng, theo cách trả.
+Tự dựng một nhà trọ từ đầu và đi trọn một vòng thu tiền (khoảng 10 phút). Mỗi lần trợ lý soạn xong, vào **Chờ duyệt** bấm **Duyệt** (dưới tin trả lời có nút dẫn thẳng tới đó).
+
+1. **Đăng ký:** trang Đăng nhập → tab **Đăng ký**, nhập tên nhà trọ, tên đăng nhập, mật khẩu (nhập 2 lần).
+2. **Tạo nhà trọ** (mục **Trợ lý**), nhắn:
+   *"Nhà tôi có 3 phòng, giá 2tr5 một tháng, điện 3k5 một số, nước 100k mỗi người, wifi 50k mỗi phòng, gửi xe 100k mỗi chiếc"* → Duyệt.
+3. **Người thuê và chỉ số đầu:**
+   *"Phòng 1 có 2 người, tên An, 1 chiếc xe máy, chỉ số điện đầu là 1200"* → Duyệt.
+4. **Tài khoản nhận tiền:** mục **Cài đặt** → Tài khoản nhận tiền: chọn ngân hàng, nhập số tài khoản và tên chủ tài khoản. Hóa đơn sẽ có mã VietQR theo tài khoản này.
+5. **Chốt số cuối tháng:** chụp công tơ rồi gửi kèm *"phòng 1"* (dán ảnh bằng Ctrl+V cũng được), hoặc gõ *"điện phòng 1 là 1290"* → Duyệt.
+6. **Lập hóa đơn:** *"phòng 1 trừ 50k tiền sửa khóa"*, rồi *"lập hóa đơn phòng 1"* → Duyệt. Mã VietQR hiện ngay sau khi duyệt.
+7. **Gửi cho người thuê:** *"soạn tin nhắc phòng 1 đóng tiền"* → trợ lý soạn tin kèm link. Mở link đó (đóng vai người thuê): có từng khoản, mã VietQR và nút **"Tôi đã chuyển khoản, gửi biên lai"**. Gửi một ảnh biên lai chuyển khoản.
+8. **Duyệt biên lai:** quay lại **Chờ duyệt**. Trợ lý đã đối chiếu số tiền, mã hóa đơn, tài khoản nhận và dấu hiệu chỉnh sửa; bấm Duyệt để ghi thu. Xem lại ở **Sổ thu** (lọc ngày, biểu đồ, theo phòng, theo cách trả).
+9. **Thử thêm:**
+   - *"ai còn nợ?"*, *"phòng 1 chốt số điện tháng này chưa?"*
+   - *"tạo hóa đơn tiền cọc 2 triệu cho phòng 1"*: hóa đơn riêng một khoản, có mã QR riêng.
+   - *"phòng 1 chưa trả tiền đâu, ghi nhầm rồi"*: hủy ghi thu.
+   - *"phòng 1 trả phòng"*: chỉ được khi đã trả đủ; phòng thành trống, hóa đơn cũ xóa, chỉ số công tơ giữ lại.
+
+Muốn xem ngay một nhà trọ có sẵn dữ liệu thì dùng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (6 phòng, dữ liệu giả tháng 9 và 10/2026, có ảnh công tơ mẫu trong khung chat). Tài khoản này do đội tạo bằng `backend/scripts/tai_khoan_thu.py`; mọi màn hình ghi rõ "dữ liệu giả".
 
 ## Chức năng
 
@@ -54,7 +65,6 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
 - AgentCore lỗi thì Lambda chạy agent tại chỗ.
 - Trang người thuê dùng token ngẫu nhiên trong link, không cần đăng nhập.
 - Bảo vệ ngân sách: tổng chi phí AI bị chặn bởi `BUDGET_USD`; mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); DeepSeek có ngân sách riêng (`DEEPSEEK_BUDGET_USD`), hết thì tự chuyển sang Nova.
-- Webhook SePay (`POST /webhooks/sepay`) vẫn còn trong code nhưng **không dùng trong sản phẩm** từ 01/12/2026 (thay bằng biên lai người thuê gửi); chỉ chạy khi đặt `SEPAY_API_KEY`.
 
 | Thư mục | Nội dung |
 |---|---|
@@ -159,7 +169,6 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 - **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Nếu bật DeepSeek cho chat, tin nhắn và sổ trọ tóm tắt cũng đi qua DeepSeek; số điện thoại người thuê không bao giờ được đưa cho AI.
 - **Vercel:** phục vụ giao diện tĩnh.
-- **SePay:** không dùng trong sản phẩm từ 01/12/2026. Code webhook còn trong repo nhưng chỉ chạy khi đặt khóa.
 
 ## Tài sản có sẵn
 
