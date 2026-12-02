@@ -10,7 +10,7 @@ Mục lục theo yêu cầu nộp bài: [Dùng thử](#dùng-thử) · [Chạy �
 
 **Link sản phẩm:** https://tronhan.vercel.app
 
-**Hướng dẫn sử dụng 1 trang:** [`docs/huong-dan-su-dung-chi-tiet.pdf`](docs/huong-dan-su-dung-chi-tiet.pdf) (từng bước, kèm tài khoản dùng thử).
+**Hướng dẫn sử dụng 1 trang:** nộp kèm bài thi dưới dạng file PDF riêng (từng bước, kèm tài khoản dùng thử).
 
 ### Cách 1: tài khoản dùng thử có sẵn dữ liệu
 
@@ -97,7 +97,6 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
 | `backend/scripts/` | Server chạy local, tạo tài khoản thử nghiệm, benchmark trợ lý, xem dấu vết hội thoại |
 | `infra/` | Script deploy chạy trong AWS CloudShell |
 | `demo-data/` | Ảnh công tơ dùng để đo độ chính xác đọc ảnh |
-| `docs/` | Hướng dẫn sử dụng 1 trang (LaTeX và PDF) |
 
 ## Chạy ở máy local
 
@@ -188,10 +187,8 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 | DeepSeek V4.1 Flash (API ngoài AWS) | **Đọc ảnh biên lai chuyển khoản** người thuê gửi | Ảnh biên lai: có thể chứa tên người chuyển, tên và số tài khoản người nhận, số tiền, nội dung, mã giao dịch |
 
 **Công cụ AI hỗ trợ làm sản phẩm:**
-- **Claude Code (Anthropic):** hỗ trợ lập trình.
-- **Hallmark** (skill thiết kế giao diện cho Claude Code, https://github.com/Nutlope/hallmark): bộ quy tắc và script dựng token màu, phông, vân giấy (`web/app/tokens.css`, `web/app/base.css`, `web/public/tex/`) và kiểm tra giao diện. **[NHÓM XÁC NHẬN: giấy phép của Hallmark]**
+- **Claude Code (Anthropic):** hỗ trợ lập trình và thiết kế giao diện.
 - **Google Gemini:** tạo 3 ảnh minh họa ở trang giới thiệu (`web/public/anh/buoc-1.jpg` … `buoc-3.jpg`). Đây là ảnh minh họa, không phải ảnh khách hàng; mọi con số đặt trên ảnh lấy từ ảnh công tơ và giao diện thật.
-- **[NHÓM XÁC NHẬN]** Bổ sung Kiro hoặc công cụ AI khác nếu thành viên có dùng.
 
 ## Dịch vụ bên thứ ba
 
@@ -200,14 +197,14 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 ## Tài sản có sẵn
 
-**[NHÓM XÁC NHẬN]** Không có mã nguồn, mẫu hay boilerplate nào do đội viết trước ngày 20/11/2026 (commit đầu tiên của repo: 28/11/2026). `web/` được khởi tạo từ mẫu của Next.js. Token giao diện và vân giấy do script của Hallmark tạo (xem mục Công cụ AI).
+Không có mã nguồn, mẫu hay boilerplate nào do đội viết trước khi cuộc thi bắt đầu (commit đầu tiên của repo: 28/11/2026). `web/` được khởi tạo từ mẫu của Next.js.
 
 ## Dữ liệu
 
 - Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo. Sản phẩm không dùng dữ liệu cá nhân thật.
 - Mật khẩu và mã khôi phục chỉ lưu bản băm (PBKDF2), không lưu dạng đọc được; mã khôi phục chỉ hiện một lần.
 - Thông tin chủ trọ để in hợp đồng (họ tên, ngày sinh, số CCCD, ngày và nơi cấp, địa chỉ, SĐT) do chính chủ trọ nhập, lưu trong DynamoDB của nhà trọ đó, chỉ hiện cho chủ trọ và trên hợp đồng; **không bao giờ gửi cho mô hình AI** (có test kiểm tra). App không lưu CCCD của người thuê.
-- Ảnh công tơ trong `demo-data/benchmark/` và `web/public/mau/`. **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng).
+- Ảnh công tơ trong `demo-data/benchmark/` và `web/public/mau/` do đội tự chụp.
 - Ảnh chụp màn hình sản phẩm trên trang giới thiệu (`web/public/anh/tong-quan.jpg`, `nguoi-thue.jpg`) chụp từ tài khoản thử nghiệm.
 
 ## Tài nguyên do ban tổ chức cung cấp
