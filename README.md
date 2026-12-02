@@ -155,11 +155,11 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 | Mô hình | Việc | Dữ liệu gửi đi |
 |---|---|---|
-| Amazon Nova Pro (Bedrock) | Chat: hiểu lệnh, gọi công cụ, trả lời. Dự phòng đọc ảnh khi DeepSeek lỗi hoặc hết ngân sách | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
+| DeepSeek V4.1 Flash (API ngoài AWS) | Chat: hiểu lệnh, gọi công cụ, trả lời | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
+| Amazon Nova Pro (Bedrock) | Dự phòng chat và đọc ảnh khi DeepSeek lỗi hoặc hết ngân sách | Như dòng chat ở trên; ảnh công tơ, ảnh biên lai |
 | Amazon Nova 2 Lite (Bedrock) | Dự phòng đọc ảnh công tơ (lần đọc thứ hai) | Ảnh công tơ |
 | DeepSeek V4.1 Flash (API ngoài AWS) | Đọc ảnh công tơ (định vị và đọc từng ô số) | Ảnh chủ trọ gửi trong chat |
 | DeepSeek V4.1 Flash (API ngoài AWS) | **Đọc ảnh biên lai chuyển khoản** người thuê gửi | Ảnh biên lai: có thể chứa tên người chuyển, tên và số tài khoản người nhận, số tiền, nội dung, mã giao dịch |
-| DeepSeek V4.1 Flash (API ngoài AWS) | Chat khi đặt `MODEL_CHAT=deepseek:flash` **[NHÓM XÁC NHẬN: có bật khi nộp không; mặc định là Nova Pro]** | Như dòng Nova Pro ở trên |
 
 **Công cụ AI hỗ trợ làm sản phẩm:**
 - **Claude Code (Anthropic):** hỗ trợ lập trình.
@@ -169,7 +169,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 ## Dịch vụ bên thứ ba
 
-- **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Nếu bật DeepSeek cho chat, tin nhắn và sổ trọ tóm tắt cũng đi qua DeepSeek; số điện thoại người thuê không bao giờ được đưa cho AI.
+- **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Tin nhắn chat và sổ trọ tóm tắt cũng đi qua DeepSeek (DeepSeek lỗi hoặc hết ngân sách thì chuyển sang Amazon Nova Pro); số điện thoại người thuê không bao giờ được đưa cho AI.
 - **Vercel:** phục vụ giao diện tĩnh.
 
 ## Tài sản có sẵn

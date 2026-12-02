@@ -15,7 +15,7 @@ REGION = _env("AWS_REGION", "us-east-1")
 PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
 
 # Mô hình: inference profile theo FAQ BTC. Chốt Nova 2 Lite sau benchmark 28/11 (12/12, nhanh nhất).
-MODEL_CHAT = _env("MODEL_CHAT", "us.amazon.nova-pro-v1:0")  # benchmark hội thoại 30/11: Pro 9/9, 2 Lite 6/9
+MODEL_CHAT = _env("MODEL_CHAT", "deepseek:flash")  # 02/12: DeepSeek hiểu tiếng Việt tốt hơn Nova; lỗi / hết ngân sách → Nova Pro
 MODEL_VISION = _env("MODEL_VISION", "deepseek:flash")  # đọc ô lần 1 (đồng hồ)
 # Đọc đồng hồ nhiều bước (app/vision.py): mô hình định vị khung số + mô hình đọc thứ hai để đối chiếu.
 # Nova Lite giữ nhiều chi tiết ảnh hơn (≈2.700 token/ảnh so với ≈780 của Nova 2 Lite) nên dùng để định vị.
