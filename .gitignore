@@ -31,3 +31,13 @@ backend/scripts/results/
 Thumbs.db
 .vscode/
 .idea/
+
+# File trung gian khi biên dịch LaTeX (docs/)
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
