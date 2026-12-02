@@ -192,7 +192,7 @@ def _day_du_dung(svc: Service, ct: str) -> None:
         {"role": "assistant", "text": f"Em đã soạn bản nháp: {nhap_hd['mo_ta']}. Anh/chị kiểm tra rồi bấm Duyệt nhé.",
          "nhap": [{"id": nhap_hd["id"], "mo_ta": nhap_hd["mo_ta"], "loai": "lap_hoa_don"}],
          "qr": kq.get("hoa_don") or []},
-        {"role": "user", "text": "phòng 1 đã trả đủ tiền mặt rồi"},
+        {"role": "user", "text": "phòng 1 đã trả đủ rồi"},  # không ghi "tiền mặt": sổ thu ghi là "Trợ lý ghi thu"
         {"role": "assistant", "text": f"Em đã soạn bản nháp: {nhap_thu['mo_ta']}. Anh/chị bấm Duyệt nhé.",
          "nhap": [{"id": nhap_thu["id"], "mo_ta": nhap_thu["mo_ta"], "loai": "thu_tien"}]},
     ]

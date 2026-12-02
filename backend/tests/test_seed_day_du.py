@@ -36,8 +36,11 @@ def test_hoi_thoai_mau_khong_co_cau_da_ghi_ma_khong_qua_ban_nhap():
     # trái nguyên tắc "AI chỉ soạn nháp" ngay trên tài khoản giám khảo
     svc = Service(MemoryStore())
     ct = tao_tai_khoan_thu(svc, "giamkhao1", "day_du")["ct"]
+    da_kiem = False
     for p in phien.danh_sach(svc.s, ct):
         tin = phien.doc(svc.s, ct, p["id"])["tin"]
         for truoc, t in zip(tin, tin[1:]):
-            if t["role"] == "assistant" and "trả" in truoc["text"] and "tiền" in truoc["text"]:
+            if t["role"] == "assistant" and "trả đủ" in truoc["text"]:
                 assert [n["loai"] for n in t.get("nhap") or []] == ["thu_tien"], t
+                da_kiem = True
+    assert da_kiem  # có đúng đoạn chat ghi thu trong hội thoại mẫu
