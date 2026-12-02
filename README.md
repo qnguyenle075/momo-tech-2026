@@ -2,13 +2,30 @@
 
 Bài dự thi **MoMo Tech Contest 2026**, chủ đề **Trợ lý AI**.
 
-Chủ trọ chụp ảnh công tơ và nhắn tin bằng tiếng Việt thường ngày. Trợ lý đọc chỉ số, hiểu yêu cầu và soạn **bản nháp**; chủ trọ bấm **Duyệt** thì mới có hiệu lực. Tiền do code tính theo bảng giá của chủ trọ, AI không tự cộng trừ. Người thuê mở một đường link để xem hóa đơn, quét mã VietQR, rồi gửi ảnh biên lai; trợ lý đối chiếu biên lai, chủ trọ xem app ngân hàng và duyệt.
+Chủ trọ chụp ảnh công tơ và nhắn tin bằng tiếng Việt thường ngày. Trợ lý đọc chỉ số, hiểu yêu cầu và soạn **bản nháp**; chủ trọ bấm **Duyệt** (ngay trong khung chat hoặc ở trang Chờ duyệt) thì mới có hiệu lực. Tiền do code tính theo bảng giá của chủ trọ, AI không tự cộng trừ. Người thuê mở một đường link để xem hóa đơn, quét mã VietQR, rồi gửi ảnh biên lai; trợ lý đối chiếu biên lai, chủ trọ xem app ngân hàng và duyệt.
+
+Mục lục theo yêu cầu nộp bài: [Dùng thử](#dùng-thử) · [Chạy ở máy local](#chạy-ở-máy-local) · [Deploy](#deploy) · [Công nghệ sử dụng](#công-nghệ-sử-dụng) · [Thư viện mã nguồn mở](#thư-viện-mã-nguồn-mở) · [Công cụ AI đã dùng](#công-cụ-ai-đã-dùng) · [Tài sản có sẵn](#tài-sản-có-sẵn) · [Dữ liệu](#dữ-liệu)
 
 ## Dùng thử
 
 **Link sản phẩm:** https://tronhan.vercel.app
 
-Tự dựng một nhà trọ từ đầu và đi trọn một vòng thu tiền (khoảng 10 phút). Mỗi lần trợ lý soạn xong, vào **Chờ duyệt** bấm **Duyệt** (dưới tin trả lời có nút dẫn thẳng tới đó).
+**Hướng dẫn sử dụng 1 trang:** [`docs/huong-dan-su-dung-chi-tiet.pdf`](docs/huong-dan-su-dung-chi-tiet.pdf) (từng bước, kèm tài khoản dùng thử).
+
+### Cách 1: tài khoản dùng thử có sẵn dữ liệu
+
+Tên đăng nhập và mật khẩu ghi trong hướng dẫn 1 trang. Nhà trọ mẫu (toàn bộ dữ liệu giả) có:
+
+- 8 phòng: 7 phòng có người, P8 trống (người cũ đã trả phòng) để thử thêm người mới và soạn hợp đồng.
+- 4 tháng trước đã có chỉ số, hóa đơn, tiền đã thu (tiền mặt, biên lai, qua trợ lý), nên **Sổ thu** có biểu đồ nhiều tháng. Tháng trước P2 chưa trả, P5 trả thiếu.
+- Kỳ đang thu: P1, P6, P7 đã chốt số; P1, P6 đã lập hóa đơn; P4 có hóa đơn riêng. P2, P3, P4 chưa chốt số: bấm ảnh công tơ mẫu trong khung chat để thử đọc ảnh.
+- 3 hợp đồng đã duyệt, thông tin chủ trọ có sẵn (in thử được), 2 bản nháp chờ duyệt và 2 cuộc trò chuyện mẫu.
+
+Câu nên thử: *"ai còn nợ?"*, gửi ảnh mẫu *"phòng 3"*, *"lập hóa đơn phòng 7"*, *"phòng 2 đã trả đủ"*, *"phòng 8 chị Lan, 0900000010, 1 người"* rồi *"hợp đồng phòng 8 từ 5/12, 6 tháng, cọc 3tr"*.
+
+### Cách 2: tự dựng nhà trọ từ đầu
+
+Đi trọn một vòng thu tiền (khoảng 10 phút). Mỗi lần trợ lý soạn xong, bấm **Duyệt** ngay dưới tin trả lời (hoặc vào **Chờ duyệt**).
 
 1. **Đăng ký:** trang Đăng nhập → tab **Đăng ký**, nhập tên nhà trọ, tên đăng nhập, mật khẩu (nhập 2 lần).
 2. **Tạo nhà trọ** (mục **Trợ lý**), nhắn:
@@ -26,7 +43,7 @@ Tự dựng một nhà trọ từ đầu và đi trọn một vòng thu tiền (
    - *"phòng 1 chưa trả tiền đâu, ghi nhầm rồi"*: hủy ghi thu.
    - *"phòng 1 trả phòng"*: chỉ được khi đã trả đủ; phòng thành trống, hóa đơn cũ xóa, chỉ số công tơ giữ lại.
 
-Muốn xem ngay một nhà trọ có sẵn dữ liệu thì dùng tài khoản thử nghiệm ghi trong bản hướng dẫn 1 trang (6 phòng, dữ liệu giả tháng 9 và 10/2026, có ảnh công tơ mẫu trong khung chat). Tài khoản này do đội tạo bằng `backend/scripts/tai_khoan_thu.py`; mọi màn hình ghi rõ "dữ liệu giả".
+Tài khoản dùng thử do đội tạo bằng `backend/scripts/tai_khoan_thu.py` (kịch bản `day_du`); mọi màn hình của tài khoản này ghi rõ "dữ liệu giả".
 
 ## Chức năng
 
@@ -38,13 +55,14 @@ Muốn xem ngay một nhà trọ có sẵn dữ liệu thì dùng tài khoản t
 | Thu tiền | Người thuê quét VietQR, gửi ảnh biên lai trên trang hóa đơn; trợ lý đối chiếu, chủ trọ duyệt. Ghi thu tiền mặt bằng nút hoặc câu nhắn. Hủy ghi thu khi ghi nhầm. |
 | Sổ thu | Mọi khoản tiền đã nhận lưu riêng, chỉ thêm, không sửa, không mất khi hóa đơn bị xóa. Lọc ngày, biểu đồ, theo phòng, theo cách trả. |
 | Phòng | Người thuê, số người, số xe, giá riêng. **Trả phòng chỉ khi đã trả đủ tiền**; trả phòng xóa thông tin người thuê và hóa đơn của phòng, giữ chỉ số công tơ. |
-| Hợp đồng | *"làm hợp đồng phòng 1 từ hôm nay, 12 tháng, cọc 2tr5"* → bản nháp → trang hợp đồng thuê phòng khổ A4 để **in ra ký tay**. Điều khoản là mẫu cố định trong code (AI không viết điều khoản); AI chỉ điền ngày bắt đầu, thời hạn, tiền cọc; giá và phí lấy từ sổ trọ; số tiền ghi kèm bằng chữ. Thông tin chủ trọ (họ tên, CCCD…) nhập một lần ở Cài đặt; người thuê tự ghi CCCD, ngày sinh, địa chỉ lên bản in. |
-| Trợ lý | Trả lời số liệu từ sổ trọ (ai nợ, chốt số chưa, tháng trước dùng bao nhiêu), soạn tin nhắc nợ kèm link hóa đơn, nhiều cuộc trò chuyện riêng, lịch sử hiện lại cả ảnh đã gửi. |
+| Hợp đồng | *"làm hợp đồng phòng 1 từ hôm nay, 12 tháng, cọc 2tr5"* → bản nháp → trang hợp đồng thuê phòng khổ A4 để **in ra ký tay**. Điều khoản là mẫu cố định trong code (AI không viết điều khoản); AI chỉ điền ngày bắt đầu, thời hạn, tiền cọc, và **code kiểm tra ba thông tin đó có trong câu chủ trọ nói**, thiếu thì trợ lý phải hỏi lại, không tự điền; giá và phí lấy từ sổ trọ; số tiền ghi kèm bằng chữ. Thông tin chủ trọ (họ tên, CCCD…) nhập một lần ở Cài đặt; người thuê tự ghi CCCD, ngày sinh, địa chỉ lên bản in. |
+| Trợ lý | Trả lời số liệu từ sổ trọ (ai nợ, chốt số chưa, tháng trước dùng bao nhiêu), soạn tin nhắc nợ kèm link hóa đơn, nhiều cuộc trò chuyện riêng, lịch sử hiện lại cả ảnh đã gửi. **Duyệt ngay trong chat**: bản nháp hiện dưới tin trả lời với nút Duyệt / Bỏ; duyệt lập hóa đơn xong thì thẻ VietQR và nút gửi người thuê hiện ngay dưới tin đó (mở lại cuộc trò chuyện vẫn còn). |
 
 ## Nguyên tắc
 
 - **AI không tự tính tiền.** Mọi phép tính tiền là hàm thuần trong `backend/billing/`, số nguyên VND, có unit test. Với hóa đơn riêng, AI chỉ chép số tiền chủ trọ viết; code kiểm tra số đó có trong câu nhắn.
-- **Mọi thay đổi AI đề xuất là bản nháp** chờ chủ trọ duyệt (chỉ số, hóa đơn, khoản cộng trừ, ghi thu, hủy ghi thu, biên lai, trả phòng, bảng giá, hợp đồng).
+- **Mọi thay đổi AI đề xuất là bản nháp** chờ chủ trọ duyệt (chỉ số, hóa đơn, khoản cộng trừ, ghi thu, hủy ghi thu, biên lai, trả phòng, bảng giá, hợp đồng). Duyệt ở trong chat hay ở trang Chờ duyệt đều là cùng một bản nháp.
+- **AI không tự điền thông tin chủ trọ chưa nói.** Số tiền của hóa đơn riêng, và ngày bắt đầu, thời hạn, tiền cọc của hợp đồng mà mô hình định ghi được code đối chiếu với các câu chủ trọ vừa nhắn; không khớp thì bị từ chối và trợ lý phải hỏi lại. Số tiền nằm trong câu (như "hóa đơn 10k") không bị ghi nhầm thành chỉ số công tơ.
 - **Nhiều việc nối nhau trong một tin nhắn, duyệt một lần.** Ví dụ *"điện phòng 1 là 1290, lập hóa đơn luôn"*: trợ lý soạn bản nháp chỉ số và bản nháp hóa đơn nối tiếp; duyệt bản hóa đơn là duyệt luôn chỉ số. Hệ thống thử việc sau trên bản sao dữ liệu (coi như việc trước đã duyệt), và khi duyệt thì soạn lại trên dữ liệu thật với đủ mọi kiểm tra. Bỏ bản trước thì bản nối tiếp bị bỏ theo.
 - **Đọc ảnh công tơ có nhiều lớp kiểm tra:** định vị dãy số, cắt và xoay ảnh, hai lần đọc độc lập rồi đối chiếu, so với chỉ số kỳ trước. Lệch hoặc không chắc thì hỏi lại chủ trọ.
 - **Biên lai không tự thành "đã thu".** Biên lai có thể làm giả: AI chỉ đọc, code đối chiếu và báo chỗ lệch, chủ trọ xem app ngân hàng rồi mới duyệt.
@@ -60,8 +78,7 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
         │                                     │
         ├── DynamoDB (một bảng) ◄─────────────┤
         ├── S3 (ảnh công tơ, ảnh biên lai)    │
-        └── đọc ảnh: DeepSeek V4.1 Flash, lỗi thì Amazon Nova (Bedrock)
-            chat: Amazon Nova Pro (Bedrock)
+        └── chat và đọc ảnh: DeepSeek V4.1 Flash, lỗi hoặc hết ngân sách thì Amazon Nova (Bedrock)
 ```
 
 - AgentCore lỗi thì Lambda chạy agent tại chỗ.
@@ -78,6 +95,7 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
 | `backend/scripts/` | Server chạy local, tạo tài khoản thử nghiệm, benchmark trợ lý, xem dấu vết hội thoại |
 | `infra/` | Script deploy chạy trong AWS CloudShell |
 | `demo-data/` | Ảnh công tơ dùng để đo độ chính xác đọc ảnh |
+| `docs/` | Hướng dẫn sử dụng 1 trang (LaTeX và PDF) |
 
 ## Chạy ở máy local
 
@@ -87,7 +105,8 @@ Cần Python ≥ 3.12 với [uv](https://docs.astral.sh/uv/), và Node.js. Khôn
 # 1. API: dữ liệu trong bộ nhớ, AI GIẢ theo quy tắc (chỉ để thử giao diện, không gọi mô hình thật)
 cd backend
 uv sync
-uv run python scripts/dev_server.py        # http://localhost:8787, in ra 2 tài khoản thử nghiệm và mật khẩu
+uv run python scripts/dev_server.py        # http://localhost:8787, in ra 3 tài khoản thử nghiệm và mật khẩu
+                                           # (thu_day_du: đủ dữ liệu, thu_du_lieu: 6 phòng, thu_trong: nhà trọ trống)
 
 # 2. Giao diện (cửa sổ khác)
 cd web
@@ -99,7 +118,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 328 test
+cd backend && uv run pytest                                  # 335 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 
@@ -118,6 +137,8 @@ bash infra/deploy_agentcore.sh    # agent lên AgentCore Runtime, rồi cập nh
 - Cấu hình và secret nằm ở `~/.phongtro.env` trong CloudShell, không nằm trong repo. Khóa DeepSeek nhập bằng `bash infra/cau_hinh_deepseek.sh`.
 - `PUBLIC_WEB_URL` trong `~/.phongtro.env` phải là tên miền giao diện (`https://tronhan.vercel.app`), vì link hóa đơn gửi người thuê dùng tên miền này.
 - Giao diện: Vercel nối với repo, thư mục gốc `web/`, đặt biến `NEXT_PUBLIC_API_URL` bằng Function URL của Lambda.
+- Mô hình chat: `bash infra/doi_mo_hinh_chat.sh deepseek` (mặc định) hoặc `nova`, rồi deploy lại.
+- Tài khoản dùng thử: `cd backend && TABLE_NAME=phongtro-data python3 scripts/tai_khoan_thu.py --ten <tên> --kich-ban day_du`. Tạo mới thì in mật khẩu một lần; chạy lại với tên đã có thì làm mới dữ liệu, giữ mật khẩu.
 
 ## Công nghệ sử dụng
 
@@ -125,7 +146,9 @@ bash infra/deploy_agentcore.sh    # agent lên AgentCore Runtime, rồi cập nh
 - **Backend:** Python 3.12.
 - **AWS:** Lambda (Function URL), Bedrock, Bedrock AgentCore Runtime, DynamoDB, S3, CloudWatch Logs, CloudShell.
 - **Hosting giao diện:** Vercel.
+- **Mô hình AI:** DeepSeek V4.1 Flash (API), Amazon Nova Pro và Nova 2 Lite (Bedrock). Chi tiết ở mục Công cụ AI đã dùng.
 - **Thanh toán:** chuỗi VietQR theo chuẩn EMVCo/NAPAS, tạo ngay trong trình duyệt.
+- **Tài liệu:** hướng dẫn sử dụng viết bằng LaTeX (`pdflatex`, gói `tcolorbox`, `vntex` cho tiếng Việt).
 
 ## Thư viện mã nguồn mở
 
