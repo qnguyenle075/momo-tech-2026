@@ -3,7 +3,7 @@
 import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, taiAnh } from "@/lib/api";
-import type { ChatKetQua, NhapTrongTin, State, TinNhan } from "@/lib/types";
+import type { BanNhap, ChatKetQua, NhapTrongTin, State, TinNhan } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import AnhS3 from "./AnhS3";
 import Markdown from "./Markdown";
@@ -12,7 +12,10 @@ import TheHopDong from "./TheHopDong";
 import TheQR from "./TheQR";
 import { Card, cn } from "./ui";
 
-type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; hopDong?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; loi?: boolean; qr?: string[]; nhap?: NhapTrongTin[] };
+type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; hopDong?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; loi?: boolean; qr?: string[]; nhap?: NhapTrongTin[];
+  /** Bản nháp đầy đủ máy chủ vừa trả về, và dữ liệu nhà trọ lúc đó: trước khi dữ liệu kịp tải lại, hiện bản nháp từ đây
+   *  (không thì khung chat tưởng bản nháp đã xử lý / hợp đồng đã bị bỏ, trong khoảng 1 giây). */
+  nhapDay?: BanNhap[]; stateLuc?: State };
 
 // Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
 // nên chỉ hiện ảnh mẫu ở kịch bản đó.
@@ -75,7 +78,11 @@ function NhapTrongChat({
   capNhat: (viTri: number, sua: (t: Tin) => Tin) => void;
 }) {
   const ds = tin.nhap || [];
-  const dangCho = state.ban_nhap.filter((n) => ds.some((x) => x.id === n.id));
+  // Dữ liệu chưa tải lại kể từ lúc nhận tin: bản nháp "chờ" lấy từ câu trả lời của máy chủ
+  const chuaTaiLai = !!tin.nhapDay && tin.stateLuc === state;
+  const dangCho = chuaTaiLai
+    ? tin.nhapDay!.filter((n) => ds.find((x) => x.id === n.id)?.trang_thai === "cho")
+    : state.ban_nhap.filter((n) => ds.some((x) => x.id === n.id));
   const daXong = ds.filter((x) => !dangCho.some((n) => n.id === x.id));
 
   function daXuLy(id: string, viec: "duyet" | "huy", hoaDon: string[]) {
@@ -149,6 +156,8 @@ export default function ChatPanel({
     }),
   );
   const phien = useRef(phienId);
+  const stateMoi = useRef(state); // dữ liệu nhà trọ mới nhất (để biết tin nào nhận trước lần tải lại)
+  stateMoi.current = state;
   const [text, setText] = useState("");
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
@@ -209,7 +218,7 @@ export default function ChatPanel({
               : `Ảnh ${i + 1}: không đọc được số`,
         )
         .join("\n");
-      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, nhap: r.ban_nhap.map((n) => ({ id: n.id, mo_ta: n.mo_ta, loai: n.loai, trang_thai: "cho" as const })), qr: r.qr, hopDong: r.ban_nhap.filter((n) => n.loai === "hop_dong").map((n) => n.id) }]);
+      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, nhap: r.ban_nhap.map((n) => ({ id: n.id, mo_ta: n.mo_ta, loai: n.loai, trang_thai: "cho" as const })), nhapDay: r.ban_nhap, stateLuc: stateMoi.current, qr: r.qr, hopDong: r.ban_nhap.filter((n) => n.loai === "hop_dong").map((n) => n.id) }]);
       await onXong();
     } catch (e) {
       setTins((t) => [...t, { role: "assistant", text: (e as Error).message, loi: true }]);
@@ -316,7 +325,9 @@ export default function ChatPanel({
                 </div>
                 {t.nhap?.length ? <NhapTrongChat tin={t} viTri={i} state={state} onXong={onXong} capNhat={capNhatTin} /> : null}
                 {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
-                {t.hopDong?.map((id) => <TheHopDong key={id} id={id} />)}
+                {t.hopDong?.map((id) => (
+                  <TheHopDong key={id} id={id} tam={t.stateLuc === state ? t.nhapDay?.find((n) => n.id === id) : undefined} />
+                ))}
                 <div className="mt-1 flex items-center gap-1">{!t.loi && <NutSaoChep text={t.text} />}</div>
               </div>
             </div>

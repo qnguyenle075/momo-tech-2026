@@ -9,10 +9,13 @@ import { ngayVN, vnd } from "@/lib/format";
 import { useNhaTro } from "@/lib/nha-tro";
 import { cn } from "./ui";
 
-export default function TheHopDong({ id }: { id: string }) {
+import type { BanNhap } from "@/lib/types";
+
+/** `tam`: bản nháp máy chủ vừa trả về, dùng khi dữ liệu nhà trọ chưa kịp tải lại (khỏi hiện nhầm "đã bị bỏ"). */
+export default function TheHopDong({ id, tam }: { id: string; tam?: BanNhap }) {
   const { state } = useNhaTro();
   const da = (state.hop_dong || []).find((x) => x.id === id);
-  const nhap = state.ban_nhap.find((n) => n.id === id && n.loai === "hop_dong");
+  const nhap = state.ban_nhap.find((n) => n.id === id && n.loai === "hop_dong") ?? tam;
   const p = (da ?? nhap?.payload) as
     | { ma?: string; ten_nguoi_thue?: string; ngay_bat_dau?: string; ngay_ket_thuc?: string; tien_coc?: number }
     | undefined;
