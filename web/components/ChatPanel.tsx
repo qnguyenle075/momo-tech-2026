@@ -326,7 +326,8 @@ export default function ChatPanel({
                 {t.nhap?.length ? <NhapTrongChat tin={t} viTri={i} state={state} onXong={onXong} capNhat={capNhatTin} /> : null}
                 {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
                 {t.hopDong?.map((id) => (
-                  <TheHopDong key={id} id={id} tam={t.stateLuc === state ? t.nhapDay?.find((n) => n.id === id) : undefined} />
+                  <TheHopDong key={id} id={id} tam={t.stateLuc === state ? t.nhapDay?.find((n) => n.id === id) : undefined}
+                    daDuyet={t.nhap?.find((x) => x.id === id)?.trang_thai === "da_duyet"} />
                 ))}
                 <div className="mt-1 flex items-center gap-1">{!t.loi && <NutSaoChep text={t.text} />}</div>
               </div>

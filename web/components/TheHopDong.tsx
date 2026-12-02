@@ -1,7 +1,7 @@
 "use client";
 
 // Thẻ hợp đồng trong khung chat (như thẻ mã QR của hóa đơn). Mã là mã BẢN NHÁP: hợp đồng sau khi duyệt mang đúng mã đó,
-// nên thẻ luôn mở đúng: chờ duyệt → "Xem trước"; đã duyệt → "Xem và in"; đã bỏ → ghi rõ.
+// nên thẻ luôn mở đúng: chờ duyệt → "Xem trước"; đã duyệt → "Xem và in"; đã bỏ, hoặc đã duyệt rồi xóa → ghi rõ.
 
 import { FileSignature } from "lucide-react";
 import Link from "next/link";
@@ -12,7 +12,8 @@ import { cn } from "./ui";
 import type { BanNhap } from "@/lib/types";
 
 /** `tam`: bản nháp máy chủ vừa trả về, dùng khi dữ liệu nhà trọ chưa kịp tải lại (khỏi hiện nhầm "đã bị bỏ"). */
-export default function TheHopDong({ id, tam }: { id: string; tam?: BanNhap }) {
+/** `daDuyet`: bản nháp trong tin nhắn đã được duyệt; không còn hợp đồng nghĩa là chủ trọ đã xóa, không phải đã bỏ. */
+export default function TheHopDong({ id, tam, daDuyet }: { id: string; tam?: BanNhap; daDuyet?: boolean }) {
   const { state } = useNhaTro();
   const da = (state.hop_dong || []).find((x) => x.id === id);
   const nhap = state.ban_nhap.find((n) => n.id === id && n.loai === "hop_dong") ?? tam;
@@ -39,7 +40,7 @@ export default function TheHopDong({ id, tam }: { id: string; tam?: BanNhap }) {
             </Link>
           </>
         ) : (
-          <p className="text-muc-2">Bản nháp hợp đồng này đã bị bỏ.</p>
+          <p className="text-muc-2">{daDuyet ? "Hợp đồng này đã bị xóa khỏi app." : "Bản nháp hợp đồng này đã bị bỏ."}</p>
         )}
       </div>
     </div>
