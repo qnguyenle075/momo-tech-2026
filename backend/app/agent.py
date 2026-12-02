@@ -480,8 +480,12 @@ class Agent:
             elif name == "cai_tai_khoan_ngan_hang":
                 d = svc.de_xuat_ngan_hang(ct, a["ngan_hang"], a["so_tk"], a["ten_tk"])
             elif name == "tao_hoa_don_rieng":
-                tien_trong_cau = so_tien_trong_cau(self._cau_chu_tro[0])
-                if tien_trong_cau and int(a["so_tien"]) not in tien_trong_cau:
+                # Câu lượt này + câu trước (trợ lý hỏi lại "thu khoản gì?" thì số tiền nằm ở câu trước)
+                tien_trong_cau = set().union(*map(so_tien_trong_cau, self._cau_chu_tro))
+                if not tien_trong_cau:
+                    # Lỗi tìm thấy 02/12: câu không có số tiền thì trước đây bỏ qua đối chiếu → số AI tự nghĩ ra lọt qua
+                    return {"loi": "Chủ trọ chưa nói số tiền (viết bằng số, vd 150k, 2tr). Hỏi lại số tiền, không tự điền."}
+                if int(a["so_tien"]) not in tien_trong_cau:
                     # AI chỉ CHÉP số tiền chủ trọ nói, không tự nghĩ ra
                     return {"loi": f"Số tiền {a['so_tien']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
                                    "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}

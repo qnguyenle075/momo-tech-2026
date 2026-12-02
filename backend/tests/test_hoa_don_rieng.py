@@ -100,3 +100,33 @@ def test_tro_ly_tao_hoa_don_rieng_va_chan_so_tu_nghi_ra(ctx):
     hd = app.svc.tra_hoa_don_theo_ma(rieng[0]["ma_hd"])[1]
     st, pub = call(app, "GET", "/api/public/hoa-don", q={"t": hd["token"]})
     assert st == 200 and pub["hoa_don"]["rieng"] and pub["hoa_don"]["mo_ta"] == "Thử chuyển khoản" and ct
+
+
+def test_tro_ly_chan_so_tien_khi_chu_tro_chua_noi_so_nao(ctx):
+    # Lỗi tìm thấy khi kiểm thử 02/12: câu không có số tiền thì bước đối chiếu bị bỏ qua, số AI tự nghĩ ra thành bản nháp
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(
+        goi_tool("tao_hoa_don_rieng", {"phong": "P3", "so_tien": 2_000_000, "mo_ta": "Tiền cọc"}),
+        tra_loi("Anh/chị muốn thu tiền cọc bao nhiêu ạ?"),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "tạo hóa đơn tiền cọc cho phòng 3"}, tok)
+    assert st == 200, r
+    assert r["ban_nhap"] == []
+    loi = bedrock.calls[1]["messages"][-1]["content"][0]["toolResult"]
+    assert loi["status"] == "error" and "chưa nói số tiền" in str(loi)
+
+
+def test_tro_ly_nhan_so_tien_chu_tro_noi_o_luot_truoc(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(tra_loi("Hóa đơn 2.000.000đ cho P3 là thu khoản gì ạ?"))
+    st, r = call(app, "POST", "/api/chat", {"text": "tạo hóa đơn 2tr cho phòng 3"}, tok)
+    assert st == 200, r
+    bedrock.them(
+        goi_tool("tao_hoa_don_rieng", {"phong": "P3", "so_tien": 2_000_000, "mo_ta": "Tiền cọc"}),
+        tra_loi("Em đã soạn hóa đơn riêng tiền cọc 2.000.000đ cho P3."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "tiền cọc", "phien": r["phien"]}, tok)
+    assert st == 200, r
+    assert [n["payload"]["so_tien"] for n in r["ban_nhap"]] == [2_000_000]
