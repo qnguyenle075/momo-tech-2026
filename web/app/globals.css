@@ -16,6 +16,7 @@
   --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
   --font-bien: var(--font-hanken), ui-sans-serif, system-ui, sans-serif; /* tiêu đề, con số lớn: 600 */
   --font-so: var(--font-geist-mono), ui-monospace, monospace; /* con số theo cột: chỉ số đồng hồ, tiền trong bảng */
+  --font-van-ban: "Times New Roman", var(--font-tinos), Times, serif; /* văn bản hành chính: hợp đồng */
 
   --color-giay: var(--color-paper);
   --color-mat: var(--color-paper-2);
@@ -146,8 +147,19 @@ a.underline:hover {
   text-decoration-color: var(--color-accent-2);
 }
 
-/* In (hợp đồng, hóa đơn): giấy trắng phẳng, không vân, không bóng, không viền */
+/* In (hợp đồng, hóa đơn): giấy trắng phẳng, không vân, không bóng, không viền. Nền giấy màu be của giao diện
+   (html, body, mặt bàn) cũng phải trắng, nếu không trình duyệt in ra một mảng màu quanh nội dung. */
 @media print {
+  @page {
+    size: A4;
+    margin: 20mm 20mm 20mm 25mm;
+  }
+  html,
+  body,
+  main,
+  .ban {
+    background: #fff !important;
+  }
   .giay-cotton,
   .giay-cotton-phang {
     box-shadow: none;

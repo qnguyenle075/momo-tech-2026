@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Hanken_Grotesk } from "next/font/google";
+import { Geist_Mono, Hanken_Grotesk, Tinos } from "next/font/google";
 import "./globals.css";
 
 // Theme Coral (Hallmark): General Sans không có chữ tiếng Việt nên dùng Hanken Grotesk (400, 500, 600);
@@ -8,6 +8,12 @@ const font = Hanken_Grotesk({
   variable: "--font-hanken",
   subsets: ["vietnamese", "latin"],
   weight: ["400", "500", "600"],
+});
+// Văn bản hợp đồng: Times New Roman; máy không có (Android, Linux) thì Tinos (cùng số đo chữ, đủ dấu tiếng Việt)
+const vanBan = Tinos({
+  variable: "--font-tinos",
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "700"],
 });
 const so = Geist_Mono({
   variable: "--font-geist-mono",
@@ -24,7 +30,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${font.variable} ${so.variable} h-full antialiased`}>
+    <html lang="vi" className={`${font.variable} ${so.variable} ${vanBan.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-giay text-muc">
         {/* Bộ lọc "ép mực" cho con dấu Đã thu: đẩy một bờ tối vào nét chữ, mực loang không đều */}
         <svg aria-hidden="true" width="0" height="0" className="absolute">

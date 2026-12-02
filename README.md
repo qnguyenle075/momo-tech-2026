@@ -141,7 +141,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 | typescript | Biên dịch | Apache-2.0 |
 | eslint | Kiểm tra mã | MIT |
 | @types/node, @types/react, @types/react-dom, @types/qrcode | Kiểu TypeScript | MIT |
-| Hanken Grotesk, Geist Mono (tải qua `next/font/google`) | Phông chữ | SIL OFL 1.1 |
+| Hanken Grotesk, Geist Mono, Tinos (tải qua `next/font/google`) | Phông chữ (Tinos: dự phòng cho Times New Roman trên hợp đồng) | SIL OFL 1.1 (Tinos: Apache-2.0) |
 | boto3, botocore | Gọi AWS | Apache-2.0 |
 | Pillow | Cắt, xoay ảnh công tơ | MIT-CMU |
 | bedrock-agentcore | Chạy agent trên AgentCore | Apache-2.0 |

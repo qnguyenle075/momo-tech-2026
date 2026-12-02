@@ -58,7 +58,7 @@ function VanBan({ h }: { h: HopDong }) {
   const a = h.chu_tro || {};
   return (
     // kiểu văn bản hành chính: tiêu đề điều cùng cỡ chữ thân, in đậm; đoạn văn hết bề ngang (bỏ kiểu tiêu đề lớn mặc định)
-    <article className="giay-cotton mx-auto max-w-[52rem] px-8 py-10 text-[15px] leading-relaxed text-in sm:px-14 sm:py-14 print:max-w-none print:bg-none print:px-0 print:py-0 print:text-[13pt] print:shadow-none [&_h2]:max-w-none [&_h2]:font-sans [&_h2]:text-[1em] [&_h2]:font-semibold [&_h2]:leading-snug [&_h2]:tracking-normal [&_p]:max-w-none">
+    <article className="giay-cotton mx-auto max-w-[52rem] px-8 py-10 text-[16px] leading-relaxed text-in sm:px-14 sm:py-14 print:max-w-none print:bg-none print:px-0 print:py-0 print:text-[13pt] print:shadow-none font-van-ban [&_h1]:font-van-ban [&_h2]:max-w-none [&_h2]:font-van-ban [&_h2]:text-[1em] [&_h2]:font-bold [&_h2]:leading-snug [&_h2]:tracking-normal [&_p]:max-w-none">
       <header className="text-center">
         <p className="font-semibold">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
         <p className="font-semibold">Độc lập - Tự do - Hạnh phúc</p>
