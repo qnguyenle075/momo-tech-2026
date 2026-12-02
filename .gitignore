@@ -41,3 +41,6 @@ Thumbs.db
 *.synctex.gz
 *.fls
 *.fdb_latexmk
+
+# Video demo (nặng, không đưa vào repo)
+video/
