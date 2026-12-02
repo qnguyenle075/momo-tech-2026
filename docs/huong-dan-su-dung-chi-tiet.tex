@@ -89,8 +89,10 @@ chỉ thay đổi khi bạn bấm \nut{Duyệt}. Tiền do phần mềm tính th
 
 \muc{1}{Đăng nhập và giao diện}
 \begin{enumerate}
-  \item Mở đường dẫn, chọn \nut{Đăng nhập} (đã có tài khoản) hoặc \nut{Đăng ký} (nhập tên đăng nhập, mật khẩu hai
-        lần). Tài khoản mới là một nhà trọ trống.
+  \item Mở đường dẫn, chọn \nut{Đăng nhập} hoặc \nut{Đăng ký} (mật khẩu nhập hai lần; nút con mắt để hiện chữ đã
+        gõ). Tài khoản mới là một nhà trọ trống.
+  \item Đăng ký xong hiện \textbf{mã khôi phục} (dạng \texttt{XXXX-XXXX-XXXX}, chỉ hiện một lần): bấm \nut{Chép mã}
+        hoặc \nut{Tải về}, cất kỹ. Quên mật khẩu thì cần mã này (mục 10).
   \item Thanh điều hướng: bên trái trên máy tính; dưới đáy trên điện thoại (\nut{Tổng quan}, \nut{Trợ lý},
         \nut{Duyệt}, \nut{Hóa đơn}, các mục khác trong \nut{Thêm}).
 \end{enumerate}
@@ -100,14 +102,14 @@ chỉ thay đổi khi bạn bấm \nut{Duyệt}. Tiền do phần mềm tính th
 \muc{2}{Thiết lập nhà trọ (làm một lần)}
 \begin{enumerate}
   \item Vào \nut{Trợ lý}, nhắn số phòng và bảng giá: \nhan{6 phòng, tiền phòng 2tr5, điện 3k5 một số, nước 100k
-        một người, wifi 50k mỗi phòng, gửi xe 100k một chiếc}. Nước tính theo khối thì ghi \nhan{nước 15k một khối}.
+        một người, wifi 50k mỗi phòng, gửi xe 100k một chiếc}.
   \item Thêm người thuê: \nhan{phòng 1 anh An, 0900000001, 2 người, 2 xe}. Phòng giá riêng: \nhan{phòng 3 giá 2tr8}.
   \item Nhập chỉ số đầu (số trên đồng hồ lúc bắt đầu dùng): \nhan{chỉ số điện đầu phòng 1 là 1200}.
   \item Duyệt các bản nháp (mục 4).
   \item Vào \nut{Cài đặt} $\rightarrow$ \nut{Tài khoản nhận tiền}: chọn ngân hàng, nhập số tài khoản, tên chủ
         tài khoản. Thiếu bước này thì hóa đơn không có mã VietQR.
   \item \nut{Cài đặt} $\rightarrow$ \nut{Thông tin chủ trọ}: họ tên, CCCD, địa chỉ\ldots{} để in lên hợp đồng
-        (không gửi cho AI). Bấm \nut{Lưu thông tin}.
+        (không gửi cho AI). \nut{Cài đặt} $\rightarrow$ \nut{Mật khẩu và mã khôi phục}: đổi mật khẩu, tạo mã mới.
 \end{enumerate}
 
 % ====================== 3 ======================
@@ -137,8 +139,8 @@ trước khi duyệt.}
         Xong, khung đổi thành dòng \textit{Đã duyệt} / \textit{Đã bỏ}.
   \item \textbf{Trang Chờ duyệt:} mọi bản nháp đang chờ; đọc mô tả, cảnh báo (vàng: nên xem; đỏ: có lỗi), ảnh.
         \nut{Duyệt tất cả} duyệt mọi bản không có lỗi.
-  \item \textbf{Bản nháp nối tiếp:} nhắn nhiều việc một lần (\nhan{điện phòng 2 là 1530, lập hóa đơn phòng 2})
-        tạo các bản nối nhau; duyệt bản cuối là duyệt cả chuỗi. \nut{Bỏ} một bản thì các bản nối sau cũng bị bỏ.
+  \item \textbf{Bản nháp nối tiếp:} nhắn nhiều việc một lần (\nhan{điện phòng 2 là 1530, lập hóa đơn phòng 2}):
+        duyệt bản cuối là duyệt cả chuỗi; \nut{Bỏ} một bản thì các bản nối sau cũng bị bỏ.
 \end{itemize}
 
 % ====================== 5 ======================
@@ -157,8 +159,8 @@ trước khi duyệt.}
 
 \muc{6}{Gửi hóa đơn và ghi nhận tiền}
 \con{Gửi}
-\nut{Hóa đơn} $\rightarrow$ chọn hóa đơn $\rightarrow$ \nut{Gửi cho người thuê}: link và lời nhắn được chép sẵn
-(điện thoại mở bảng chia sẻ). Dán vào Zalo/SMS; người thuê không cần tài khoản.
+\nut{Hóa đơn} $\rightarrow$ chọn hóa đơn $\rightarrow$ \nut{Gửi cho người thuê}: chép sẵn link và lời nhắn, dán
+vào Zalo/SMS; người thuê không cần tài khoản.
 \con{Người thuê chuyển khoản}
 \begin{enumerate}
   \item Người thuê quét VietQR (số tiền, nội dung = mã hóa đơn đã điền sẵn), chuyển, rồi bấm
@@ -212,6 +214,8 @@ trước khi duyệt.}
   \item \textbf{Không lập được hóa đơn một phòng:} phòng chưa có chỉ số kỳ này hoặc chỉ số đầu; ghi chỉ số trước.
   \item \textbf{Biên lai cảnh báo lệch tiền, sai mã:} xem app ngân hàng; chưa nhận đủ thì \nut{Bỏ} và báo người thuê.
   \item \textbf{Không trả phòng được:} phòng còn nợ; ghi thu đủ trước.
+  \item \textbf{Quên mật khẩu:} bấm \nut{Quên mật khẩu?}, nhập tên đăng nhập, mã khôi phục, mật khẩu mới là vào
+        ngay. Sai 5 lần khóa 15 phút; mất cả mã thì liên hệ đội Trọ Nhàn.
 \end{itemize}
 
 \end{multicols}

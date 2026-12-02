@@ -27,7 +27,7 @@ Câu nên thử: *"ai còn nợ?"*, gửi ảnh mẫu *"phòng 3"*, *"lập hóa
 
 Đi trọn một vòng thu tiền (khoảng 10 phút). Mỗi lần trợ lý soạn xong, bấm **Duyệt** ngay dưới tin trả lời (hoặc vào **Chờ duyệt**).
 
-1. **Đăng ký:** trang Đăng nhập → tab **Đăng ký**, nhập tên nhà trọ, tên đăng nhập, mật khẩu (nhập 2 lần).
+1. **Đăng ký:** trang Đăng nhập → tab **Đăng ký**, nhập tên nhà trọ, tên đăng nhập, mật khẩu (nhập 2 lần; nút con mắt để hiện chữ). Đăng ký xong hệ thống hiện **mã khôi phục** một lần: chép hoặc tải về rồi mới vào sổ.
 2. **Tạo nhà trọ** (mục **Trợ lý**), nhắn:
    *"Nhà tôi có 3 phòng, giá 2tr5 một tháng, điện 3k5 một số, nước 100k mỗi người, wifi 50k mỗi phòng, gửi xe 100k mỗi chiếc"* → Duyệt.
 3. **Người thuê và chỉ số đầu:**
@@ -42,6 +42,7 @@ Câu nên thử: *"ai còn nợ?"*, gửi ảnh mẫu *"phòng 3"*, *"lập hóa
    - *"tạo hóa đơn tiền cọc 2 triệu cho phòng 1"*: hóa đơn riêng một khoản, có mã QR riêng.
    - *"phòng 1 chưa trả tiền đâu, ghi nhầm rồi"*: hủy ghi thu.
    - *"phòng 1 trả phòng"*: chỉ được khi đã trả đủ; phòng thành trống, hóa đơn cũ xóa, chỉ số công tơ giữ lại.
+   - **Quên mật khẩu:** đăng xuất, trang Đăng nhập bấm **Quên mật khẩu?**, nhập tên đăng nhập, mã khôi phục và mật khẩu mới. **Đổi mật khẩu** ở Cài đặt → Mật khẩu và mã khôi phục.
 
 Tài khoản dùng thử do đội tạo bằng `backend/scripts/tai_khoan_thu.py` (kịch bản `day_du`); mọi màn hình của tài khoản này ghi rõ "dữ liệu giả".
 
@@ -204,6 +205,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 ## Dữ liệu
 
 - Dữ liệu trong các tài khoản thử nghiệm (tên, số điện thoại, số tài khoản, chỉ số, giao dịch) là **dữ liệu giả** do đội tạo. Sản phẩm không dùng dữ liệu cá nhân thật.
+- Mật khẩu và mã khôi phục chỉ lưu bản băm (PBKDF2), không lưu dạng đọc được; mã khôi phục chỉ hiện một lần.
 - Thông tin chủ trọ để in hợp đồng (họ tên, ngày sinh, số CCCD, ngày và nơi cấp, địa chỉ, SĐT) do chính chủ trọ nhập, lưu trong DynamoDB của nhà trọ đó, chỉ hiện cho chủ trọ và trên hợp đồng; **không bao giờ gửi cho mô hình AI** (có test kiểm tra). App không lưu CCCD của người thuê.
 - Ảnh công tơ trong `demo-data/benchmark/` và `web/public/mau/`. **[NHÓM XÁC NHẬN]** Ghi nguồn từng nhóm ảnh (ai chụp, được ai cho phép dùng).
 - Ảnh chụp màn hình sản phẩm trên trang giới thiệu (`web/public/anh/tong-quan.jpg`, `nguoi-thue.jpg`) chụp từ tài khoản thử nghiệm.
