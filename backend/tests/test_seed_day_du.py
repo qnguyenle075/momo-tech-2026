@@ -29,3 +29,15 @@ def test_day_du_co_du_moi_thu_va_lam_moi_duoc():
     # làm mới: dữ liệu như cũ, không nhân đôi
     r2 = tao_tai_khoan_thu(svc, "giamkhao1", "day_du")
     assert r2["lam_moi"] and r2["ct"] == ct and len(svc.hop_dongs(ct)) == 3 and len(svc.so_thu(ct)) == len(so_thu)
+
+
+def test_hoi_thoai_mau_khong_co_cau_da_ghi_ma_khong_qua_ban_nhap():
+    # Lỗi tìm thấy khi kiểm thử 02/12: hội thoại mẫu có câu "em đã ghi phòng 1 đã thu đủ" mà không có bản nháp / Duyệt,
+    # trái nguyên tắc "AI chỉ soạn nháp" ngay trên tài khoản giám khảo
+    svc = Service(MemoryStore())
+    ct = tao_tai_khoan_thu(svc, "giamkhao1", "day_du")["ct"]
+    for p in phien.danh_sach(svc.s, ct):
+        tin = phien.doc(svc.s, ct, p["id"])["tin"]
+        for truoc, t in zip(tin, tin[1:]):
+            if t["role"] == "assistant" and "trả" in truoc["text"] and "tiền" in truoc["text"]:
+                assert [n["loai"] for n in t.get("nhap") or []] == ["thu_tien"], t

@@ -180,10 +180,11 @@ def _day_du_dung(svc: Service, ct: str) -> None:
         so = svc.s.get(f"CT#{ct}", f"CHISO#{k1}#P{i}#dien")["gia_tri"] + {1: 98, 6: 121, 7: 66}[i]
         svc.s.put(f"CT#{ct}", f"CHISO#{k_nay}#P{i}#dien", {"ky": k_nay, "ma": f"P{i}", "loai": "dien", "gia_tri": so})
     svc._xoa_cache(ct)
-    # Cuộc trò chuyện 1: lập hóa đơn P1, P6 (đã duyệt, có thẻ QR); P1 đã thu tiền mặt
+    # Cuộc trò chuyện 1: lập hóa đơn P1, P6 (đã duyệt, có thẻ QR); P1 trả đủ, trợ lý ghi thu qua bản nháp đã duyệt
     nhap_hd = svc.de_xuat_lap_hoa_don(ct, None, ["P1", "P6"])
     kq = svc.duyet_nhap(ct, nhap_hd["id"])
-    svc.ghi_thu(ct, svc.hoa_don(ct, k_nay, "P1")["ma_hd"], svc.hoa_don(ct, k_nay, "P1")["tong"], nguon="tien_mat")
+    nhap_thu = svc.de_xuat_thu_tien(ct, "P1")  # qua bản nháp như trợ lý thật, không ghi thẳng
+    svc.duyet_nhap(ct, nhap_thu["id"])
     luc = svc.now().isoformat()
     p1 = phien.moi("Lập hóa đơn phòng 1 và phòng 6", luc)
     p1["tin"] = [
@@ -192,7 +193,8 @@ def _day_du_dung(svc: Service, ct: str) -> None:
          "nhap": [{"id": nhap_hd["id"], "mo_ta": nhap_hd["mo_ta"], "loai": "lap_hoa_don"}],
          "qr": kq.get("hoa_don") or []},
         {"role": "user", "text": "phòng 1 đã trả đủ tiền mặt rồi"},
-        {"role": "assistant", "text": "Dạ, em đã ghi phòng 1 đã thu đủ tiền mặt kỳ này."},
+        {"role": "assistant", "text": f"Em đã soạn bản nháp: {nhap_thu['mo_ta']}. Anh/chị bấm Duyệt nhé.",
+         "nhap": [{"id": nhap_thu["id"], "mo_ta": nhap_thu["mo_ta"], "loai": "thu_tien"}]},
     ]
     phien.luu(svc.s, ct, p1)
     # Hóa đơn riêng P4
