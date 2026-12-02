@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định cp1252
 
+from app import seed  # noqa: E402
 from app.seed import KICH_BAN, tao_tai_khoan_thu  # noqa: E402
 from app.service import LoiNghiepVu, Service  # noqa: E402
 from app.store import DynamoStore, Store  # noqa: E402
@@ -39,6 +40,8 @@ def main(argv: list[str] | None = None, store: Store | None = None) -> int:
             print("Chưa đặt TABLE_NAME (ví dụ TABLE_NAME=phongtro-data)", file=sys.stderr)
             return 2
         store = DynamoStore(table)
+    seed.bao_tien_do = lambda s: print(s, flush=True)
+    print(f"Đang dựng dữ liệu kịch bản {a.kich_ban} (DynamoDB, khoảng 1 phút; đừng tắt)...", flush=True)
     try:
         r = tao_tai_khoan_thu(Service(store), a.ten, a.kich_ban)
     except LoiNghiepVu as e:

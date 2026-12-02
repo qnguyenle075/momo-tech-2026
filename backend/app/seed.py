@@ -92,7 +92,16 @@ def _co_du_lieu(svc: Service, ct: str) -> None:
             })
 
 
+# Báo tiến độ khi dựng kịch bản dài (script CloudShell gán = print; DynamoDB mất vài chục giây, không in gì thì như bị treo)
+bao_tien_do: Callable[[str], None] = lambda _s: None
+
+
 def _day_du(svc: Service, ct: str) -> None:
+    with svc.phien():  # bộ nhớ đệm chỉ số trong lúc dựng: bớt nhiều lần đọc DynamoDB
+        _day_du_dung(svc, ct)
+
+
+def _day_du_dung(svc: Service, ct: str) -> None:
     """Nhà trọ "đang chạy thật" để thử MỌI chức năng (toàn bộ dữ liệu giả):
     - 8 phòng: P1–P7 có người; P8 trống (người cũ đã trả phòng, còn trong sổ thu) để thử thêm người mới + hợp đồng.
     - 4 kỳ trước có chỉ số, hóa đơn, đã thu (tiền mặt, biên lai, qua trợ lý), ngày nhận rải theo từng tháng → Sổ thu có
@@ -146,6 +155,7 @@ def _day_du(svc: Service, ct: str) -> None:
         finally:
             svc.now = gio_that
 
+    bao_tien_do("Đã tạo 8 phòng và chỉ số 4 kỳ trước. Đang lập hóa đơn và ghi thu 3 kỳ đầu...")
     nguon_phong = {1: "bien_lai", 2: "tien_mat", 3: "bien_lai", 4: "tro_ly", 5: "tien_mat", 6: "bien_lai",
                    7: "tien_mat", 8: "tro_ly"}
     # 3 kỳ đầu: cả 8 phòng, thu đủ
@@ -153,6 +163,7 @@ def _day_du(svc: Service, ct: str) -> None:
         for i in range(1, 9):
             svc._luu_hoa_don(ct, ky, f"P{i}")
             thu(ky, f"P{i}", None, nguon_phong[i], 2 + (i + j) % 7, 8 + i)
+    bao_tien_do("Đang làm kỳ trước (P2 chưa trả, P5 trả thiếu)...")
     # P8 trả phòng (đã trả đủ): xóa người thuê và hóa đơn, giữ chỉ số; sổ thu vẫn còn các khoản của P8
     svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P8", {"tra_phong": True})["id"])
     # Kỳ trước: P3 trừ 200k sửa vòi; P2 chưa trả; P5 trả thiếu
@@ -163,6 +174,7 @@ def _day_du(svc: Service, ct: str) -> None:
             continue
         thu(k1, f"P{i}", -500_000 if i == 5 else None, nguon_phong[i], 3 + i % 5, 9 + i)
 
+    bao_tien_do("Đang làm kỳ này, hợp đồng, bản nháp và cuộc trò chuyện mẫu...")
     # Kỳ này: P1, P6, P7 đã chốt số
     for i in (1, 6, 7):
         so = svc.s.get(f"CT#{ct}", f"CHISO#{k1}#P{i}#dien")["gia_tri"] + {1: 98, 6: 121, 7: 66}[i]
@@ -239,7 +251,7 @@ def tao_tai_khoan_thu(svc: Service, ten_dn: str, kich_ban: str) -> dict:
         ct = svc.tao_tai_khoan(ten_dn, mat_khau, "")
         try:
             dung_kich_ban(svc, ct, kich_ban)
-        except Exception:
+        except BaseException:  # cả Ctrl+C: không để lại tài khoản mà mật khẩu chưa từng được in
             # Mật khẩu chưa kịp in ra: trả lại tên để chạy lại là tạo mới được.
             xoa_du_lieu_nha_tro(svc, ct)
             svc.s.delete(f"CT#{ct}", "PROFILE")
