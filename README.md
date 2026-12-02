@@ -42,7 +42,7 @@ Câu nên thử: *"ai còn nợ?"*, gửi ảnh mẫu *"phòng 3"*, *"lập hóa
    - *"tạo hóa đơn tiền cọc 2 triệu cho phòng 1"*: hóa đơn riêng một khoản, có mã QR riêng.
    - *"phòng 1 chưa trả tiền đâu, ghi nhầm rồi"*: hủy ghi thu.
    - *"phòng 1 trả phòng"*: chỉ được khi đã trả đủ; phòng thành trống, hóa đơn cũ xóa, chỉ số công tơ giữ lại.
-   - **Quên mật khẩu:** đăng xuất, trang Đăng nhập bấm **Quên mật khẩu?**, nhập tên đăng nhập, mã khôi phục và mật khẩu mới. **Đổi mật khẩu** ở Cài đặt → Mật khẩu và mã khôi phục.
+   - **Quên mật khẩu:** đăng xuất, trang Đăng nhập bấm **Quên mật khẩu?**, nhập tên đăng nhập, mã khôi phục và mật khẩu mới. **Đổi mật khẩu** và tạo **mã khôi phục** mới ở Cài đặt (hai mục riêng).
 
 Tài khoản dùng thử do đội tạo bằng `backend/scripts/tai_khoan_thu.py` (kịch bản `day_du`); mọi màn hình của tài khoản này ghi rõ "dữ liệu giả".
 

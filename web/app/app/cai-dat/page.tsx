@@ -3,7 +3,7 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import FormChuTro from "@/components/FormChuTro";
-import FormTaiKhoan from "@/components/FormTaiKhoan";
+import { FormDoiMatKhau, FormMaKhoiPhuc } from "@/components/FormTaiKhoan";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
 import { vnd } from "@/lib/format";
@@ -18,7 +18,7 @@ type BangGia = {
   lam_tron_boi_so?: number;
 };
 
-// Mỗi mục cài đặt là một thẻ giấy; hai cột trên màn rộng (bảng giá bên trái, các mục còn lại bên phải)
+// Mỗi mục cài đặt là một thẻ giấy; hai cột trên màn rộng: trái là bảng giá và mật khẩu, phải là thông tin chủ trọ và nhận tiền
 function Muc({ ten, children, className }: { ten: string; children: React.ReactNode; className?: string }) {
   return (
     <section className={`giay-cotton-phang min-w-0 px-6 py-6 ${className ?? ""}`}>
@@ -55,7 +55,8 @@ export default function CaiDat() {
       </TieuDe>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-      <Muc ten="Bảng giá" className="xl:row-span-3">
+      <div className="flex min-w-0 flex-col gap-6">
+      <Muc ten="Bảng giá">
         {bg ? (
           <>
             <table className="w-full text-base">
@@ -87,6 +88,16 @@ export default function CaiDat() {
         )}
       </Muc>
 
+      <Muc ten="Đổi mật khẩu">
+        <FormDoiMatKhau tenDn={state.nha_tro.ten_dang_nhap} thuNghiem={state.nha_tro.thu_nghiem} />
+      </Muc>
+
+      <Muc ten="Mã khôi phục">
+        <FormMaKhoiPhuc tenDn={state.nha_tro.ten_dang_nhap} thuNghiem={state.nha_tro.thu_nghiem} />
+      </Muc>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6">
       <Muc ten="Thông tin chủ trọ (in trên hợp đồng)">
         <FormChuTro dau={state.nha_tro.chu_tro} onXong={taiLai} />
       </Muc>
@@ -94,11 +105,7 @@ export default function CaiDat() {
       <Muc ten="Tài khoản nhận tiền">
         <TaiKhoanNhanTien state={state} onXong={taiLai} />
       </Muc>
-
-      <Muc ten="Mật khẩu và mã khôi phục">
-        <FormTaiKhoan tenDn={state.nha_tro.ten_dang_nhap} thuNghiem={state.nha_tro.thu_nghiem} />
-      </Muc>
-
+      </div>
       </div>
     </>
   );
