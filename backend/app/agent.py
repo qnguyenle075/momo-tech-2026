@@ -87,6 +87,66 @@ def la_so_tien_khong_phai_chi_so(cau: str, gia_tri) -> bool:
     return not _TU_CHI_SO.search(cau or "")
 
 
+_SO_CHU = {"một": 1, "hai": 2, "ba": 3, "bốn": 4, "năm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9, "mười": 10,
+           "mười một": 11, "mười hai": 12}
+_SO = r"(\d+|mười hai|mười một|mười|một|hai|ba|bốn|năm|sáu|bảy|tám|chín)"
+
+
+def _so(x: str) -> int | None:
+    x = x.strip().lower()
+    return int(x) if x.isdigit() else _SO_CHU.get(x)
+
+
+def thieu_thong_tin_hop_dong(cau: str, a: dict, hom_nay, gia_phong: int = 0) -> list[str]:
+    """Thông tin hợp đồng mô hình điền mà chủ trọ CHƯA nói trong các câu gần đây. Lỗi thật 02/12: chủ trọ chỉ nhắn
+    "lập hợp đồng cho phòng 2", mô hình tự điền từ 01/12/2026, 12 tháng, cọc 0đ. Trả về những thứ còn thiếu."""
+    from datetime import date, timedelta
+
+    t = " " + (cau or "").lower() + " "
+    thieu: list[str] = []
+
+    # thời hạn: "6 tháng", "sáu tháng", "1 năm", "một năm", "nửa năm" ("tháng 12" là ngày, không phải thời hạn)
+    so_thang: set[int] = set()
+    for m in re.finditer(_SO + r"\s*(tháng|th)(?![\w/])", t):
+        if ((n := _so(m.group(1))) is not None and not re.match(r"\s*\d", t[m.end():])
+                and not re.search(r"cọc\s*$", t[:m.start()])):  # "cọc 1 tháng" là tiền cọc
+            so_thang.add(n)
+    for m in re.finditer(_SO + r"\s*(năm|nam)(?!\w)", t):
+        if (n := _so(m.group(1))) is not None and n <= 10:
+            so_thang.add(12 * n)
+    if re.search(r"nửa năm|rưỡi", t):
+        so_thang.add(6)
+        so_thang |= {12 * n + 6 for n in range(1, 5)}
+    if int(a.get("thoi_han_thang") or 0) not in so_thang:
+        thieu.append("thời hạn thuê (mấy tháng)")
+
+    # ngày bắt đầu: "5/12", "05-12", "ngày 5", "từ hôm nay", "từ mai"
+    try:
+        bd = date.fromisoformat(str(a.get("ngay_bat_dau")))
+    except ValueError:
+        bd = None
+    co_ngay = bd is not None and (
+        re.search(rf"(?<!\d)0?{bd.day}\s*[/\-.]\s*0?{bd.month}(?!\d)", t) is not None
+        or re.search(rf"(ngày|mùng|mồng)\s*0?{bd.day}(?!\d)", t) is not None
+        or (bd == hom_nay and re.search(r"hôm nay|từ nay|bữa nay|ngay bây giờ|bắt đầu luôn|ở luôn|vào luôn", t) is not None)
+        or (bd == hom_nay + timedelta(days=1) and re.search(r"ngày mai|từ mai|mai vào|mai dọn", t) is not None)
+    )
+    if not co_ngay:
+        thieu.append("ngày bắt đầu")
+
+    # tiền cọc: số tiền chủ trọ nói, "cọc 1 tháng" (= 1 tháng tiền phòng), hoặc nói rõ không cọc
+    coc = int(a.get("tien_coc") or 0)
+    if coc == 0:
+        if not re.search(r"(không|ko|k|khỏi|miễn|chưa)\s*(cần\s*|có\s*|đặt\s*|lấy\s*)?cọc|cọc\s*(0|không)\b", t):
+            thieu.append("tiền cọc (bao nhiêu, hoặc không cọc)")
+    else:
+        theo_thang = any(gia_phong and (n := _so(m.group(1))) and coc == n * gia_phong
+                         for m in re.finditer(r"cọc\s*" + _SO + r"\s*tháng", t))
+        if not theo_thang and coc not in so_tien_trong_cau(cau):
+            thieu.append("tiền cọc")
+    return thieu
+
+
 def noi_tra_phong(cau: str | list[str]) -> bool:
     """Chủ trọ có nói người thuê rời phòng không (xét câu vừa nhắn và vài câu trước, vd hỏi lại rồi mới xác nhận)."""
     ds = [cau] if isinstance(cau, str) else list(cau or [])
@@ -217,8 +277,9 @@ TOOLS = [
         "ky": {"type": "string", "description": "Kỳ YYYY-MM; chỉ điền khi chủ trọ nói rõ tháng nào"},
     }, ["phong"]),
     _tool("soan_hop_dong", "Soạn HỢP ĐỒNG THUÊ PHÒNG cho người thuê hiện tại của một phòng (để in ra ký tay). Chỉ điền "
-          "ngày bắt đầu, thời hạn, tiền cọc, ngày thu tiền; giá và phí hệ thống tự lấy từ sổ trọ. Thiếu thời hạn hoặc tiền cọc thì "
-          "HỎI LẠI, không đoán. Tạo bản nháp.", {
+          "ngày bắt đầu, thời hạn, tiền cọc, ngày thu tiền; giá và phí hệ thống tự lấy từ sổ trọ. Ngày bắt đầu, thời hạn, tiền cọc "
+          "phải do CHỦ TRỌ NÓI trong cuộc trò chuyện này: thiếu cái nào thì HỎI LẠI cái đó, không đoán, không lấy mặc định, không "
+          "lấy từ hợp đồng cũ (hệ thống kiểm và từ chối nếu chủ trọ chưa nói). Tạo bản nháp.", {
         "phong": PHONG,
         "ngay_bat_dau": {"type": "string", "description": "YYYY-MM-DD. Chủ trọ nói 'từ hôm nay' thì là ngày hôm nay"},
         "thoi_han_thang": {"type": "integer", "description": "Số tháng (1 năm = 12)"},
@@ -428,10 +489,15 @@ class Agent:
             elif name == "huy_ghi_thu":
                 d = svc.noi_tiep(ct, "de_xuat_huy_thu", a["phong"], a.get("ky") or None)
             elif name == "soan_hop_dong":
-                tien_trong_cau = so_tien_trong_cau(" ".join(self._cau_chu_tro))
-                if int(a["tien_coc"]) and tien_trong_cau and int(a["tien_coc"]) not in tien_trong_cau:
-                    return {"loi": f"Tiền cọc {a['tien_coc']} không khớp số chủ trọ nói ({', '.join(map(str, sorted(tien_trong_cau)))}). "
-                                   "Dùng đúng số chủ trọ nói, hoặc hỏi lại."}
+                ph = svc.phong(ct, a["phong"])
+                gia = int(ph.get("gia_phong") or (svc.profile(ct).get("bang_gia") or {}).get("gia_phong") or 0)
+                cau = getattr(self, "_cau_hop_dong", None) or self._cau_chu_tro
+                thieu = thieu_thong_tin_hop_dong(" \n ".join(cau), a, svc.now().date(), gia)
+                if thieu:
+                    return {"loi": f"Chủ trọ CHƯA nói: {', '.join(thieu)}. KHÔNG tự điền, KHÔNG lấy giá trị mặc định hay thông tin "
+                                   f"hợp đồng cũ. Hỏi lại chủ trọ đúng những thứ còn thiếu cho hợp đồng {ph['ma']}"
+                                   + (f" (người thuê trong sổ: {ph['ten_nguoi_thue']})" if ph.get("ten_nguoi_thue") else "")
+                                   + ", rồi gọi lại soan_hop_dong."}
                 d = svc.noi_tiep(ct, "de_xuat_hop_dong", a["phong"], a["ngay_bat_dau"], a["thoi_han_thang"], a["tien_coc"],
                                          a.get("ngay_thu_tien") or 5)
             elif name == "ghi_thu_tien":
@@ -658,6 +724,8 @@ class Agent:
         self._mo_hinh = config.MODEL_CHAT  # đổi sang CHAT_DU_PHONG giữa chừng nếu mô hình ngoài lỗi
         # Câu chủ trọ nói (lượt này + lượt trước, vd trả lời "mỗi phòng" cho câu hỏi lại) để code kiểm đơn vị phí
         self._cau_chu_tro = [noi_dung] + [t["text"] for t in lich_su[-2:] if t["role"] == "user"]
+        # Hợp đồng hay được hỏi qua lại vài lượt (ngày → thời hạn → cọc): xét 4 câu chủ trọ gần nhất
+        self._cau_hop_dong = [noi_dung] + [t.get("text") or "" for t in lich_su[-8:] if t["role"] == "user"][-4:]
         nhap_moi: list[dict] = []
         tool_da_goi: list[str] = []
         viec: list[str] = []

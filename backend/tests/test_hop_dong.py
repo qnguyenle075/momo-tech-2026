@@ -87,3 +87,49 @@ def test_them_nguoi_thue_roi_hop_dong_cung_luot_va_the_trong_chat(ctx):
     _, s = call(app, "GET", "/api/state", token=tok)
     [h] = s["hop_dong"]
     assert h["id"] == nhap_hd["id"] and h["ten_nguoi_thue"] == "Nguyễn Văn Hoa" and h["ngay_thu_tien"] == 1
+
+
+def test_khong_tu_dien_thong_tin_hop_dong():
+    """Lỗi thật 02/12: chủ trọ chỉ nhắn "lập hợp đồng cho phòng 2", mô hình tự điền từ 01/12, 12 tháng, cọc 0đ."""
+    from datetime import date
+
+    from app.agent import thieu_thong_tin_hop_dong as thieu
+
+    nay = date(2026, 12, 2)
+    a = {"ngay_bat_dau": "2026-12-01", "thoi_han_thang": 12, "tien_coc": 0}
+    assert len(thieu("lập hợp đồng cho phòng 2", a, nay)) == 3
+    assert thieu("hợp đồng P2 từ 1/12, 1 năm, không cọc", a, nay) == []
+    assert thieu("làm hợp đồng ngày 1, 12 tháng, ko cọc", a, nay) == []
+    assert thieu("hợp đồng P2 tháng 12, cọc 0", a, nay) == ["thời hạn thuê (mấy tháng)", "ngày bắt đầu"]
+    b = {"ngay_bat_dau": "2026-12-02", "thoi_han_thang": 6, "tien_coc": 3_000_000}
+    assert thieu("từ hôm nay, nửa năm, cọc 3tr", b, nay) == []
+    assert thieu("từ hôm nay, sáu tháng, cọc 1 tháng", b, nay, gia_phong=3_000_000) == []
+    assert thieu("từ hôm nay, 6 tháng, cọc 2 triệu", b, nay) == ["tiền cọc"]
+    assert thieu("từ hôm nay, cọc 1 tháng", b, nay, gia_phong=2_500_000) == ["thời hạn thuê (mấy tháng)", "tiền cọc"]
+
+
+def test_tro_ly_thieu_thong_tin_thi_khong_soan(ctx):
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    bedrock.them(
+        goi_tool("soan_hop_dong", {"phong": "P1", "ngay_bat_dau": "2026-12-01", "thoi_han_thang": 12, "tien_coc": 0}),
+        tra_loi("Anh cho em xin ngày bắt đầu, thời hạn và tiền cọc nhé."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "lập hợp đồng cho phòng 1 đi"}, tok)
+    assert st == 200 and r["ban_nhap"] == []
+    loi = json.dumps(bedrock.calls[-1], ensure_ascii=False)
+    assert "CHƯA nói" in loi and "ngày bắt đầu" in loi and "tiền cọc" in loi
+
+
+def test_tra_phong_dang_cho_thi_hop_dong_khong_lay_ten_nguoi_cu(svc):
+    """Trả phòng còn chờ duyệt mà soạn hợp đồng: không được lấy tên người thuê cũ."""
+    for h in svc.hoa_dons("ct1"):
+        if h["phong"] == "P3" and h["tong"] > h["da_thu"]:
+            svc.ghi_thu("ct1", h["ma_hd"], h["tong"] - h["da_thu"])
+    svc.de_xuat_cap_nhat_phong("ct1", "P3", {"tra_phong": True})
+    with pytest.raises(LoiNghiepVu, match="chưa có người thuê"):
+        svc.noi_tiep("ct1", "de_xuat_hop_dong", "P3", "2026-12-05", 6, 3_000_000)
+    # trả phòng + người mới cùng chờ → hợp đồng mang tên người MỚI, nối sau cả hai
+    svc.de_xuat_cap_nhat_phong("ct1", "P3", {"ten_nguoi_thue": "Trần Thị Mới"})
+    d = svc.noi_tiep("ct1", "de_xuat_hop_dong", "P3", "2026-12-05", 6, 3_000_000)
+    assert d["payload"]["ten_nguoi_thue"] == "Trần Thị Mới" and len(d["phu_thuoc"]) == 2

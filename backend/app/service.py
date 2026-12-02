@@ -255,6 +255,12 @@ class Service:
     def de_xuat_hop_dong(self, ct: str, ma, ngay_bat_dau: str, thoi_han_thang: int, tien_coc: int,
                          ngay_thu_tien: int = 5) -> dict:
         r = self.phong(ct, ma)
+        # Bản nháp trả phòng / đổi người thuê của phòng này còn chờ duyệt: hợp đồng không được lấy tên người CŨ
+        # (noi_tiep sẽ áp bản nháp đó lên bản sao rồi soạn lại; trả phòng xong thì phòng trống → hỏi người thuê mới)
+        if any(d["loai"] == "cap_nhat_phong" and (d.get("payload") or {}).get("ma") == r["ma"]
+               and ((d.get("payload") or {}).get("tra_phong") or "ten_nguoi_thue" in (d.get("payload") or {}))
+               for d in self.nhaps(ct)):
+            raise LoiNghiepVu(f"{r['ma']} có bản nháp đổi người thuê đang chờ duyệt")
         if not r.get("ten_nguoi_thue"):
             raise LoiNghiepVu(f"{r['ma']} chưa có người thuê. Hỏi chủ trọ tên người thuê (và SĐT, số người nếu có). Khi có tên, "
                               "trong CÙNG một lượt gọi cap_nhat_phong (thêm người thuê) RỒI gọi lại soan_hop_dong với đúng "
@@ -562,6 +568,7 @@ class Service:
             if not cho:
                 raise
             goc = self._ban_sao(ct)
+            loi_sau: list[LoiNghiepVu] = []
 
             def thu(ids: list[str]) -> dict | None:
                 s = Service(goc.sao(), now=self.now)
@@ -574,11 +581,14 @@ class Service:
                         return None
                 try:
                     return getattr(s, fn)(ct, *args, **kw)
-                except LoiNghiepVu:
+                except LoiNghiepVu as e:
+                    loi_sau.append(e)
                     return None
 
             if thu(cho) is None:
-                raise loi_goc from None
+                # hợp đồng: duyệt hết bản chờ rồi vẫn không được thì báo lỗi của trạng thái SAU khi duyệt (trả phòng chờ
+                # duyệt → "chưa có người thuê") để trợ lý hỏi tên người thuê mới
+                raise (loi_sau[-1] if loi_sau and fn == "de_xuat_hop_dong" else loi_goc) from None
             can = list(cho)
             for i in reversed(cho):  # chỉ giữ những bản thật sự cần
                 bot = [x for x in can if x != i]
