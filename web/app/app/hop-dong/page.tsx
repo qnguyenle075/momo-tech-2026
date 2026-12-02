@@ -4,7 +4,7 @@
 // hợp đồng chủ trọ đã duyệt. In ra ký tay: khi in, khung ứng dụng (thanh bên, thanh dưới) tự ẩn.
 // Bên cho thuê: thông tin chủ trọ điền ở Cài đặt. Bên thuê: người thuê tự ghi CCCD, ngày sinh, địa chỉ lên bản in.
 
-import { ArrowLeft, Printer, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Printer, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -210,7 +210,14 @@ function TrangHopDong() {
   const { state, taiLai } = useNhaTro();
   const router = useRouter();
   const [dang, setDang] = useState(false);
-  const h = (state.hop_dong || []).find((x) => x.id === id);
+  const daDuyet = (state.hop_dong || []).find((x) => x.id === id);
+  // Bản nháp chưa duyệt (bấm "Xem trước" trong khung chat): dựng hợp đồng từ bản nháp và thông tin chủ trọ hiện tại
+  const nhap = state.ban_nhap.find((n) => n.id === id && n.loai === "hop_dong");
+  const h: HopDong | undefined =
+    daDuyet ??
+    (nhap
+      ? ({ ...(nhap.payload as unknown as HopDong), id: nhap.id, tao_luc: nhap.tao_luc, nha_tro: state.nha_tro.ten, chu_tro: state.nha_tro.chu_tro || {} } as HopDong)
+      : undefined);
 
   if (!h)
     return (
@@ -221,6 +228,16 @@ function TrangHopDong() {
         </Link>
       </p>
     );
+
+  async function duyet() {
+    setDang(true);
+    try {
+      await api(`/api/nhap/${h!.id}/duyet`, { body: {} });
+      await taiLai(); // mã hợp đồng = mã bản nháp: trang này tự chuyển sang hợp đồng đã duyệt
+    } finally {
+      setDang(false);
+    }
+  }
 
   async function xoa() {
     if (!confirm(`Xóa hợp đồng ${h!.ma} của ${h!.ten_nguoi_thue}? Bản đã in vẫn có giá trị; chỉ xóa bản lưu trong app.`)) return;
@@ -240,15 +257,29 @@ function TrangHopDong() {
         <Link href={`/app/phong/chi-tiet?ma=${h.ma}`} className="inline-flex items-center gap-1 text-sm text-muc-2 hover:text-muc">
           <ArrowLeft className="h-4 w-4" /> Phòng {h.ma}
         </Link>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={xoa} disabled={dang}>
-            <Trash2 className="h-4 w-4" /> Xóa
-          </Button>
-          <Button onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> In / Lưu PDF
-          </Button>
-        </div>
+        {daDuyet ? (
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={xoa} disabled={dang}>
+              <Trash2 className="h-4 w-4" /> Xóa
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="h-4 w-4" /> In / Lưu PDF
+            </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Button onClick={duyet} disabled={dang}>
+              <Check className="h-4 w-4" /> Duyệt hợp đồng
+            </Button>
+          </div>
+        )}
       </div>
+      {!daDuyet && (
+        <p className="giay-cotton-phang mb-5 p-3 text-[15px] print:hidden">
+          <b>Bản nháp, chưa có hiệu lực.</b> Xem lại rồi bấm Duyệt hợp đồng
+          {(nhap?.phu_thuoc?.length ?? 0) > 0 ? " (duyệt luôn thông tin người thuê đi kèm)" : ""}; sau đó mới in được.
+        </p>
+      )}
       <p className="mb-5 text-sm text-muc-2 print:hidden">
         Mẫu hợp đồng tham khảo, không phải tư vấn pháp lý. In 2 bản; người thuê tự ghi ngày sinh, CCCD, địa chỉ rồi hai bên ký.
       </p>

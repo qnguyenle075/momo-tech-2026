@@ -256,7 +256,9 @@ class Service:
                          ngay_thu_tien: int = 5) -> dict:
         r = self.phong(ct, ma)
         if not r.get("ten_nguoi_thue"):
-            raise LoiNghiepVu(f"{r['ma']} chưa có người thuê. Thêm người thuê trước rồi mới soạn hợp đồng")
+            raise LoiNghiepVu(f"{r['ma']} chưa có người thuê. Hỏi chủ trọ tên người thuê (và SĐT, số người nếu có). Khi có tên, "
+                              "trong CÙNG một lượt gọi cap_nhat_phong (thêm người thuê) RỒI gọi lại soan_hop_dong với đúng "
+                              "ngày bắt đầu, thời hạn, tiền cọc chủ trọ đã nói: hệ thống tự nối hai bản nháp")
         try:
             bd = datetime.strptime(str(ngay_bat_dau), "%Y-%m-%d").date()
         except ValueError:
@@ -295,7 +297,7 @@ class Service:
         )
 
     def _ap_hop_dong(self, ct: str, p: dict) -> str:
-        hd = {**p, "id": _id(), "tao_luc": self.now().isoformat(), "nha_tro": self.profile(ct).get("ten"),
+        hd = {**p, "id": p.get("nhap_id") or _id(), "tao_luc": self.now().isoformat(), "nha_tro": self.profile(ct).get("ten"),
               "chu_tro": self.profile(ct).get("chu_tro") or {}}
         self.s.put(_pk(ct), f"HOPDONG#{hd['id']}", hd)
         return f"Đã lập hợp đồng thuê {p['ma']}. Mở trang phòng {p['ma']} để xem và in"
@@ -485,6 +487,8 @@ class Service:
                     raise
                 self.s.delete(_pk(ct), f"NHAP#{moi['id']}")
                 payload = moi["payload"]
+            if d["loai"] == "hop_dong":  # hợp đồng lấy mã của bản nháp: khung chat bấm vào trước hay sau khi duyệt đều mở đúng
+                payload = {**payload, "nhap_id": nhap_id}
             ket_qua = fn(ct, payload)
             self.s.delete(_pk(ct), f"NHAP#{nhap_id}")  # duyệt xong: KHÔNG dùng huy_nhap (sẽ bỏ luôn các bản nối tiếp)
         except Exception:

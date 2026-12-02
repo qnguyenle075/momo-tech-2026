@@ -7,10 +7,11 @@ import type { ChatKetQua, State, TinNhan } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import AnhS3 from "./AnhS3";
 import Markdown from "./Markdown";
+import TheHopDong from "./TheHopDong";
 import TheQR from "./TheQR";
 import { Card, cn } from "./ui";
 
-type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
+type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; hopDong?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
 
 // Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
 // nên chỉ hiện ảnh mẫu ở kịch bản đó.
@@ -81,7 +82,7 @@ export default function ChatPanel({
 }) {
   const [tins, setTins] = useState<Tin[]>(() =>
     tinBanDau.map((t) => {
-      if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr };
+      if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr, hopDong: t.hop_dong };
       const { text, soAnh } = boGhiChuAnh(t.text);
       // có khóa ảnh thì hiện ảnh thật; lịch sử cũ (trước khi lưu ảnh) thì ghi "(kèm N ảnh)"
       if (t.anh?.length) return { role: t.role, text, anhS3: t.anh };
@@ -144,7 +145,7 @@ export default function ChatPanel({
               : `Ảnh ${i + 1}: không đọc được số`,
         )
         .join("\n");
-      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length, qr: r.qr }]);
+      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length, qr: r.qr, hopDong: r.ban_nhap.filter((n) => n.loai === "hop_dong").map((n) => n.id) }]);
       await onXong();
     } catch (e) {
       setTins((t) => [...t, { role: "assistant", text: (e as Error).message, loi: true }]);
@@ -250,6 +251,7 @@ export default function ChatPanel({
                   {t.ghiChu && <p className="mt-2 whitespace-pre-line rounded-md bg-mat px-2 py-1 text-xs text-muc-2">{t.ghiChu}</p>}
                 </div>
                 {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
+                {t.hopDong?.map((id) => <TheHopDong key={id} id={id} />)}
                 <div className="mt-1 flex items-center gap-1">
                   {!t.loi && <NutSaoChep text={t.text} />}
                   {!!t.soNhap && (

@@ -323,7 +323,7 @@ def test_noi_suong_sau_khi_nhac_thi_ep_goi_tool(ctx):
     _, r = call(app, "POST", "/api/chat", {"text": "nước nữa, 34"}, tok)
     assert bedrock.calls[-1]["toolConfig"].get("toolChoice") == {"any": {}}  # lần sau nhắc: bắt gọi tool
     assert "toolChoice" not in bedrock.calls[-2]["toolConfig"]
-    assert "Đã tạo bản nháp" not in r["tra_loi"] and "chưa ghi được" in r["tra_loi"]  # không để câu bịa tới chủ trọ
+    assert "Đã tạo bản nháp" not in r["tra_loi"] and "chưa làm được" in r["tra_loi"]  # không để câu bịa tới chủ trọ
 
 
 def test_ly_do_chua_lap_hoa_don_noi_ro_dang_cho_duyet(svc):
@@ -383,7 +383,7 @@ def test_ep_tool_xong_van_noi_da_tao_nhap_thi_chan(ctx):
     bedrock.them(tra_loi("Đã tạo bản nháp, chị bấm Duyệt."), goi_tool("xem_phong", {"phong": "P2"}),
                  tra_loi("Đã tạo bản nháp, chị bấm Duyệt."))
     _, r = call(app, "POST", "/api/chat", {"text": "nước nữa, 34"}, tok)
-    assert "bấm Duyệt" not in r["tra_loi"] and "chưa ghi được" in r["tra_loi"]
+    assert "bấm Duyệt" not in r["tra_loi"] and "chưa làm được" in r["tra_loi"]
 
 
 def test_ly_do_liet_ke_moi_chi_so_thieu():

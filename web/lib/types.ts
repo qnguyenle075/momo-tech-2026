@@ -8,6 +8,8 @@ export type BanNhap = {
   mo_ta: string;
   canh_bao: CanhBao[];
   tao_luc: string;
+  /** bản nháp nối tiếp: các bản được duyệt kèm khi duyệt bản này */
+  phu_thuoc?: string[];
 };
 export type DongTien = { ma: string; mo_ta: string; so_luong: number; don_gia: number; thanh_tien: number };
 export type HoaDon = {
@@ -64,6 +66,8 @@ export type TinNhan = {
   qr?: string[];
   /** khóa S3 của ảnh chủ trọ gửi kèm (lịch sử) */
   anh?: string[];
+  /** mã bản nháp hợp đồng trợ lý soạn ở lượt đó (thẻ "Xem hợp đồng") */
+  hop_dong?: string[];
 };
 export type Phien = { id: string; tieu_de: string; cap_nhat_luc: string; so_tin: number };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };

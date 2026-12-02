@@ -59,3 +59,31 @@ def test_tro_ly_soan_hop_dong_va_cccd_khong_toi_ai(ctx):
     duyet_het(app, tok)
     _, s = call(app, "GET", "/api/state", token=tok)
     assert len(s["hop_dong"]) == 1 and s["nha_tro"]["chu_tro"]["cccd"] == CCCD and auth.doc_token(tok)
+
+
+def test_them_nguoi_thue_roi_hop_dong_cung_luot_va_the_trong_chat(ctx):
+    """Lỗi thật 02/12: phòng trống, trợ lý chỉ thêm người thuê rồi quên hợp đồng. Giờ gọi cả hai trong một lượt → nối tiếp;
+    hợp đồng mang mã của bản nháp nên khung chat mở đúng trước và sau khi duyệt."""
+    app, bedrock = ctx
+    tok = tai_khoan_thu(app)
+    svc, ct = app.svc, auth.doc_token(tok)
+    for h in svc.hoa_dons(ct):
+        if h["phong"] == "P3" and h["tong"] > h["da_thu"]:
+            svc.ghi_thu(ct, h["ma_hd"], h["tong"] - h["da_thu"])
+    svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P3", {"tra_phong": True})["id"])
+    bedrock.them(
+        goi_tool("cap_nhat_phong", {"phong": "P3", "ten_nguoi_thue": "Nguyễn Văn Hoa", "sdt": "0900000099"}),
+        goi_tool("soan_hop_dong", {"phong": "P3", "ngay_bat_dau": "2026-12-02", "thoi_han_thang": 6, "tien_coc": 3_000_000,
+                                   "ngay_thu_tien": 1}),
+        tra_loi("Em đã soạn người thuê và hợp đồng P3, anh duyệt bản hợp đồng là duyệt luôn người thuê."),
+    )
+    st, r = call(app, "POST", "/api/chat", {"text": "Nguyễn Văn Hoa, 0900000099, cọc 3tr, 6 tháng từ 2/12, thu ngày 1"}, tok)
+    assert st == 200 and [n["loai"] for n in r["ban_nhap"]] == ["cap_nhat_phong", "hop_dong"]
+    nhap_hd = r["ban_nhap"][1]
+    assert nhap_hd["phu_thuoc"] == [r["ban_nhap"][0]["id"]]
+    _, p = call(app, "GET", f"/api/phien/{r['phien']}", token=tok)
+    assert p["tin"][-1]["hop_dong"] == [nhap_hd["id"]]  # thẻ "Xem hợp đồng" khi mở lại cuộc trò chuyện
+    call(app, "POST", f"/api/nhap/{nhap_hd['id']}/duyet", {}, tok)
+    _, s = call(app, "GET", "/api/state", token=tok)
+    [h] = s["hop_dong"]
+    assert h["id"] == nhap_hd["id"] and h["ten_nguoi_thue"] == "Nguyễn Văn Hoa" and h["ngay_thu_tien"] == 1

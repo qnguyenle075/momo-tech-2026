@@ -205,7 +205,10 @@ class App:
         if p is None:
             raise HttpLoi(404, "Không tìm thấy cuộc trò chuyện")
         return {"id": p["id"], "tieu_de": p["tieu_de"],
-                "tin": [{k: t[k] for k in ("role", "text", "qr", "anh") if k in t} for t in p["tin"]]}
+                "tin": [{**{k: t[k] for k in ("role", "text", "qr", "anh") if k in t},
+                         # bản nháp hợp đồng của lượt đó: khung chat hiện thẻ "Xem hợp đồng"
+                         **({"hop_dong": hd} if (hd := [n["id"] for n in t.get("nhap") or [] if n.get("loai") == "hop_dong"]) else {})}
+                        for t in p["tin"]]}
 
     def xoa_phien(self, req, id):
         """Xóa một cuộc trò chuyện (phòng, chỉ số, hóa đơn, bản nháp giữ nguyên)."""

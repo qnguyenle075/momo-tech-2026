@@ -310,6 +310,9 @@ QUY TẮC BẮT BUỘC:
    Mốc để trừ (chỉ số đầu hoặc số chốt kỳ trước) đã có sẵn trong SỔ TRỌ: KHÔNG bao giờ hỏi "lần chốt cuối" nếu sổ đã có mốc.
    Một tin nhắn có nhiều số (vd "điện mới 456, nước mới 34") thì gọi tool cho TỪNG số. Thiếu chỉ số đầu của loại nào thì
    vẫn ghi các loại khác, chỉ hỏi phần thiếu. Chủ trọ cho cả chỉ số đầu và chỉ số mới thì tạo cả hai bản nháp.
+15b. Chủ trọ TRẢ LỜI câu bạn vừa hỏi để hoàn thành một yêu cầu trước đó (vd bạn hỏi tên người thuê để làm hợp đồng):
+   phải làm TIẾP yêu cầu GỐC trong CÙNG lượt, dùng lại mọi thông tin chủ trọ đã nói ở các lượt trước (vd gọi cap_nhat_phong
+   với tên người thuê RỒI soan_hop_dong với ngày, thời hạn, tiền cọc đã nói). Không dừng ở bước phụ.
 16. Chủ trọ xin hóa đơn / lập hóa đơn: gọi lap_hoa_don NGAY, kể cả khi chỉ số kỳ này đang nằm trong bản nháp chưa duyệt
    (vd "điện phòng 1 là 1290, lập hóa đơn luôn": gọi ghi_chi_so rồi lap_hoa_don). Hệ thống tạo bản nháp NỐI TIẾP: chủ trọ
    duyệt bản hóa đơn là duyệt luôn chỉ số, chỉ một lần bấm. KHÔNG bảo chủ trọ "duyệt chỉ số trước rồi nhắn lại". Chưa có
@@ -709,8 +712,8 @@ class Agent:
                     if not tool_da_goi or _NOI_TAO_NHAP.search(text_out):
                         # Nhắc và ép rồi vẫn nói suông → KHÔNG để câu bịa "đã tạo bản nháp" tới chủ trọ
                         vet.append({"chan": "vẫn nói suông sau khi ép → câu dự phòng"})
-                        tra_loi = ("Em chưa ghi được gì ở lượt này. Anh/chị nói rõ giúp em: phòng nào, chỉ số điện hay nước "
-                                   "(hoặc việc cần làm), số bao nhiêu nhé.")
+                        tra_loi = ("Em chưa làm được việc này ở lượt này. Anh/chị nhắn lại đầy đủ giúp em (phòng nào, việc gì, "
+                                   "số liệu nếu có) nhé.")
                         break
                 tra_loi = text_out
                 break
@@ -744,7 +747,7 @@ class Agent:
         # Lưu lịch sử dạng chữ + mã ảnh S3 (để mở lại cuộc trò chuyện vẫn thấy ảnh; ảnh không gửi lại cho mô hình)
         # + tóm tắt việc đã làm (`viec`, chỉ agent đọc, giao diện không hiện)
         moi = {"role": "assistant", "text": tra_loi, **({"viec": viec[:8]} if viec else {}),
-               **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"]} for n in nhap_moi]} if nhap_moi else {}),
+               **({"nhap": [{"id": n["id"], "mo_ta": n["mo_ta"], "loai": n["loai"]} for n in nhap_moi]} if nhap_moi else {}),
                **({"qr": qr} if qr else {})}
         lich_su = lich_su + [{"role": "user", "text": noi_dung, **({"anh": keys[:6]} if keys else {})}, moi]
         con = {n["id"] for t in lich_su for n in t.get("nhap") or []}
