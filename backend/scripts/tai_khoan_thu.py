@@ -2,7 +2,10 @@
 Tạo hoặc làm mới tài khoản thử nghiệm (cho giám khảo / để test). Chạy trong AWS CloudShell:
 
     cd ~/momo-tech-2026/backend
-    TABLE_NAME=phongtro-data python3 scripts/tai_khoan_thu.py --ten giamkhao1 --kich-ban co_du_lieu
+    TABLE_NAME=phongtro-data python3 scripts/tai_khoan_thu.py --ten giamkhao1 --kich-ban day_du
+
+Kịch bản: `day_du` (nhà trọ đang chạy, đủ dữ liệu để thử mọi chức năng, nên dùng cho giám khảo),
+`co_du_lieu` (6 phòng, 2 kỳ), `trong` (nhà trọ trống).
 
 - Tên chưa có: tạo tài khoản, điền dữ liệu theo kịch bản, in mật khẩu (CHỈ in một lần).
 - Tên đã có: xóa sạch dữ liệu nhà trọ rồi điền lại theo kịch bản, mật khẩu giữ nguyên.

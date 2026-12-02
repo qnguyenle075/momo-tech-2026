@@ -2,7 +2,7 @@
 Tài khoản thử nghiệm do đội tạo (script `scripts/tai_khoan_thu.py`), toàn bộ là dữ liệu giả.
 - Mỗi kịch bản trong `KICH_BAN` điền dữ liệu ban đầu cho một nhà trọ:
   `trong` (nhà trọ trống) và `co_du_lieu` (6 phòng, 2 kỳ trước đã có chỉ số và hóa đơn,
-  P2 còn nợ, P5 trả thiếu; kỳ hiện tại CHƯA có chỉ số).
+  P2 còn nợ, P5 trả thiếu; kỳ hiện tại CHƯA có chỉ số) và `day_du` (8 phòng, 4 kỳ, đủ mọi chức năng: xem `_day_du`).
 - `tao_tai_khoan_thu`: tạo tài khoản mới, hoặc xóa sạch dữ liệu rồi điền lại (giữ `ct` và mật khẩu).
 - Profile có cờ `thu_nghiem`: chỉ cờ này mới bật nút giả lập tiền về.
 - `tao_giao_dich_gia_lap`: dựng giao dịch "tiền về" giả cho nút giả lập (thay cho webhook SePay).
@@ -92,7 +92,116 @@ def _co_du_lieu(svc: Service, ct: str) -> None:
             })
 
 
-KICH_BAN: dict[str, Callable[[Service, str], None]] = {"trong": _trong, "co_du_lieu": _co_du_lieu}
+def _day_du(svc: Service, ct: str) -> None:
+    """Nhà trọ "đang chạy thật" để thử MỌI chức năng (toàn bộ dữ liệu giả):
+    - 8 phòng: P1–P7 có người; P8 trống (người cũ đã trả phòng, còn trong sổ thu) để thử thêm người mới + hợp đồng.
+    - 4 kỳ trước có chỉ số, hóa đơn, đã thu (tiền mặt, biên lai, qua trợ lý), ngày nhận rải theo từng tháng → Sổ thu có
+      biểu đồ. Kỳ trước: P2 chưa trả, P5 trả thiếu; P3 có khoản trừ sửa vòi nước.
+    - Kỳ này: P1, P6, P7 đã chốt số; P1, P6 đã lập hóa đơn (P1 đã thu tiền mặt), P7 chưa lập; P4 có hóa đơn riêng.
+      P2/P3/P4 chưa chốt số: kỳ trước khớp ảnh đồng hồ mẫu (12180/11630/10020) để thử gửi ảnh.
+    - Hợp đồng đã duyệt cho P1, P3, P6; thông tin chủ trọ có sẵn. 2 bản nháp chờ duyệt kèm một cuộc trò chuyện mẫu."""
+    from datetime import datetime
+
+    from . import phien
+
+    _profile(svc, ct, "day_du", "Nhà trọ Hoa Mai (thử nghiệm)", dict(BANG_GIA))
+    svc.cai_chu_tro(ct, {"ho_ten": "Nguyễn Văn Hòa", "ngay_sinh": "15/03/1975", "cccd": "079000000001",
+                         "ngay_cap": "10/05/2021", "noi_cap": "Cục Cảnh sát QLHC về TTXH",
+                         "dia_chi": "12 Đường Số 3, Phường 7, Quận 3, TP. Hồ Chí Minh", "sdt": "0900000099",
+                         "dia_chi_nha_tro": "45 Hẻm 12, Đường Số 8, Phường Linh Trung, TP. Thủ Đức"})
+    gio_that = svc.now
+    tz = gio_that().tzinfo
+    k_nay = svc.ky_hien_tai()
+    ky_cu = [k_nay]
+    for _ in range(4):
+        ky_cu.insert(0, K.ky_truoc(ky_cu[0]))
+    k4, k3, k2, k1 = ky_cu[:4]
+
+    nguoi = NGUOI_THUE + [("Hoàng Thị Giang", "0900000007", 1), ("Bùi Văn Hùng", "0900000008", 2)]
+    so_xe = SO_XE + [1, 2]
+    # Điện dùng mỗi kỳ (k4, k3, k2, k1); kỳ cuối của P2/P3/P4 giữ đúng như kịch bản co_du_lieu (khớp ảnh mẫu)
+    dung = [[92, 98, 95, 102], [55, 61, 60, 58], [140, 155, 150, 162], [80, 85, 88, 91],
+            [42, 50, 45, 47], [110, 125, 120, 118], [65, 70, 72, 68], [90, 96, 101, 0]]
+    cuoi_k1 = {2: 12180, 3: 11630, 4: 10020}
+    for i, ((ten, sdt, n), xe) in enumerate(zip(nguoi, so_xe), start=1):
+        dau = cuoi_k1[i] - sum(dung[i - 1]) if i in cuoi_k1 else [1012, 0, 0, 0, 450, 1730, 3300, 5120][i - 1]
+        svc.luu_phong(ct, {"ma": f"P{i}", "so_nguoi": n, "ten_nguoi_thue": ten, "sdt": sdt,
+                           "gia_phong": 2_800_000 if i == 3 else None, "chi_so_dau": {"dien": dau, "nuoc": 0},
+                           "so_luong_phi": {"Gửi xe": xe}})
+        so = dau
+        for ky, d in zip((k4, k3, k2, k1), dung[i - 1]):
+            if i == 8 and ky == k1:
+                break  # P8 dọn đi trước kỳ k1
+            so += d
+            svc.s.put(f"CT#{ct}", f"CHISO#{ky}#P{i}#dien", {"ky": ky, "ma": f"P{i}", "loai": "dien", "gia_tri": so})
+    svc._xoa_cache(ct)
+
+    def thu(ky: str, phong: str, bot: int | None, nguon: str, ngay: int, gio: int) -> None:
+        """Ghi thu (đủ, hoặc bớt `bot` đồng) với đồng hồ lùi về ngày nhận thật (đầu tháng sau kỳ) để sổ thu có ngày đúng."""
+        nam, thang = map(int, K.ky_sau(ky).split("-"))
+        svc.now = lambda: datetime(nam, thang, ngay, gio, 15, tzinfo=tz)
+        try:
+            hd = svc.hoa_don(ct, ky, phong)
+            svc.ghi_thu(ct, hd["ma_hd"], hd["tong"] + (bot or 0), nguon=nguon)
+        finally:
+            svc.now = gio_that
+
+    nguon_phong = {1: "bien_lai", 2: "tien_mat", 3: "bien_lai", 4: "tro_ly", 5: "tien_mat", 6: "bien_lai",
+                   7: "tien_mat", 8: "tro_ly"}
+    # 3 kỳ đầu: cả 8 phòng, thu đủ
+    for j, ky in enumerate((k4, k3, k2)):
+        for i in range(1, 9):
+            svc._luu_hoa_don(ct, ky, f"P{i}")
+            thu(ky, f"P{i}", None, nguon_phong[i], 2 + (i + j) % 7, 8 + i)
+    # P8 trả phòng (đã trả đủ): xóa người thuê và hóa đơn, giữ chỉ số; sổ thu vẫn còn các khoản của P8
+    svc.duyet_nhap(ct, svc.de_xuat_cap_nhat_phong(ct, "P8", {"tra_phong": True})["id"])
+    # Kỳ trước: P3 trừ 200k sửa vòi; P2 chưa trả; P5 trả thiếu
+    svc.duyet_nhap(ct, svc.de_xuat_dieu_chinh(ct, "P3", "Trừ tiền sửa vòi nước (chủ trọ chịu)", -200_000, ky=k1)["id"])
+    for i in range(1, 8):
+        svc._luu_hoa_don(ct, k1, f"P{i}")
+        if i == 2:
+            continue
+        thu(k1, f"P{i}", -500_000 if i == 5 else None, nguon_phong[i], 3 + i % 5, 9 + i)
+
+    # Kỳ này: P1, P6, P7 đã chốt số
+    for i in (1, 6, 7):
+        so = svc.s.get(f"CT#{ct}", f"CHISO#{k1}#P{i}#dien")["gia_tri"] + {1: 98, 6: 121, 7: 66}[i]
+        svc.s.put(f"CT#{ct}", f"CHISO#{k_nay}#P{i}#dien", {"ky": k_nay, "ma": f"P{i}", "loai": "dien", "gia_tri": so})
+    svc._xoa_cache(ct)
+    # Cuộc trò chuyện 1: lập hóa đơn P1, P6 (đã duyệt, có thẻ QR); P1 đã thu tiền mặt
+    nhap_hd = svc.de_xuat_lap_hoa_don(ct, None, ["P1", "P6"])
+    kq = svc.duyet_nhap(ct, nhap_hd["id"])
+    svc.ghi_thu(ct, svc.hoa_don(ct, k_nay, "P1")["ma_hd"], svc.hoa_don(ct, k_nay, "P1")["tong"], nguon="tien_mat")
+    luc = svc.now().isoformat()
+    p1 = phien.moi("Lập hóa đơn phòng 1 và phòng 6", luc)
+    p1["tin"] = [
+        {"role": "user", "text": "lập hóa đơn phòng 1 và phòng 6"},
+        {"role": "assistant", "text": f"Em đã soạn bản nháp: {nhap_hd['mo_ta']}. Anh/chị kiểm tra rồi bấm Duyệt nhé.",
+         "nhap": [{"id": nhap_hd["id"], "mo_ta": nhap_hd["mo_ta"], "loai": "lap_hoa_don"}],
+         "qr": kq.get("hoa_don") or []},
+        {"role": "user", "text": "phòng 1 đã trả đủ tiền mặt rồi"},
+        {"role": "assistant", "text": "Dạ, em đã ghi phòng 1 đã thu đủ tiền mặt kỳ này."},
+    ]
+    phien.luu(svc.s, ct, p1)
+    # Hóa đơn riêng P4
+    svc.duyet_nhap(ct, svc.de_xuat_hoa_don_rieng(ct, "P4", "Sửa khóa cửa", 150_000)["id"])
+    # Hợp đồng đã duyệt cho P1, P3, P6 (bắt đầu từ kỳ đầu tiên)
+    for ma, coc in (("P1", 2_500_000), ("P3", 5_600_000), ("P6", 2_500_000)):
+        svc.duyet_nhap(ct, svc.de_xuat_hop_dong(ct, ma, f"{k4}-01", 12, coc, 5)["id"])
+    # Cuộc trò chuyện 2: hai bản nháp còn chờ duyệt (thử duyệt ngay trong chat hoặc ở trang Chờ duyệt)
+    so_p5 = svc.s.get(f"CT#{ct}", f"CHISO#{k1}#P5#dien")["gia_tri"] + 49
+    n1 = svc.de_xuat_chi_so(ct, "P5", "dien", so_p5)
+    n2 = svc.de_xuat_dieu_chinh(ct, "P6", "Thay bóng đèn hành lang", 50_000)
+    p2 = phien.moi("Chỉ số phòng 5, cộng tiền phòng 6", svc.now().isoformat())
+    p2["tin"] = [
+        {"role": "user", "text": f"điện phòng 5 là {so_p5}, phòng 6 cộng 50k thay bóng đèn hành lang"},
+        {"role": "assistant", "text": "Em đã soạn 2 bản nháp, anh/chị duyệt ngay bên dưới hoặc ở trang Chờ duyệt nhé.",
+         "nhap": [{"id": n["id"], "mo_ta": n["mo_ta"], "loai": n["loai"]} for n in (n1, n2)]},
+    ]
+    phien.luu(svc.s, ct, p2)
+
+
+KICH_BAN: dict[str, Callable[[Service, str], None]] = {"trong": _trong, "co_du_lieu": _co_du_lieu, "day_du": _day_du}
 
 
 def _kiem_tra_kich_ban(kich_ban: str) -> None:

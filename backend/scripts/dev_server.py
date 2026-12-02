@@ -98,7 +98,7 @@ class FilesLocal:
 
 store = MemoryStore()
 app = App(store, AI(store, client=AIGiaLocal()), files_mod=FilesLocal())
-for _ten, _kb in (("thu_du_lieu", "co_du_lieu"), ("thu_trong", "trong")):
+for _ten, _kb in (("thu_du_lieu", "co_du_lieu"), ("thu_day_du", "day_du"), ("thu_trong", "trong")):
     _r = tao_tai_khoan_thu(app.svc, _ten, _kb)
     print(f"Tài khoản thử nghiệm: {_ten} / {_r['mat_khau']}  ({_kb})")
 

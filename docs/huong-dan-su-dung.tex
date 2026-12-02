@@ -1,0 +1,210 @@
+\documentclass[10pt,a4paper]{article}
+
+% ====================== KHỔ GIẤY ======================
+
+\usepackage[top=1.1cm, bottom=1.0cm, left=1.3cm, right=1.3cm]{geometry}
+
+% ====================== TIẾNG VIỆT ======================
+
+\usepackage{iftex}
+
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+\else
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+\fi
+
+% ====================== ĐỊNH DẠNG ======================
+
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+
+% Màu theo giao diện Trọ Nhàn (mực nâu đen, giấy kem, san hô).
+\definecolor{muc}{HTML}{211B18}
+\definecolor{muc2}{HTML}{57534E}
+\definecolor{giay}{HTML}{F6F2EE}
+\definecolor{giay2}{HTML}{ECE5DF}
+\definecolor{sanho}{HTML}{E8836F}
+\definecolor{sanhodam}{HTML}{B4432F}
+
+\usepackage[unicode, colorlinks=true, urlcolor=muc, linkcolor=muc]{hyperref}
+\hypersetup{
+  pdftitle={Trọ Nhàn - Hướng dẫn sử dụng},
+  pdfauthor={Apple Meo Meo},
+  pdfsubject={Hướng dẫn sử dụng sản phẩm Trọ Nhàn}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{3em}
+\setlist[enumerate]{leftmargin=1.3em, label={\color{sanhodam}\bfseries\arabic*.}, itemsep=1.5pt, topsep=1pt, parsep=0pt, partopsep=0pt}
+\setlist[itemize]{leftmargin=1.1em, label={\color{sanhodam}--}, itemsep=1pt, topsep=1pt, parsep=0pt, partopsep=0pt}
+
+% Câu nhắn mẫu
+\newcommand{\nhan}[1]{{\itshape``#1''}}
+
+% Tiêu đề phần
+\newcommand{\phan}[1]{%
+  \par\vspace{4pt}%
+  {\large\bfseries\color{muc}#1}\par\vspace{2pt}%
+}
+
+% Thẻ giấy kem
+\newtcolorbox{theGiay}[1][]{enhanced, colback=giay, colframe=giay2, boxrule=0.5pt, arc=3pt,
+  left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small\raggedright, #1}
+
+% Thẻ một bước (số san hô lớn)
+\newtcolorbox{buoc}[2]{enhanced, colback=giay, colframe=giay2, boxrule=0.5pt, arc=3pt,
+  left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small\raggedright, equal height group=buoc,
+  title={{\Huge\bfseries\color{sanho}#1}\hspace{5pt}{\normalsize\bfseries\color{muc}#2}},
+  coltitle=muc, colbacktitle=giay, attach title to upper, after title={\par\vspace{3pt}}}
+
+% Bong bóng chat: chủ trọ nhắn (phải) và Trọ Nhàn làm (trái)
+\newcommand{\chuTro}[1]{%
+  \hfill\colorbox{muc}{\parbox{0.86\linewidth}{\raggedleft\color{white}\small #1}}\par\vspace{2pt}}
+\newcommand{\troNhan}[1]{%
+  \colorbox{white}{\parbox{0.86\linewidth}{\raggedright\color{muc}\small #1}}\par\vspace{4pt}}
+
+% Điền thông tin dùng thử tại đây.
+\newcommand{\taikhoan}{[điền tài khoản]}
+\newcommand{\matkhau}{[điền mật khẩu]}
+
+\begin{document}
+
+% ====================== DẢI TIÊU ĐỀ ======================
+
+\begin{tcolorbox}[enhanced, colback=muc, colframe=muc, arc=4pt, left=12pt, right=12pt, top=10pt, bottom=10pt]
+\begin{minipage}[c]{0.60\linewidth}
+  {\color{sanho}\small\bfseries Hướng dẫn sử dụng}\par\vspace{1pt}
+  {\fontsize{26}{28}\selectfont\bfseries\color{white} Trọ Nhàn}\par\vspace{3pt}
+  {\color{giay}\normalsize Chụp tấm ảnh công tơ, nhắn một câu.\\ Hóa đơn có mã QR, sẵn sàng gửi người thuê.}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.36\linewidth}
+  \raggedleft\color{giay}\small
+  \href{https://tronhan.vercel.app}{\color{white}\bfseries\large tronhan.vercel.app}\par\vspace{4pt}
+  Dùng thử: \textbf{\color{white}\taikhoan{}}\par
+  Mật khẩu: \textbf{\color{white}\matkhau{}}\par\vspace{4pt}
+  {\color{sanho}\footnotesize Đội Apple Meo Meo\ \mbox{MoMo Tech Contest 2026}}
+\end{minipage}
+\end{tcolorbox}
+
+Cuối tháng của chủ trọ là đi từng phòng ghi số điện, bấm máy tính, nhắn từng người rồi dò sao kê. Trọ Nhàn gom
+tất cả vào một khung chat: bạn nhắn như nhắn cho người phụ việc, trợ lý soạn sẵn, phần mềm tính tiền đến từng
+đồng, và \textbf{không có gì thay đổi cho tới khi bạn bấm Duyệt}.
+
+% ====================== BỐN BƯỚC ======================
+
+\phan{Một tháng thu tiền, bốn bước}
+
+\begin{tcbraster}[raster columns=4, raster equal height=rows, raster column skip=6pt]
+\begin{buoc}{1}{Chụp số}
+Gửi ảnh công tơ kèm tên phòng. Mỗi ảnh được đọc \textbf{hai lần} để đối chiếu; mờ thì trợ lý xin chụp lại,
+không đoán.\par\vspace{2pt}
+\nhan{phòng 1} + ảnh\\ \nhan{điện phòng 2 là 1530}
+\end{buoc}
+\begin{buoc}{2}{Lập hóa đơn}
+Tiền điện, nước, phí, làm tròn: phần mềm tính theo bảng giá. Bạn xem tổng từng phòng rồi duyệt.\par\vspace{2pt}
+\nhan{lập hóa đơn tháng này}\\ \nhan{phòng 3 trừ 200k}
+\end{buoc}
+\begin{buoc}{3}{Gửi và thu}
+Mỗi hóa đơn có mã VietQR. Bấm \textbf{Gửi cho người thuê} để chép link dán vào Zalo. Tiền mặt thì báo một
+câu.\par\vspace{2pt}
+\nhan{phòng 3 đã trả đủ}
+\end{buoc}
+\begin{buoc}{4}{Xem sổ}
+\textbf{Tổng quan} cho biết còn ai nợ, việc gì chưa xong. \textbf{Sổ thu} ghi mọi đồng đã nhận, lọc theo ngày,
+có biểu đồ.\par\vspace{2pt}
+\nhan{ai còn nợ tiền vậy?}
+\end{buoc}
+\end{tcbraster}
+
+% ====================== HAI CỘT ======================
+
+\vspace{2pt}
+\begin{minipage}[t]{0.485\linewidth}
+\phan{Nhắn như nói chuyện}
+\begin{tcolorbox}[enhanced, colback=giay2, colframe=giay2, arc=3pt, left=6pt, right=6pt, top=6pt, bottom=2pt]
+\chuTro{điện phòng 2 là 1530, lập hóa đơn phòng 2 luôn}
+\troNhan{Soạn 2 bản nháp nối nhau: chỉ số rồi hóa đơn. Bấm \textbf{Duyệt} một lần là xong cả hai, mã QR hiện
+ngay dưới tin.}
+\chuTro{hóa đơn 150k sửa khóa cho phòng 1}
+\troNhan{Soạn \textbf{hóa đơn riêng} 150.000đ, có mã QR riêng.}
+\chuTro{hợp đồng phòng 4 từ 5/12, 1 năm, cọc 3tr}
+\troNhan{Soạn hợp đồng theo mẫu, giá lấy từ bảng giá. \textbf{Xem trước}, duyệt, in A4 để hai bên ký tay.}
+\end{tcolorbox}
+{\footnotesize\color{muc2} Thiếu thông tin thì trợ lý hỏi lại đúng phần còn thiếu, không tự điền. Ghi nhầm
+\textit{đã thu}? Nhắn \nhan{phòng 1 chưa trả, ghi nhầm}.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\phan{Ngày đầu tiên}
+\begin{theGiay}
+Đăng ký tài khoản, rồi vào \textbf{Trợ lý} kể về nhà trọ của bạn:
+\begin{enumerate}
+  \item \nhan{6 phòng, tiền phòng 2tr5, điện 3k5, nước 100k một người, wifi 50k mỗi phòng}
+  \item \nhan{phòng 1 anh An, 2 người, 2 xe; phòng 2 chị Bình, 1 người}
+  \item \nhan{chỉ số điện đầu: phòng 1 là 1200, phòng 2 là 985}
+  \item Vào \textbf{Cài đặt}: nhập tài khoản nhận tiền (để tạo mã QR) và thông tin chủ trọ in trên hợp đồng.
+\end{enumerate}
+\end{theGiay}
+
+\phan{Người thuê làm gì?}
+\begin{theGiay}
+Không cần cài app hay tài khoản. Mở link bạn gửi là thấy:
+\begin{itemize}
+  \item từng khoản tiền, chỉ số điện nước, tổng còn phải trả;
+  \item mã VietQR quét bằng app ngân hàng, số tiền và nội dung điền sẵn;
+  \item nút \textbf{Tôi đã chuyển khoản, gửi biên lai}: Trọ Nhàn đối chiếu số tiền, mã hóa đơn, tài khoản
+        nhận; bạn xem app ngân hàng rồi duyệt.
+\end{itemize}
+\end{theGiay}
+\end{minipage}
+
+% ====================== DUYỆT ======================
+
+\phan{Duyệt ở đâu cũng được}
+\begin{tcbraster}[raster columns=2, raster equal height=rows, raster column skip=8pt]
+\begin{theGiay}
+\textbf{Ngay trong chat:} bản nháp hiện dưới câu trả lời với nút \textbf{Duyệt} và \textbf{Bỏ}; mở lại cuộc trò
+chuyện vẫn thấy mã QR.
+\end{theGiay}
+\begin{theGiay}
+\textbf{Trang Chờ duyệt:} xem ảnh gốc, dải số phóng to, cảnh báo (điện cao bất thường, biên lai lệch tiền),
+rồi \textbf{Duyệt tất cả}.
+\end{theGiay}
+\end{tcbraster}
+
+% ====================== BA ĐIỀU ======================
+
+\phan{Ba điều Trọ Nhàn không bao giờ làm}
+\begin{tcbraster}[raster columns=3, raster equal height=rows, raster column skip=6pt]
+\begin{tcolorbox}[enhanced, colback=white, colframe=sanho, boxrule=0.8pt, arc=3pt, left=7pt, right=7pt,
+  top=5pt, bottom=5pt, fontupper=\small]
+{\bfseries\color{sanhodam} Không tự thay đổi sổ.}\par
+AI chỉ soạn bản nháp. Chỉ khi bạn bấm Duyệt thì dữ liệu mới đổi; sai thì bấm Bỏ và nhắn lại.
+\end{tcolorbox}
+\begin{tcolorbox}[enhanced, colback=white, colframe=sanho, boxrule=0.8pt, arc=3pt, left=7pt, right=7pt,
+  top=5pt, bottom=5pt, fontupper=\small]
+{\bfseries\color{sanhodam} Không để AI tính tiền.}\par
+Mọi con số trên hóa đơn do phần mềm tính theo bảng giá của bạn, cộng trừ đến từng đồng.
+\end{tcolorbox}
+\begin{tcolorbox}[enhanced, colback=white, colframe=sanho, boxrule=0.8pt, arc=3pt, left=7pt, right=7pt,
+  top=5pt, bottom=5pt, fontupper=\small]
+{\bfseries\color{sanhodam} Không đoán, không lộ.}\par
+Ảnh chưa chắc thì hỏi lại. Số điện thoại người thuê và CCCD của bạn không bao giờ gửi cho AI.
+\end{tcolorbox}
+\end{tcbraster}
+
+\vfill
+{\color{giay2}\hrule height 0.6pt}\vspace{3pt}
+{\footnotesize\color{muc2} Mẹo: ngày 1 đến 15 vẫn thu kỳ tháng trước; trợ lý lặp câu sai thì mở
+\textbf{Cuộc trò chuyện mới}.\hfill}\par
+{\small\bfseries\color{sanhodam}\hfill AI đề xuất, phần mềm tính tiền, chủ trọ quyết định.}
+
+\end{document}

@@ -153,7 +153,7 @@ export default function ChatPanel({
   const [anh, setAnh] = useState<{ file: File; xem: string }[]>([]);
   const [dangGui, setDangGui] = useState(false);
   const [dangDocAnh, setDangDocAnh] = useState(false);
-  const coAnhMau = state.nha_tro.kich_ban === "co_du_lieu";
+  const coAnhMau = state.nha_tro.kich_ban === "co_du_lieu" || state.nha_tro.kich_ban === "day_du";
 
   async function dungAnhMau(m: (typeof ANH_MAU)[number]) {
     const blob = await (await fetch(m.src)).blob();

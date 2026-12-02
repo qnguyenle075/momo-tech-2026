@@ -1,0 +1,219 @@
+\documentclass[9pt,a4paper]{extarticle}
+
+% ====================== KHỔ GIẤY ======================
+
+\usepackage[top=0.9cm, bottom=0.8cm, left=1.2cm, right=1.2cm]{geometry}
+
+% ====================== TIẾNG VIỆT ======================
+
+\usepackage{iftex}
+
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+\else
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+\fi
+
+% ====================== ĐỊNH DẠNG ======================
+
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{multicol}
+
+% Màu theo giao diện Trọ Nhàn.
+\definecolor{muc}{HTML}{211B18}
+\definecolor{muc2}{HTML}{57534E}
+\definecolor{giay}{HTML}{F3EEE9}
+\definecolor{sanhodam}{HTML}{B4432F}
+
+\usepackage[unicode, colorlinks=true, urlcolor=muc, linkcolor=muc]{hyperref}
+\hypersetup{
+  pdftitle={Trọ Nhàn - Hướng dẫn sử dụng chi tiết},
+  pdfauthor={Apple Meo Meo},
+  pdfsubject={Hướng dẫn sử dụng sản phẩm Trọ Nhàn}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1.5pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\columnsep}{14pt}
+\setlength{\columnseprule}{0.3pt}
+\renewcommand{\columnseprulecolor}{\color{giay}}
+
+\setlist[enumerate]{leftmargin=1.25em, label={\bfseries\arabic*.}, itemsep=0.8pt, topsep=0.8pt, parsep=0pt, partopsep=0pt}
+\setlist[itemize]{leftmargin=1.0em, label=--, itemsep=0.5pt, topsep=0.5pt, parsep=0pt, partopsep=0pt}
+
+% Mục lớn: số + tên, gạch dưới
+\newcommand{\muc}[2]{%
+  \par\vspace{4pt}%
+  {\bfseries\color{sanhodam}#1\enspace}{\bfseries\color{muc}\large #2}\par
+  \vspace{-1pt}{\color{giay}\hrule height 0.6pt}\vspace{2pt}%
+}
+% Mục con
+\newcommand{\con}[1]{\par\vspace{1.5pt}{\bfseries\color{muc}#1}\par}
+% Câu nhắn mẫu
+\newcommand{\nhan}[1]{{\itshape``#1''}}
+% Tên nút / tên mục trên giao diện
+\newcommand{\nut}[1]{\textbf{#1}}
+% Ô lưu ý
+\newcommand{\luuy}[1]{\par\vspace{1pt}\colorbox{giay}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{Lưu ý:} #1}}\par\vspace{1pt}}
+
+% Điền thông tin dùng thử tại đây.
+\newcommand{\taikhoan}{[điền tài khoản]}
+\newcommand{\matkhau}{[điền mật khẩu]}
+
+\begin{document}
+
+% ====================== TIÊU ĐỀ ======================
+
+{\LARGE\bfseries\color{muc} TRỌ NHÀN --- HƯỚNG DẪN SỬ DỤNG CHI TIẾT}\hfill
+{\small\color{muc2} Đội Apple Meo Meo, MoMo Tech Contest 2026}\par
+\vspace{2pt}{\color{muc}\hrule height 0.8pt}\vspace{3pt}
+
+{\small
+\textbf{Đường dẫn:} \href{https://tronhan.vercel.app}{\texttt{https://tronhan.vercel.app}} \quad
+\textbf{Tài khoản dùng thử:} \taikhoan{} \quad \textbf{Mật khẩu:} \matkhau{} \quad
+(nhà trọ mẫu 6 phòng, dữ liệu giả). \textbf{Quy tắc chung:} mọi việc Trợ lý làm đều là \textbf{bản nháp}; dữ liệu
+chỉ thay đổi khi bạn bấm \nut{Duyệt}. Tiền do phần mềm tính theo bảng giá, không do AI.\par}
+
+\begin{multicols}{2}
+
+% ====================== 1 ======================
+
+\muc{1}{Đăng nhập và giao diện}
+\begin{enumerate}
+  \item Mở đường dẫn, chọn \nut{Đăng nhập} (đã có tài khoản) hoặc \nut{Đăng ký} (nhập tên đăng nhập, mật khẩu hai
+        lần). Tài khoản mới là một nhà trọ trống.
+  \item Thanh điều hướng: bên trái trên máy tính; dưới đáy trên điện thoại (\nut{Tổng quan}, \nut{Trợ lý},
+        \nut{Duyệt}, \nut{Hóa đơn}, các mục khác trong \nut{Thêm}).
+\end{enumerate}
+
+% ====================== 2 ======================
+
+\muc{2}{Thiết lập nhà trọ (làm một lần)}
+\begin{enumerate}
+  \item Vào \nut{Trợ lý}, nhắn số phòng và bảng giá: \nhan{6 phòng, tiền phòng 2tr5, điện 3k5 một số, nước 100k
+        một người, wifi 50k mỗi phòng, gửi xe 100k một chiếc}. Nước tính theo khối thì ghi \nhan{nước 15k một khối}.
+  \item Thêm người thuê: \nhan{phòng 1 anh An, 0900000001, 2 người, 2 xe}. Phòng giá riêng: \nhan{phòng 3 giá 2tr8}.
+  \item Nhập chỉ số đầu (số trên đồng hồ lúc bắt đầu dùng): \nhan{chỉ số điện đầu phòng 1 là 1200}.
+  \item Duyệt các bản nháp (mục 4).
+  \item Vào \nut{Cài đặt} $\rightarrow$ \nut{Tài khoản nhận tiền}: chọn ngân hàng, nhập số tài khoản, tên chủ
+        tài khoản. Thiếu bước này thì hóa đơn không có mã VietQR.
+  \item \nut{Cài đặt} $\rightarrow$ \nut{Thông tin chủ trọ}: họ tên, CCCD, địa chỉ\ldots{} để in lên hợp đồng
+        (không gửi cho AI). Bấm \nut{Lưu thông tin}.
+\end{enumerate}
+
+% ====================== 3 ======================
+
+\muc{3}{Ghi chỉ số điện nước}
+\con{Kỳ thu}
+Ngày 1--15 vẫn thu \textbf{kỳ tháng trước}, từ ngày 16 là kỳ tháng này (hiện ở thanh bên). Tháng khác thì
+nói rõ tháng.
+\con{Cách A: gửi ảnh công tơ}
+\begin{enumerate}
+  \item Chụp rõ dãy số, đủ sáng. Trong \nut{Trợ lý} bấm nút ảnh (hoặc dán Ctrl+V, kéo thả; tối đa 6 ảnh).
+  \item Ghi kèm tên phòng: \nhan{phòng 1}; nhiều ảnh: \nhan{ảnh 1 phòng 1, ảnh 2 phòng 2}. Gửi và chờ
+        10--20 giây (mỗi ảnh đọc hai lần để đối chiếu).
+  \item Trong bản nháp, so \textbf{dải số đã phóng to} với ảnh (\nut{Ảnh gốc} để xem đầy đủ) rồi duyệt.
+  \item Trợ lý báo \textit{chưa đọc chắc}: chụp lại gần hơn, hoặc nhắn thẳng con số.
+\end{enumerate}
+\con{Cách B: nhắn số}
+\nhan{điện phòng 1 là 1450}, \nhan{nước P2 là 318}, \nhan{điện phòng 3 2410, phòng 4 1876}.
+\luuy{số nhỏ hơn kỳ trước sẽ bị từ chối. Số không đổi hoặc dùng cao bất thường có cảnh báo vàng: kiểm tra lại
+trước khi duyệt.}
+
+% ====================== 4 ======================
+
+\muc{4}{Duyệt bản nháp}
+\begin{itemize}
+  \item \textbf{Trong chat:} dưới câu trả lời có khung \nut{Duyệt ngay tại đây}; bấm \nut{Duyệt} hoặc \nut{Bỏ}.
+        Xong, khung đổi thành dòng \textit{Đã duyệt} / \textit{Đã bỏ}.
+  \item \textbf{Trang Chờ duyệt:} mọi bản nháp đang chờ; đọc mô tả, cảnh báo (vàng: nên xem; đỏ: có lỗi), ảnh.
+        \nut{Duyệt tất cả} duyệt mọi bản không có lỗi.
+  \item \textbf{Bản nháp nối tiếp:} nhắn nhiều việc một lần (\nhan{điện phòng 2 là 1530, lập hóa đơn phòng 2})
+        tạo các bản nối nhau; duyệt bản cuối là duyệt cả chuỗi. \nut{Bỏ} một bản thì các bản nối sau cũng bị bỏ.
+\end{itemize}
+
+% ====================== 5 ======================
+
+\muc{5}{Lập hóa đơn}
+\begin{enumerate}
+  \item Nhắn \nhan{lập hóa đơn tháng này} (hoặc \nhan{lập hóa đơn phòng 2}). Bản nháp liệt kê tổng tiền từng
+        phòng; phòng thiếu chỉ số được báo rõ.
+  \item Thêm khoản vào hóa đơn: \nhan{phòng 3 trừ 200k tiền sửa vòi}, \nhan{phòng 1 cộng 50k làm chìa khóa}.
+  \item Khoản ngoài hóa đơn tháng: \nhan{tạo hóa đơn 150k sửa khóa cho phòng 1} (hóa đơn riêng, mã QR riêng).
+  \item Duyệt. Thẻ VietQR hiện ngay dưới tin (và ở trang Chờ duyệt) với \nut{Tải ảnh QR},
+        \nut{Gửi cho người thuê}, \nut{Trang người thuê}.
+\end{enumerate}
+
+% ====================== 6 ======================
+
+\muc{6}{Gửi hóa đơn và ghi nhận tiền}
+\con{Gửi}
+\nut{Hóa đơn} $\rightarrow$ chọn hóa đơn $\rightarrow$ \nut{Gửi cho người thuê}: link và lời nhắn được chép sẵn
+(điện thoại mở bảng chia sẻ). Dán vào Zalo/SMS; người thuê không cần tài khoản.
+\con{Người thuê chuyển khoản}
+\begin{enumerate}
+  \item Người thuê quét VietQR (số tiền, nội dung = mã hóa đơn đã điền sẵn), chuyển, rồi bấm
+        \nut{Tôi đã chuyển khoản, gửi biên lai} và chọn ảnh chụp màn hình giao dịch.
+  \item Hệ thống đối chiếu số tiền, mã hóa đơn, 4 số cuối tài khoản nhận, trạng thái thành công, dấu hiệu sửa ảnh,
+        rồi tạo bản nháp \nut{Biên lai người thuê gửi}.
+  \item Bạn \textbf{mở app ngân hàng xác nhận đã nhận tiền}, rồi bấm \nut{Duyệt}.
+\end{enumerate}
+\con{Tiền mặt, trả một phần, ghi nhầm}
+\begin{itemize}
+  \item Trong hóa đơn bấm \nut{Đã thu tiền mặt}, hoặc nhắn \nhan{phòng 3 đã trả đủ} / \nhan{P2 đưa 1tr}.
+  \item Ghi nhầm: bấm \nut{Hủy ghi thu} trong hóa đơn, hoặc nhắn \nhan{phòng 1 chưa trả, ghi nhầm}.
+\end{itemize}
+
+% ====================== 7 ======================
+
+\muc{7}{Hợp đồng thuê phòng}
+\begin{enumerate}
+  \item Phòng phải có người thuê; đã nhập \nut{Thông tin chủ trọ} ở \nut{Cài đặt} (để trống thì bản in có dòng
+        chấm).
+  \item Nhắn đủ ba thông tin: \nhan{hợp đồng phòng 2 từ 5/12, 1 năm, cọc 3tr} (có thể thêm \nhan{thu tiền trước
+        ngày 5}). Thiếu ngày bắt đầu, thời hạn hay tiền cọc thì Trợ lý hỏi lại.
+  \item Bấm \nut{Xem trước} trên thẻ hợp đồng, đọc lại, bấm \nut{Duyệt hợp đồng}.
+  \item Bấm \nut{Xem và in}, in khổ A4. Người thuê tự ghi CCCD, quê quán; hai bên ký tay.
+\end{enumerate}
+
+% ====================== 8 ======================
+
+\muc{8}{Phòng và người thuê}
+\begin{itemize}
+  \item Sửa thông tin: \nhan{phòng 2 thêm 1 người}, \nhan{phòng 5 có thêm 1 xe}, \nhan{đổi số điện thoại phòng 4}.
+  \item Trả phòng: \nut{Phòng} $\rightarrow$ chọn phòng $\rightarrow$ \nut{Trả phòng}, hoặc nhắn
+        \nhan{phòng 2 trả phòng}. Chỉ làm được khi \textbf{đã thu đủ tiền}. Sau khi duyệt: xóa người thuê và hóa đơn của
+        phòng, giữ chỉ số công tơ; \nut{Sổ thu} vẫn giữ.
+\end{itemize}
+
+% ====================== 9 ======================
+
+\muc{9}{Theo dõi}
+\nut{Tổng quan}: còn phải thu, đã thu, \textit{Việc cần làm}. \nut{Sổ thu}: mọi khoản đã nhận, lọc ngày, biểu
+đồ. Hỏi Trợ lý: \nhan{ai còn nợ tiền?}, \nhan{doanh thu tháng 11}.
+
+% ====================== 10 ======================
+
+\muc{10}{Xử lý tình huống}
+\begin{itemize}
+  \item \textbf{Bản nháp sai số, sai phòng:} bấm \nut{Bỏ}, nhắn lại rõ phòng nào, việc gì, số bao nhiêu.
+  \item \textbf{Trợ lý báo \textit{chưa làm được} hoặc lặp câu sai:} nhắn lại đầy đủ; vẫn vậy thì bấm
+        \nut{Cuộc trò chuyện mới}.
+  \item \textbf{Hóa đơn không có mã QR:} chưa cài \nut{Tài khoản nhận tiền} ở \nut{Cài đặt}.
+  \item \textbf{Không lập được hóa đơn một phòng:} phòng chưa có chỉ số kỳ này hoặc chỉ số đầu; ghi chỉ số trước.
+  \item \textbf{Biên lai cảnh báo lệch tiền, sai mã:} xem app ngân hàng; chưa nhận đủ thì \nut{Bỏ} và báo người thuê.
+  \item \textbf{Không trả phòng được:} phòng còn nợ; ghi thu đủ trước.
+\end{itemize}
+
+\end{multicols}
+
+\end{document}
