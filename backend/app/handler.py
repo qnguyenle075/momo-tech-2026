@@ -207,8 +207,16 @@ class App:
         return {"id": p["id"], "tieu_de": p["tieu_de"],
                 "tin": [{**{k: t[k] for k in ("role", "text", "qr", "anh") if k in t},
                          # bản nháp hợp đồng của lượt đó: khung chat hiện thẻ "Xem hợp đồng"
-                         **({"hop_dong": hd} if (hd := [n["id"] for n in t.get("nhap") or [] if n.get("loai") == "hop_dong"]) else {})}
+                         **({"hop_dong": hd} if (hd := [n["id"] for n in t.get("nhap") or [] if n.get("loai") == "hop_dong"]) else {}),
+                         # bản nháp của lượt đó + trạng thái hiện tại: khung chat cho duyệt ngay trong tin
+                         **({"nhap": [{**n, "trang_thai": self._trang_thai_nhap(req["ct"], n["id"])} for n in t["nhap"]]}
+                            if t.get("nhap") else {})}
                         for t in p["tin"]]}
+
+    def _trang_thai_nhap(self, ct: str, id: str) -> str:
+        if self.store.get(f"CT#{ct}", f"NHAP#{id}") is not None:
+            return "cho"
+        return "da_duyet" if self.store.get(f"CT#{ct}", f"DUYET#{id}") is not None else "da_bo"
 
     def xoa_phien(self, req, id):
         """Xóa một cuộc trò chuyện (phòng, chỉ số, hóa đơn, bản nháp giữ nguyên)."""
@@ -254,7 +262,9 @@ class App:
         return {"ok": True, "thong_bao": kq["ket_qua"], "canh_bao": [c["thong_diep"] for c in d["canh_bao"]]}
 
     def duyet(self, req, id):
-        return self.svc.duyet_nhap(req["ct"], id)
+        kq = self.svc.duyet_nhap(req["ct"], id)
+        phien.gan_qr(self.store, req["ct"], id, kq.get("hoa_don") or [])
+        return kq
 
     def huy(self, req, id):
         self.svc.huy_nhap(req["ct"], id)

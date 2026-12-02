@@ -64,6 +64,19 @@ def luu(store, ct: str, p: dict) -> None:
             store.delete(f"CT#{ct}", f"PHIEN#{cu['id']}")
 
 
+def gan_qr(store, ct: str, nhap_id: str, ma_hds: list[str]) -> None:
+    """Duyệt bản nháp lập hóa đơn (trong chat hay ở trang Chờ duyệt): gắn mã QR các hóa đơn vừa lập vào đúng tin trợ lý đã
+    soạn bản nháp đó, để mở lại cuộc trò chuyện vẫn thấy thẻ QR + link gửi người thuê."""
+    if not ma_hds:
+        return
+    for p in store.query(f"CT#{ct}", "PHIEN#"):
+        for t in p.get("tin") or []:
+            if any(n.get("id") == nhap_id for n in t.get("nhap") or []):
+                t["qr"] = list(dict.fromkeys([*(t.get("qr") or []), *ma_hds]))
+                store.put(f"CT#{ct}", f"PHIEN#{p['id']}", p)
+                return
+
+
 def xoa(store, ct: str, phien_id: str) -> None:
     if hop_le(phien_id):
         store.delete(f"CT#{ct}", f"PHIEN#{phien_id}")

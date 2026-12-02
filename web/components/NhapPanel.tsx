@@ -69,9 +69,15 @@ function BienLai({ anhKey, doc, xemAnh }: { anhKey: string; doc?: DocBienLai; xe
 export default function NhapPanel({
   nhaps,
   onXong,
+  gon = false,
+  onDaXuLy,
 }: {
   nhaps: BanNhap[];
   onXong: () => Promise<void>;
+  /** Trong khung chat: khung gọn hơn; mã QR hóa đơn vừa lập do tin nhắn hiện (onDaXuLy), không hiện ở đây. */
+  gon?: boolean;
+  /** Báo cho khung chat: bản nháp vừa duyệt / bỏ, kèm các hóa đơn vừa lập (để hiện thẻ QR ngay dưới tin). */
+  onDaXuLy?: (id: string, viec: "duyet" | "huy", hoaDon: string[]) => void;
 }) {
   const [dangXuLy, setDangXuLy] = useState<string | null>(null);
   const [loi, setLoi] = useState("");
@@ -85,7 +91,8 @@ export default function NhapPanel({
       const r = await api<{ hoa_don?: string[] }>(`/api/nhap/${id}/${viec}`, {
         body: {},
       });
-      if (r.hoa_don?.length)
+      onDaXuLy?.(id, viec, r.hoa_don || []);
+      if (r.hoa_don?.length && !gon)
         setVuaLap((v) => [
           ...r.hoa_don!,
           ...v.filter((m) => !r.hoa_don!.includes(m)),
@@ -132,11 +139,11 @@ export default function NhapPanel({
   return (
     <>
       {theQR}
-      <Card className="overflow-hidden ring-vang-vien/70">
-        <div className="flex items-center gap-2 border-b border-vang-vien bg-vang-nen px-4 py-2.5">
+      <Card className={cn("overflow-hidden ring-vang-vien/70", gon && "mt-2 shadow-none")}>
+        <div className={cn("flex items-center gap-2 border-b border-vang-vien bg-vang-nen px-4", gon ? "py-2" : "py-2.5")}>
           <ClipboardCheck className="h-4.5 w-4.5 text-vang" />
-          <p className="flex-1 font-semibold text-vang">
-            Chờ bạn duyệt ({nhaps.length})
+          <p className={cn("flex-1 font-semibold text-vang", gon && "text-sm")}>
+            {gon ? `Duyệt ngay tại đây (${nhaps.length})` : `Chờ bạn duyệt (${nhaps.length})`}
           </p>
           {nhaps.length > 1 && (
             <Button

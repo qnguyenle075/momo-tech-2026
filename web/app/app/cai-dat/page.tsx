@@ -2,12 +2,10 @@
 
 import { LogOut } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import FormChuTro from "@/components/FormChuTro";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
-import { api } from "@/lib/api";
-import { usd, vnd } from "@/lib/format";
+import { vnd } from "@/lib/format";
 import { useNhaTro } from "@/lib/nha-tro";
 
 type BangGia = {
@@ -18,7 +16,6 @@ type BangGia = {
   phi_co_dinh?: { ten: string; so_tien: number; theo_nguoi?: boolean; tinh_theo?: "phong" | "nguoi" | "so_luong"; don_vi?: string | null }[];
   lam_tron_boi_so?: number;
 };
-type ChiPhi = { usd_uoc_tinh: number; so_lan_goi: number; nguong_usd: number };
 
 // Mỗi mục cài đặt là một thẻ giấy; hai cột trên màn rộng (bảng giá bên trái, các mục còn lại bên phải)
 function Muc({ ten, children, className }: { ten: string; children: React.ReactNode; className?: string }) {
@@ -33,17 +30,6 @@ function Muc({ ten, children, className }: { ten: string; children: React.ReactN
 export default function CaiDat() {
   const { state, taiLai, thoat } = useNhaTro();
   const bg = state.nha_tro.bang_gia as BangGia | null;
-  const [chiPhi, setChiPhi] = useState<ChiPhi | null>(null);
-
-  useEffect(() => {
-    let huy = false;
-    api<ChiPhi>("/api/chi-phi")
-      .then((c) => !huy && setChiPhi(c))
-      .catch(() => {});
-    return () => {
-      huy = true;
-    };
-  }, []);
 
   const dong = bg
     ? [
@@ -68,7 +54,7 @@ export default function CaiDat() {
       </TieuDe>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-      <Muc ten="Bảng giá" className="xl:row-span-3">
+      <Muc ten="Bảng giá" className="xl:row-span-2">
         {bg ? (
           <>
             <table className="w-full text-base">
@@ -106,30 +92,6 @@ export default function CaiDat() {
 
       <Muc ten="Tài khoản nhận tiền">
         <TaiKhoanNhanTien state={state} onXong={taiLai} />
-      </Muc>
-
-      <Muc ten="Người thuê trả tiền">
-        <p className="text-[15px] text-muc-2">
-          Người thuê quét mã VietQR trên link hóa đơn, chuyển khoản xong thì bấm “Tôi đã chuyển khoản” và gửi ảnh biên lai. Trợ lý
-          đọc biên lai, đối chiếu số tiền, mã hóa đơn và tài khoản nhận, rồi để ở{" "}
-          <Link href="/app/duyet" className="font-medium text-muc underline">
-            Chờ duyệt
-          </Link>
-          . Anh/chị xem app ngân hàng đã nhận tiền rồi bấm Duyệt.
-        </p>
-      </Muc>
-
-      <Muc ten="Chi phí AI">
-        {chiPhi ? (
-          <>
-            <p className="font-bien text-3xl font-semibold tabular-nums">
-              {usd(chiPhi.usd_uoc_tinh)} <span className="text-lg text-muc-3">/ ngưỡng {usd(chiPhi.nguong_usd)}</span>
-            </p>
-            <p className="text-sm text-muc-2">{chiPhi.so_lan_goi.toLocaleString("vi-VN")} lần gọi mô hình trên AWS (toàn hệ thống). Chạm ngưỡng thì trợ lý tạm dừng.</p>
-          </>
-        ) : (
-          <p className="text-muc-2">Đang tải…</p>
-        )}
       </Muc>
 
       </div>

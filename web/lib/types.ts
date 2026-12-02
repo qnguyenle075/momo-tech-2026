@@ -68,6 +68,8 @@ export type TinNhan = {
   anh?: string[];
   /** mã bản nháp hợp đồng trợ lý soạn ở lượt đó (thẻ "Xem hợp đồng") */
   hop_dong?: string[];
+  /** bản nháp trợ lý soạn ở lượt đó và trạng thái hiện tại (duyệt ngay trong chat) */
+  nhap?: NhapTrongTin[];
 };
 export type Phien = { id: string; tieu_de: string; cap_nhat_luc: string; so_tin: number };
 export type NganHang = { bin: string; ten_ngan_hang: string; so_tk: string; ten_tk: string };
@@ -130,3 +132,5 @@ export type ChatKetQua = {
     { loai?: string; chi_so?: number | null; so_tien?: number | null; do_tin_cay?: number; can_chup_lai?: boolean; goi_y?: number[]; anh_cat_key?: string }
   >;
 };
+
+export type NhapTrongTin = { id: string; mo_ta: string; loai: string; trang_thai?: "cho" | "da_duyet" | "da_bo" };

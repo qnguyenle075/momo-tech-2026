@@ -3,15 +3,16 @@
 import { Camera, Check, ClipboardCheck, Copy, ImagePlus, LoaderCircle, NotebookPen, Send, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, taiAnh } from "@/lib/api";
-import type { ChatKetQua, State, TinNhan } from "@/lib/types";
+import type { ChatKetQua, NhapTrongTin, State, TinNhan } from "@/lib/types";
 import { thuNhoAnh } from "@/lib/image";
 import AnhS3 from "./AnhS3";
 import Markdown from "./Markdown";
+import NhapPanel from "./NhapPanel";
 import TheHopDong from "./TheHopDong";
 import TheQR from "./TheQR";
 import { Card, cn } from "./ui";
 
-type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; hopDong?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; soNhap?: number; loi?: boolean; qr?: string[] };
+type Tin = { role: "user" | "assistant"; text: string; anh?: string[]; hopDong?: string[]; /** ảnh trong lịch sử: khóa S3 */ anhS3?: string[]; ghiChu?: string; loi?: boolean; qr?: string[]; nhap?: NhapTrongTin[] };
 
 // Ảnh đồng hồ thật. Kịch bản thử nghiệm co_du_lieu đã chỉnh cho khớp chỉ số kỳ trước của P2/P3/P4,
 // nên chỉ hiện ảnh mẫu ở kịch bản đó.
@@ -58,6 +59,64 @@ function NutSaoChep({ text }: { text: string }) {
   );
 }
 
+/** Bản nháp của MỘT lượt trả lời: còn chờ thì duyệt / bỏ ngay tại đây (cùng bản nháp với trang Chờ duyệt, duyệt ở đâu
+ *  cũng được); đã xử lý thì ghi một dòng. Duyệt lập hóa đơn xong, thẻ QR + link gửi người thuê hiện ngay dưới tin. */
+function NhapTrongChat({
+  tin,
+  viTri,
+  state,
+  onXong,
+  capNhat,
+}: {
+  tin: Tin;
+  viTri: number;
+  state: State;
+  onXong: () => Promise<void>;
+  capNhat: (viTri: number, sua: (t: Tin) => Tin) => void;
+}) {
+  const ds = tin.nhap || [];
+  const dangCho = state.ban_nhap.filter((n) => ds.some((x) => x.id === n.id));
+  const daXong = ds.filter((x) => !dangCho.some((n) => n.id === x.id));
+
+  function daXuLy(id: string, viec: "duyet" | "huy", hoaDon: string[]) {
+    // duyệt bản nối tiếp = duyệt luôn các bản nó cần; bỏ một bản = bỏ luôn các bản nối sau nó
+    const lienQuan =
+      viec === "duyet"
+        ? [id, ...(state.ban_nhap.find((n) => n.id === id)?.phu_thuoc || [])]
+        : [id, ...state.ban_nhap.filter((n) => n.phu_thuoc?.includes(id)).map((n) => n.id)];
+    const trangThai: NhapTrongTin["trang_thai"] = viec === "duyet" ? "da_duyet" : "da_bo";
+    capNhat(viTri, (t) => ({
+      ...t,
+      nhap: t.nhap?.map((x) => (lienQuan.includes(x.id) ? { ...x, trang_thai: trangThai } : x)),
+      qr: hoaDon.length ? [...new Set([...(t.qr || []), ...hoaDon])] : t.qr,
+    }));
+  }
+
+  return (
+    <>
+      {daXong.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-muc-2">
+          {daXong.map((x) => (
+            <li key={x.id} className="flex items-start gap-1.5">
+              {x.trang_thai === "da_bo" ? (
+                <X className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-da-thu" aria-hidden="true" />
+              )}
+              <span>
+                <b className="font-medium text-muc">{x.trang_thai === "da_bo" ? "Đã bỏ" : x.trang_thai === "da_duyet" ? "Đã duyệt" : "Đã xử lý"}</b>
+                {": "}
+                {x.mo_ta}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {dangCho.length > 0 && <NhapPanel nhaps={dangCho} onXong={onXong} gon onDaXuLy={daXuLy} />}
+    </>
+  );
+}
+
 export default function ChatPanel({
   state,
   onXong,
@@ -82,7 +141,7 @@ export default function ChatPanel({
 }) {
   const [tins, setTins] = useState<Tin[]>(() =>
     tinBanDau.map((t) => {
-      if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr, hopDong: t.hop_dong };
+      if (t.role !== "user") return { role: t.role, text: t.text, qr: t.qr, hopDong: t.hop_dong, nhap: t.nhap };
       const { text, soAnh } = boGhiChuAnh(t.text);
       // có khóa ảnh thì hiện ảnh thật; lịch sử cũ (trước khi lưu ảnh) thì ghi "(kèm N ảnh)"
       if (t.anh?.length) return { role: t.role, text, anhS3: t.anh };
@@ -115,6 +174,11 @@ export default function ChatPanel({
   }
   const oNhap = useRef<HTMLTextAreaElement>(null);
 
+  /** Duyệt / bỏ ngay trong tin: ghi trạng thái từng bản nháp và thêm thẻ QR các hóa đơn vừa lập vào đúng tin đó. */
+  function capNhatTin(viTri: number, sua: (t: Tin) => Tin) {
+    setTins((ds) => ds.map((t, j) => (j === viTri ? sua(t) : t)));
+  }
+
   useEffect(() => {
     cuoi.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [tins, dangGui]);
@@ -145,7 +209,7 @@ export default function ChatPanel({
               : `Ảnh ${i + 1}: không đọc được số`,
         )
         .join("\n");
-      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, soNhap: r.ban_nhap.length, qr: r.qr, hopDong: r.ban_nhap.filter((n) => n.loai === "hop_dong").map((n) => n.id) }]);
+      setTins((t) => [...t, { role: "assistant", text: r.tra_loi, ghiChu: docAnh || undefined, nhap: r.ban_nhap.map((n) => ({ id: n.id, mo_ta: n.mo_ta, loai: n.loai, trang_thai: "cho" as const })), qr: r.qr, hopDong: r.ban_nhap.filter((n) => n.loai === "hop_dong").map((n) => n.id) }]);
       await onXong();
     } catch (e) {
       setTins((t) => [...t, { role: "assistant", text: (e as Error).message, loi: true }]);
@@ -250,19 +314,10 @@ export default function ChatPanel({
                   <Markdown text={t.text} />
                   {t.ghiChu && <p className="mt-2 whitespace-pre-line rounded-md bg-mat px-2 py-1 text-xs text-muc-2">{t.ghiChu}</p>}
                 </div>
+                {t.nhap?.length ? <NhapTrongChat tin={t} viTri={i} state={state} onXong={onXong} capNhat={capNhatTin} /> : null}
                 {t.qr?.map((m) => <TheQR key={m} maHd={m} />)}
                 {t.hopDong?.map((id) => <TheHopDong key={id} id={id} />)}
-                <div className="mt-1 flex items-center gap-1">
-                  {!t.loi && <NutSaoChep text={t.text} />}
-                  {!!t.soNhap && (
-                    <button
-                      onClick={moDuyet}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-vang hover:bg-vang-nen"
-                    >
-                      <ClipboardCheck className="h-3.5 w-3.5" /> {t.soNhap} bản nháp chờ duyệt
-                    </button>
-                  )}
-                </div>
+                <div className="mt-1 flex items-center gap-1">{!t.loi && <NutSaoChep text={t.text} />}</div>
               </div>
             </div>
           ),
