@@ -60,6 +60,9 @@ class App:
         r = self._route
         r("POST", r"/api/dang-ky", self.dang_ky, False)
         r("POST", r"/api/dang-nhap", self.dang_nhap, False)
+        r("POST", r"/api/quen-mat-khau", self.quen_mat_khau, False)
+        r("POST", r"/api/doi-mat-khau", self.doi_mat_khau, True)
+        r("POST", r"/api/ma-khoi-phuc", self.ma_khoi_phuc, True)
         r("GET", r"/api/state", self.state, True)
         r("POST", r"/api/chat", self.chat, True)
         r("POST", r"/api/upload-url", self.upload_url, True)
@@ -109,6 +112,10 @@ class App:
                         req["ct"] = auth.doc_token(tok)
                         if not req["ct"]:
                             raise HttpLoi(401, "Phiên đăng nhập hết hạn, vui lòng đăng nhập lại")
+                        # đã đổi / đặt lại mật khẩu sau khi phiên này đăng nhập → phiên cũ hết hiệu lực
+                        doi_luc = (self.store.get(f"CT#{req['ct']}", "PROFILE") or {}).get("mk_doi_luc")
+                        if doi_luc and auth.luc_cap_token(tok) < int(doi_luc):
+                            raise HttpLoi(401, "Mật khẩu đã được đổi, vui lòng đăng nhập lại")
                     with self.svc.phien():  # đọc chỉ số 1 lần cho cả yêu cầu
                         return _resp(200, fn(req, **mt.groupdict()))
             raise HttpLoi(404, "Không tìm thấy")
@@ -129,7 +136,23 @@ class App:
     def dang_ky(self, req):
         b = req["body"]
         ct = self.svc.tao_tai_khoan(b["ten_dang_nhap"], b["mat_khau"], b.get("ten_nha_tro") or "Nhà trọ của tôi")
-        return {"token": auth.tao_token(ct), "ct": ct}
+        # mã khôi phục hiện MỘT lần ngay sau khi đăng ký (quên mật khẩu thì dùng mã này)
+        return {"token": auth.tao_token(ct), "ct": ct, "ma_khoi_phuc": self.svc.tao_ma_khoi_phuc(b["ten_dang_nhap"])}
+
+    def quen_mat_khau(self, req):
+        b = req["body"]
+        ct, ma_moi = self.svc.khoi_phuc_mat_khau(b.get("ten_dang_nhap"), b.get("ma_khoi_phuc"), b.get("mat_khau_moi"))
+        return {"token": auth.tao_token(ct, auth.TTL_TOKEN + 1), "ct": ct, "ma_khoi_phuc": ma_moi}
+
+    def doi_mat_khau(self, req):
+        b = req["body"]
+        self.svc.doi_mat_khau(req["ct"], b.get("ten_dang_nhap"), b.get("mat_khau_cu"), b.get("mat_khau_moi"))
+        # máy đang dùng nhận token mới (tính từ mốc đổi mật khẩu); các máy khác phải đăng nhập lại
+        return {"token": auth.tao_token(req["ct"], auth.TTL_TOKEN + 1)}
+
+    def ma_khoi_phuc(self, req):
+        b = req["body"]
+        return {"ma_khoi_phuc": self.svc.cap_lai_ma_khoi_phuc(req["ct"], b.get("ten_dang_nhap"), b.get("mat_khau"))}
 
     def dang_nhap(self, req):
         b = req["body"]
@@ -148,7 +171,7 @@ class App:
             "ky_hien_tai": ky,
             "nha_tro": {"ten": prof.get("ten"), "thu_nghiem": bool(prof.get("thu_nghiem")), "kich_ban": prof.get("kich_ban"),
                         "ngan_hang": prof.get("ngan_hang"), "bang_gia": prof.get("bang_gia"),
-                        "chu_tro": prof.get("chu_tro")},
+                        "chu_tro": prof.get("chu_tro"), "ten_dang_nhap": prof.get("ten_dang_nhap")},
             "phong": [
                 {**r, "chi_so": {l: svc.chi_so(ct, ky, r["ma"], l) for l in ("dien", "nuoc")},
                  # null = chưa có mốc (phòng mới chưa nhập chỉ số đầu), KHÔNG phải 0

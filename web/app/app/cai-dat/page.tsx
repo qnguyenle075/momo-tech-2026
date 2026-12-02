@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import FormChuTro from "@/components/FormChuTro";
+import FormTaiKhoan from "@/components/FormTaiKhoan";
 import { TaiKhoanNhanTien } from "@/components/tabs/TienVeTab";
 import { Button, TieuDe } from "@/components/ui";
 import { vnd } from "@/lib/format";
@@ -54,7 +55,7 @@ export default function CaiDat() {
       </TieuDe>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-      <Muc ten="Bảng giá" className="xl:row-span-2">
+      <Muc ten="Bảng giá" className="xl:row-span-3">
         {bg ? (
           <>
             <table className="w-full text-base">
@@ -92,6 +93,10 @@ export default function CaiDat() {
 
       <Muc ten="Tài khoản nhận tiền">
         <TaiKhoanNhanTien state={state} onXong={taiLai} />
+      </Muc>
+
+      <Muc ten="Mật khẩu và mã khôi phục">
+        <FormTaiKhoan tenDn={state.nha_tro.ten_dang_nhap} thuNghiem={state.nha_tro.thu_nghiem} />
       </Muc>
 
       </div>

@@ -56,6 +56,7 @@ Tài khoản dùng thử do đội tạo bằng `backend/scripts/tai_khoan_thu.p
 | Sổ thu | Mọi khoản tiền đã nhận lưu riêng, chỉ thêm, không sửa, không mất khi hóa đơn bị xóa. Lọc ngày, biểu đồ, theo phòng, theo cách trả. |
 | Phòng | Người thuê, số người, số xe, giá riêng. **Trả phòng chỉ khi đã trả đủ tiền**; trả phòng xóa thông tin người thuê và hóa đơn của phòng, giữ chỉ số công tơ. |
 | Hợp đồng | *"làm hợp đồng phòng 1 từ hôm nay, 12 tháng, cọc 2tr5"* → bản nháp → trang hợp đồng thuê phòng khổ A4 để **in ra ký tay**. Điều khoản là mẫu cố định trong code (AI không viết điều khoản); AI chỉ điền ngày bắt đầu, thời hạn, tiền cọc, và **code kiểm tra ba thông tin đó có trong câu chủ trọ nói**, thiếu thì trợ lý phải hỏi lại, không tự điền; giá và phí lấy từ sổ trọ; số tiền ghi kèm bằng chữ. Thông tin chủ trọ (họ tên, CCCD…) nhập một lần ở Cài đặt; người thuê tự ghi CCCD, ngày sinh, địa chỉ lên bản in. |
+| Tài khoản | Ô mật khẩu có nút hiện / ẩn. Đăng ký xong nhận **mã khôi phục** (hiện một lần); quên mật khẩu thì nhập mã đó để đặt mật khẩu mới ngay, không cần email hay chờ. Đổi mật khẩu và tạo mã mới ở Cài đặt; đổi xong thì các máy khác phải đăng nhập lại. Tài khoản dùng thử không đổi được mật khẩu. |
 | Trợ lý | Trả lời số liệu từ sổ trọ (ai nợ, chốt số chưa, tháng trước dùng bao nhiêu), soạn tin nhắc nợ kèm link hóa đơn, nhiều cuộc trò chuyện riêng, lịch sử hiện lại cả ảnh đã gửi. **Duyệt ngay trong chat**: bản nháp hiện dưới tin trả lời với nút Duyệt / Bỏ; duyệt lập hóa đơn xong thì thẻ VietQR và nút gửi người thuê hiện ngay dưới tin đó (mở lại cuộc trò chuyện vẫn còn). |
 
 ## Nguyên tắc
@@ -118,7 +119,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 335 test
+cd backend && uv run pytest                                  # 344 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 
@@ -138,6 +139,7 @@ bash infra/deploy_agentcore.sh    # agent lên AgentCore Runtime, rồi cập nh
 - `PUBLIC_WEB_URL` trong `~/.phongtro.env` phải là tên miền giao diện (`https://tronhan.vercel.app`), vì link hóa đơn gửi người thuê dùng tên miền này.
 - Giao diện: Vercel nối với repo, thư mục gốc `web/`, đặt biến `NEXT_PUBLIC_API_URL` bằng Function URL của Lambda.
 - Mô hình chat: `bash infra/doi_mo_hinh_chat.sh deepseek` (mặc định) hoặc `nova`, rồi deploy lại.
+- Chủ trọ mất cả mật khẩu lẫn mã khôi phục: `cd backend && TABLE_NAME=phongtro-data python3 scripts/dat_lai_mat_khau.py --ten <tên>` in mật khẩu tạm và mã mới.
 - Tài khoản dùng thử: `cd backend && TABLE_NAME=phongtro-data python3 scripts/tai_khoan_thu.py --ten <tên> --kich-ban day_du`. Tạo mới thì in mật khẩu một lần; chạy lại với tên đã có thì làm mới dữ liệu, giữ mật khẩu.
 
 ## Công nghệ sử dụng

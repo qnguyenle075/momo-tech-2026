@@ -27,9 +27,29 @@ def _sig(payload: str) -> str:
     return base64.urlsafe_b64encode(mac).decode().rstrip("=")
 
 
-def tao_token(ct: str, ttl_giay: int = 14 * 24 * 3600) -> str:
+TTL_TOKEN = 14 * 24 * 3600
+# Mã khôi phục: 12 ký tự, bỏ ký tự dễ nhầm khi chép tay (0/O, 1/I/L), in thành 3 nhóm XXXX-XXXX-XXXX
+_CHU_MA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def tao_ma_khoi_phuc() -> str:
+    ma = "".join(secrets.choice(_CHU_MA) for _ in range(12))
+    return f"{ma[:4]}-{ma[4:8]}-{ma[8:]}"
+
+
+def chuan_hoa_ma(ma: str) -> str:
+    """Bỏ gạch, khoảng trắng, viết hoa: chủ trọ gõ "abcd efgh jkmn" hay "ABCD-EFGH-JKMN" đều được."""
+    return "".join(c for c in str(ma or "").upper() if c.isalnum())
+
+
+def tao_token(ct: str, ttl_giay: int = TTL_TOKEN) -> str:
     payload = f"{ct}.{int(time.time()) + ttl_giay}"
     return f"{payload}.{_sig(payload)}"
+
+
+def luc_cap_token(token: str) -> int:
+    """Thời điểm cấp token (giây) = hạn - TTL; dùng để bỏ các phiên cấp TRƯỚC lần đổi mật khẩu."""
+    return int(token.split(".")[1]) - TTL_TOKEN
 
 
 def doc_token(token: str | None) -> str | None:

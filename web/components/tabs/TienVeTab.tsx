@@ -163,7 +163,7 @@ export function TaiKhoanNhanTien({ state, onXong }: { state: State; onXong: () =
             <input className={input} placeholder="Số tài khoản" inputMode="numeric" value={soTk} onChange={(e) => setSoTk(e.target.value)} />
             <input className={input} placeholder="Tên chủ tài khoản" value={tenTk} onChange={(e) => setTenTk(e.target.value)} />
             <p className="text-xs text-muc-3">
-              Số tài khoản dùng để tạo mã VietQR. Khi bật SePay, giao dịch tiền vào tài khoản này (số tiền, nội dung) đi qua SePay để tự khớp hóa đơn.
+              Số tài khoản dùng để tạo mã VietQR trên hóa đơn: người thuê quét là chuyển đúng số tiền, đúng nội dung vào tài khoản này.
             </p>
             <div className="flex gap-2">
               <Button type="submit" size="sm" variant="dark" disabled={dang || !soTk || !tenTk}>

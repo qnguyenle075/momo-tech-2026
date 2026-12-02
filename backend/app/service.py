@@ -205,11 +205,93 @@ class Service:
         ct = _id()
         if not self.s.put_if_absent(f"LOGIN#{ten_dn}", "-", {"ct": ct, "mk": auth.hash_mat_khau(mat_khau)}):
             raise LoiNghiepVu("Tên đăng nhập đã có người dùng")
-        self.luu_profile(ct, {"ct": ct, "ten": str(ten_nha_tro)[:80], "ngan_hang": None, "bang_gia": None})
+        self.luu_profile(ct, {"ct": ct, "ten": str(ten_nha_tro)[:80], "ngan_hang": None, "bang_gia": None,
+                              "ten_dang_nhap": ten_dn})
         return ct
 
     def tai_khoan(self, ten_dn: str) -> dict | None:
         return self.s.get(f"LOGIN#{str(ten_dn).strip().lower()}", "-")
+
+    # ---------- mật khẩu: đổi, mã khôi phục, quên mật khẩu (không qua AI) ----------
+    # Quên mật khẩu dùng MÃ KHÔI PHỤC hiện một lần lúc đăng ký (không email/SMS: không chờ, không tốn dịch vụ).
+    # Đổi / khôi phục xong thì các phiên đăng nhập cũ hết hiệu lực (`mk_doi_luc` trong profile, handler kiểm).
+    # Tài khoản thử nghiệm dùng chung cho giám khảo: KHÔNG cho đổi mật khẩu (một người đổi là cả nhóm bị khóa ngoài).
+
+    SAI_TOI_DA, KHOA_GIAY = 5, 15 * 60
+
+    def _login_cua(self, ct: str, ten_dn: str) -> tuple[str, dict]:
+        ten_dn = str(ten_dn or "").strip().lower()
+        rec = self.tai_khoan(ten_dn) if ten_dn else None
+        if rec is None or rec.get("ct") != ct:
+            raise LoiNghiepVu("Tên đăng nhập không đúng với tài khoản đang mở")
+        if self.profile(ct).get("thu_nghiem"):
+            raise LoiNghiepVu("Tài khoản thử nghiệm dùng chung nên không đổi được mật khẩu")
+        return ten_dn, rec
+
+    @staticmethod
+    def _kiem_mat_khau_moi(moi: str) -> str:
+        moi = str(moi or "")
+        if len(moi) < 8:
+            raise LoiNghiepVu("Mật khẩu mới phải có ít nhất 8 ký tự")
+        return moi
+
+    def _dat_mat_khau(self, ten_dn: str, rec: dict, moi: str) -> None:
+        # +1 giây: token chỉ ghi lúc cấp theo giây; phiên cũ cấp CÙNG giây vẫn phải bị chặn (token mới cấp kèm cũng +1)
+        luc = int(self.now().timestamp()) + 1
+        self.s.put(f"LOGIN#{ten_dn}", "-", {**rec, "mk": auth.hash_mat_khau(moi), "sai": 0, "khoa_den": 0})
+        prof = self.profile(rec["ct"])
+        prof.update(mk_doi_luc=luc, ten_dang_nhap=ten_dn)
+        self.luu_profile(rec["ct"], prof)
+
+    def tao_ma_khoi_phuc(self, ten_dn: str) -> str:
+        """Cấp mã khôi phục mới (mã cũ hết hiệu lực). Chỉ lưu bản băm."""
+        ten_dn = str(ten_dn).strip().lower()
+        rec = self.tai_khoan(ten_dn)
+        if rec is None:
+            raise LoiNghiepVu("Không có tài khoản này")
+        ma = auth.tao_ma_khoi_phuc()
+        self.s.put(f"LOGIN#{ten_dn}", "-", {**rec, "mkp": auth.hash_mat_khau(auth.chuan_hoa_ma(ma))})
+        return ma
+
+    def doi_mat_khau(self, ct: str, ten_dn: str, cu: str, moi: str) -> None:
+        ten_dn, rec = self._login_cua(ct, ten_dn)
+        if not auth.kiem_tra_mat_khau(str(cu or ""), rec["mk"]):
+            raise LoiNghiepVu("Mật khẩu hiện tại không đúng")
+        moi = self._kiem_mat_khau_moi(moi)
+        if moi == str(cu):
+            raise LoiNghiepVu("Mật khẩu mới phải khác mật khẩu hiện tại")
+        self._dat_mat_khau(ten_dn, rec, moi)
+
+    def cap_lai_ma_khoi_phuc(self, ct: str, ten_dn: str, mat_khau: str) -> str:
+        ten_dn, rec = self._login_cua(ct, ten_dn)
+        if not auth.kiem_tra_mat_khau(str(mat_khau or ""), rec["mk"]):
+            raise LoiNghiepVu("Mật khẩu hiện tại không đúng")
+        return self.tao_ma_khoi_phuc(ten_dn)
+
+    def khoi_phuc_mat_khau(self, ten_dn: str, ma: str, moi: str) -> tuple[str, str]:
+        """Quên mật khẩu: đúng mã khôi phục thì đặt mật khẩu mới, cấp mã mới. Sai 5 lần thì khóa 15 phút.
+        Trả (ct, mã khôi phục mới)."""
+        ten_dn = str(ten_dn or "").strip().lower()
+        rec = self.tai_khoan(ten_dn) if ten_dn else None
+        sai_chung = LoiNghiepVu("Tên đăng nhập hoặc mã khôi phục không đúng")
+        if rec is None:
+            raise sai_chung
+        bay_gio = int(self.now().timestamp())
+        if int(rec.get("khoa_den") or 0) > bay_gio:
+            phut = (int(rec["khoa_den"]) - bay_gio + 59) // 60
+            raise LoiNghiepVu(f"Nhập sai quá nhiều lần. Thử lại sau {phut} phút.")
+        if self.profile(rec["ct"]).get("thu_nghiem"):
+            raise LoiNghiepVu("Tài khoản thử nghiệm dùng chung nên không đặt lại mật khẩu được")
+        if not rec.get("mkp"):
+            raise LoiNghiepVu("Tài khoản này chưa tạo mã khôi phục. Liên hệ đội Trọ Nhàn để đặt lại mật khẩu.")
+        if not auth.kiem_tra_mat_khau(auth.chuan_hoa_ma(ma), rec["mkp"]):
+            sai = int(rec.get("sai") or 0) + 1
+            khoa = bay_gio + self.KHOA_GIAY if sai >= self.SAI_TOI_DA else 0
+            self.s.put(f"LOGIN#{ten_dn}", "-", {**rec, "sai": 0 if khoa else sai, "khoa_den": khoa})
+            raise sai_chung
+        moi = self._kiem_mat_khau_moi(moi)
+        self._dat_mat_khau(ten_dn, rec, moi)
+        return rec["ct"], self.tao_ma_khoi_phuc(ten_dn)
 
     # ---------- tài khoản ngân hàng nhận tiền (VietQR + SePay) ----------
 

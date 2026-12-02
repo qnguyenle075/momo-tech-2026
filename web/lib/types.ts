@@ -111,6 +111,8 @@ export type State = {
     ngan_hang: NganHang | null;
     bang_gia: Record<string, unknown> | null;
     chu_tro?: Partial<ChuTro> | null;
+    /** tên đăng nhập (tài khoản tạo trước 02/12 thì chưa có, form đổi mật khẩu cho nhập tay) */
+    ten_dang_nhap?: string | null;
   };
   hop_dong?: HopDong[];
   phong: Phong[];
