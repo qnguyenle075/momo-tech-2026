@@ -12,7 +12,7 @@ from app.store import MemoryStore
 
 
 def _gd(noi_dung: str, so_tien: int, id: str | None = None) -> dict:
-    return {"id": id or f"t-{uuid.uuid4().hex[:8]}", "nguon": "sepay", "ngan_hang": "MB", "so_tk": "1",
+    return {"id": id or f"t-{uuid.uuid4().hex[:8]}", "nguon": "gia_lap", "ngan_hang": "MB", "so_tk": "1",
             "thoi_gian": "2026-11-29 10:00:00", "so_tien": so_tien, "noi_dung": noi_dung, "ma_tham_chieu": None}
 
 
@@ -94,9 +94,9 @@ def test_hoa_don_da_thu_du(svc):
 
 def test_gui_trung_khong_ghi_hai_lan(svc):
     cu = _no_p2(svc)[0]
-    svc.xu_ly_giao_dich("ct1", _gd("khong co ma", cu["tong"], id="sepay-1"))
-    svc.khop_tay("ct1", "sepay-1", [cu["ma_hd"]])
-    gd = svc.xu_ly_giao_dich("ct1", _gd("khong co ma", cu["tong"], id="sepay-1"))  # SePay gửi lại
+    svc.xu_ly_giao_dich("ct1", _gd("khong co ma", cu["tong"], id="g-1"))
+    svc.khop_tay("ct1", "g-1", [cu["ma_hd"]])
+    gd = svc.xu_ly_giao_dich("ct1", _gd("khong co ma", cu["tong"], id="g-1"))  # gửi lại lần nữa
     assert gd.get("trung") and gd["trang_thai"] == "da_khop"
     assert _hd(svc, cu["ma_hd"])["da_thu"] == cu["tong"]
 

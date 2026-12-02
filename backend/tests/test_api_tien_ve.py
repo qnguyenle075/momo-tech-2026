@@ -1,45 +1,7 @@
-"""API tiền về: webhook SePay, giả lập, khớp tay, trang người thuê."""
+"""API tiền về: giả lập, khớp tay, trang người thuê."""
 
-from app import auth, config
+from app import auth
 from tests.tro_giup import call, tai_khoan_thu, duyet_het
-
-
-def test_sepay_webhook(ctx, monkeypatch):
-    app, _ = ctx
-    monkeypatch.setattr(config, "SEPAY_API_KEY", "k3y")
-    _, d = call(app, "POST", "/api/dang-ky", {"ten_dang_nhap": "chutro3", "mat_khau": "matkhau123"})
-    tok = d["token"]
-    call(app, "POST", "/api/ngan-hang", {"bin": "970422", "so_tk": "0123 456 789", "ten_tk": "nguyen van a"}, tok)
-    body = {"id": 1, "gateway": "MBBank", "transactionDate": "2026-11-28 10:00:00", "accountNumber": "0123456789",
-            "content": "abc", "transferType": "in", "transferAmount": 100000, "referenceCode": "FT1"}
-    assert call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey sai"})[0] == 401
-    st, r = call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey k3y"})
-    assert st == 200 and r["success"] is True
-    _, s = call(app, "GET", "/api/state", token=tok)
-    assert len(s["giao_dich"]) == 1 and s["giao_dich"][0]["trang_thai"] == "chua_khop"
-    # gửi trùng (SePay retry) → không ghi hai lần
-    call(app, "POST", "/webhooks/sepay", body, headers={"Authorization": "Apikey k3y"})
-    _, s = call(app, "GET", "/api/state", token=tok)
-    assert len(s["giao_dich"]) == 1
-
-
-def test_sepay_phan_hoi_dung_y_nguyen_success_true(ctx, monkeypatch):
-    """SePay chỉ coi là thành công khi body đúng {"success": true}; payload "Gửi thử" (tài khoản mẫu, id 0) cũng vậy."""
-    app, _ = ctx
-    monkeypatch.setattr(config, "SEPAY_API_KEY", "k3y")
-    gui_thu = {"id": 0, "gateway": "Vietcombank", "transactionDate": "2024-07-02 11:08:33", "accountNumber": "1017588888",
-               "subAccount": "", "code": None, "content": "SEVN63DC8E5C chuyen tien", "transferType": "in",
-               "description": "", "transferAmount": 5000000, "accumulated": 0, "referenceCode": "FT24012345678"}
-    st, r = call(app, "POST", "/webhooks/sepay", gui_thu, headers={"Authorization": "Apikey k3y"})
-    assert st == 200 and r == {"success": True}
-    st, r = call(app, "POST", "/webhooks/sepay", {**gui_thu, "transferType": "out"}, headers={"Authorization": "Apikey k3y"})
-    assert st == 200 and r == {"success": True}
-
-
-def test_sepay_chua_cau_hinh_key(ctx, monkeypatch):
-    app, _ = ctx
-    monkeypatch.setattr(config, "SEPAY_API_KEY", "")
-    assert call(app, "POST", "/webhooks/sepay", {"id": 1}, headers={"Authorization": "Apikey "})[0] == 503
 
 
 def test_gia_lap_chi_cho_tai_khoan_thu_nghiem(ctx):
@@ -102,7 +64,7 @@ def test_khop_giao_dich_nha_tro_khac(ctx):
 
 
 def test_api_bien_lai_cu_khong_con_va_api_moi_chan_anh_ngoai(ctx):
-    """01/12: biên lai quay lại (thay SePay) qua /api/public/bien-lai*; API tải ảnh cũ của 29/11 vẫn gỡ."""
+    """01/12: biên lai quay lại qua /api/public/bien-lai*; API tải ảnh cũ của 29/11 vẫn gỡ."""
     app, _ = ctx
     _, s = call(app, "GET", "/api/state", token=tai_khoan_thu(app))
     assert "bien_lai" not in s

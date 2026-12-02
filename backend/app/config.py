@@ -32,7 +32,6 @@ ANH_DU_PHONG = ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazo
 AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")
 
 AUTH_SECRET = _env("AUTH_SECRET", "dev-secret-chi-dung-o-may-local")
-SEPAY_API_KEY = _env("SEPAY_API_KEY")
 
 # Bảo vệ ngân sách: tài khoản Sandbox bị khóa ở 20 USD và không xem được Billing.
 BUDGET_USD = float(_env("BUDGET_USD", "10"))

@@ -92,7 +92,7 @@ sleep 10  # chờ policy có hiệu lực
 aws lambda invoke --function-name "$FN" --region $REGION "$WORK/out.json" >/dev/null && \
   python3 -c "import json;[print(f'{k:16} {v}') for k,v in json.load(open('$WORK/out.json')).items()]"
 
-say "Lambda Function URL công khai (cho webhook SePay / API)"
+say "Lambda Function URL công khai (cho API)"
 aws lambda create-function-url-config --function-name "$FN" --region $REGION --auth-type NONE \
   --query FunctionUrl --output text 2>&1 | tail -1
 aws lambda add-permission --function-name "$FN" --region $REGION --statement-id url \

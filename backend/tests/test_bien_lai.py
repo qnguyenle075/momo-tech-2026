@@ -1,4 +1,4 @@
-"""Người thuê gửi biên lai trên trang hóa đơn (thay SePay): AI đọc, code đối chiếu, chủ trọ duyệt mới ghi thu."""
+"""Người thuê gửi biên lai trên trang hóa đơn: AI đọc, code đối chiếu, chủ trọ duyệt mới ghi thu."""
 
 from app import auth
 from tests.fakes import json_tra_ve

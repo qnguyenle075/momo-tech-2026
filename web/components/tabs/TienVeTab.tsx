@@ -14,7 +14,7 @@ const GIA_LAP = [
   ["khong_ma", "Quên ghi nội dung"],
 ] as const;
 
-const NGUON = { sepay: "SePay", gia_lap: "Giả lập", mau: "Dữ liệu mẫu", demo: "Dữ liệu mẫu", tay: "Ghi tay" } as Record<string, string>;
+const NGUON = { gia_lap: "Giả lập", mau: "Dữ liệu mẫu", demo: "Dữ liệu mẫu", tay: "Ghi tay" } as Record<string, string>;
 
 function TrangThaiGD({ g }: { g: GiaoDich }) {
   if (g.trang_thai === "da_khop") return <Badge tone="green">{g.khop_boi === "chu_tro" ? "Đã khớp tay" : "Đã khớp"}</Badge>;
@@ -223,7 +223,7 @@ export function TienVeTab({ state, onXong }: { state: State; onXong: () => Promi
           <section className="giay-cotton-phang px-6 py-6">
             <h2 className="font-bien text-[1.75rem]">Giả lập tiền vào</h2>
             <p className="mt-2 text-[15px] text-muc-2">
-              Bản thật nhận tiền tự động qua SePay và tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
+              Tạo giao dịch tiền vào giả để thử cách hệ thống tự khớp theo mã hóa đơn trong nội dung chuyển khoản.
             </p>
             <div className="mt-4 grid gap-2">
               {GIA_LAP.map(([k, ten]) => (

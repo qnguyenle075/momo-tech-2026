@@ -13,19 +13,17 @@ Endpoint:
   GET  /api/anh?key=                   presigned GET để xem ảnh
   POST /api/nhap/{id}/duyet | /huy     duyệt / hủy bản nháp
   POST /api/hoa-don/{ma_hd}/thu        {so_tien} ghi thu tay
-  POST /api/ngan-hang                  cấu hình tài khoản nhận tiền (cho VietQR + SePay)
+  POST /api/ngan-hang                  cấu hình tài khoản nhận tiền (cho VietQR)
   POST /api/giao-dich/{id}/khop        {ma_hd: [..]} chủ trọ khớp tay giao dịch không có mã
   POST /api/giao-dich/{id}/bo-qua      đánh dấu không phải tiền phòng
-  POST /api/gia-lap/tien-ve            {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập SePay (chỉ tài khoản thử nghiệm)
+  POST /api/gia-lap/tien-ve            {kieu: dung_ma|thieu|gop|khong_ma, phong?} giả lập tiền về (chỉ tài khoản thử nghiệm)
   GET  /api/chi-phi                    chi phí AI ước tính
   GET  /api/public/hoa-don?t=          trang người thuê
-  POST /webhooks/sepay                 webhook SePay (header Authorization: Apikey <key>)
 """
 
 from __future__ import annotations
 
 import base64
-import hmac
 import json
 import re
 import traceback
@@ -85,7 +83,6 @@ class App:
         r("POST", r"/api/gia-lap/tien-ve", self.gia_lap_tien_ve, True)
         r("GET", r"/api/chi-phi", self.chi_phi, True)
         r("GET", r"/api/public/hoa-don", self.public_hoa_don, False)
-        r("POST", r"/webhooks/sepay", self.sepay, False)
         r("POST", r"/api/public/bien-lai/upload-url", self.public_bien_lai_url, False)
         r("POST", r"/api/public/bien-lai", self.public_bien_lai, False)
 
@@ -382,26 +379,6 @@ class App:
                 "ten_tk": nh.get("ten_tk"), "so_tien": con_lai, "noi_dung": hd["ma_hd"],
             } if nh else None,
         }
-
-    # ---------- SePay ----------
-
-    def sepay(self, req):
-        if not config.SEPAY_API_KEY:
-            raise HttpLoi(503, "Chưa cấu hình SePay")
-        # So sánh hằng thời gian (theo mẫu của SePay), không để đoán dần API key qua thời gian phản hồi
-        if not hmac.compare_digest(req["headers"].get("authorization", ""), f"Apikey {config.SEPAY_API_KEY}"):
-            raise HttpLoi(401, "Sai API key")
-        # SePay chỉ tính là gửi thành công khi body ĐÚNG {"success": true} (thêm trường khác là thất bại, SePay gửi lại mãi).
-        # Tiền ra, tài khoản không thuộc nhà trọ nào (vd payload "Gửi thử" của SePay): vẫn trả thành công, không ghi gì.
-        gd = payments.tu_sepay(req["body"])
-        if gd is None:
-            return {"success": True}
-        ref = self.store.get(f"ACCT#{gd['so_tk']}", "-")
-        if ref is None:
-            print(f"SePay: tài khoản {gd['so_tk'][-4:].rjust(len(gd['so_tk']), '*')} không thuộc nhà trọ nào, bỏ qua")
-            return {"success": True}
-        payments.nhan_tien(self.svc, ref["ct"], gd)
-        return {"success": True}
 
 
 def _du_lieu_gia(prof: dict) -> bool:

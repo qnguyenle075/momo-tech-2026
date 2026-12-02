@@ -70,7 +70,6 @@ def test_nha_tro_demo_cu_van_khoa_ngan_hang(ctx):
     app, _ = ctx
     st, d = call(app, "POST", "/api/ngan-hang", {"bin": "970422", "so_tk": "123456", "ten_tk": "A"}, _phien_demo_cu(app))
     assert st == 400 and "ngân hàng giả" in d["loi"]
-    assert app.store.get("ACCT#123456", "-") is None
 
 
 def test_trang_nguoi_thue_nha_tro_demo_cu_van_canh_bao(ctx):

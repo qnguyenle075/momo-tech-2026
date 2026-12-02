@@ -52,7 +52,7 @@ def test_lap_hoa_don_thang_sau_do_khong_dung_vao_hoa_don_rieng(svc):
 def test_tien_ve_tu_khop_va_link_nguoi_thue(svc):
     svc.duyet_nhap("ct1", svc.de_xuat_hoa_don_rieng("ct1", "P1", "Thử chuyển khoản", 10_000)["id"])
     [hd] = _rieng(svc)
-    gd = svc.xu_ly_giao_dich("ct1", {"id": "sepay-9", "nguon": "sepay", "so_tien": 10_000, "thoi_gian": "",
+    gd = svc.xu_ly_giao_dich("ct1", {"id": "gialap-9", "nguon": "gia_lap", "so_tien": 10_000, "thoi_gian": "",
                                       "noi_dung": f"{hd['ma_hd']} chuyen tien", "so_tk": "1"})
     assert gd["trang_thai"] == "da_khop"
     [hd] = _rieng(svc)

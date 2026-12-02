@@ -5,7 +5,7 @@ Tài khoản thử nghiệm do đội tạo (script `scripts/tai_khoan_thu.py`),
   P2 còn nợ, P5 trả thiếu; kỳ hiện tại CHƯA có chỉ số) và `day_du` (8 phòng, 4 kỳ, đủ mọi chức năng: xem `_day_du`).
 - `tao_tai_khoan_thu`: tạo tài khoản mới, hoặc xóa sạch dữ liệu rồi điền lại (giữ `ct` và mật khẩu).
 - Profile có cờ `thu_nghiem`: chỉ cờ này mới bật nút giả lập tiền về.
-- `tao_giao_dich_gia_lap`: dựng giao dịch "tiền về" giả cho nút giả lập (thay cho webhook SePay).
+- `tao_giao_dich_gia_lap`: dựng giao dịch "tiền về" giả cho nút giả lập.
 """
 
 from __future__ import annotations
@@ -51,7 +51,6 @@ NGAN_HANG_GIA = {"bin": "970422", "ten_ngan_hang": "MB Bank", "so_tk": "00000000
 
 
 def _profile(svc: Service, ct: str, kich_ban: str, ten: str, bang_gia: dict | None) -> None:
-    # Không ghi ACCT#: tài khoản giả không được nhận webhook SePay.
     svc.luu_profile(ct, {"ct": ct, "ten": ten, "thu_nghiem": True, "kich_ban": kich_ban,
                          "ngan_hang": dict(NGAN_HANG_GIA), "bang_gia": bang_gia})
 

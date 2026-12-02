@@ -120,7 +120,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 344 test
+cd backend && uv run pytest                                  # 341 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 

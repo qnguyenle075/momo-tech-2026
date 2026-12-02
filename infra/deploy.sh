@@ -5,7 +5,6 @@
 #
 # Secret KHÔNG nằm trong repo: lưu ở ~/.phongtro.env trong CloudShell (tự tạo lần đầu).
 #   AUTH_SECRET      tự sinh
-#   SEPAY_API_KEY    điền tay khi đã đăng ký SePay
 #   PUBLIC_WEB_URL   điền URL frontend (Vercel) khi có
 # ⚠️ Sau 23:59:59 ngày 03/12/2026 KHÔNG chạy lại script này (luật cuộc thi).
 
@@ -28,7 +27,6 @@ if [ ! -f "$ENV_FILE" ]; then
   say "Tạo $ENV_FILE"
   cat > "$ENV_FILE" <<EOF
 AUTH_SECRET=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
-SEPAY_API_KEY=
 PUBLIC_WEB_URL=http://localhost:3000
 MODEL_CHAT=deepseek:flash
 MODEL_VISION=deepseek:flash
@@ -121,7 +119,7 @@ ENV_JSON=$(python3 - <<PY
 import json
 print(json.dumps({"Variables": {
   "TABLE_NAME": "$TABLE", "BUCKET_NAME": "$BUCKET",
-  "AUTH_SECRET": "$AUTH_SECRET", "SEPAY_API_KEY": "${SEPAY_API_KEY:-}",
+  "AUTH_SECRET": "$AUTH_SECRET",
   "PUBLIC_WEB_URL": "$PUBLIC_WEB_URL", "MODEL_CHAT": "$MODEL_CHAT", "MODEL_VISION": "$MODEL_VISION",
   "MODEL_VISION_2": "${MODEL_VISION_2-deepseek:flash-think}",
   "MODEL_DINH_VI": "${MODEL_DINH_VI-deepseek:flash}",
@@ -179,4 +177,4 @@ echo "GET /api/public/hoa-don → HTTP $CODE $(cat /tmp/pt.json)"
 rm -rf "$BUILD"
 echo
 echo "API URL: $URL"
-echo "→ Dùng URL này cho NEXT_PUBLIC_API_URL ở frontend và cho webhook SePay ($URL/webhooks/sepay)."
+echo "→ Dùng URL này cho NEXT_PUBLIC_API_URL ở frontend."

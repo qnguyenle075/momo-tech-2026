@@ -42,17 +42,15 @@ def test_ai_cai_ngan_hang_qua_ban_nhap(ctx):
     duyet_het(app, tok)
     nh = app.svc.profile(ct)["ngan_hang"]
     assert nh == {"bin": "970422", "ten_ngan_hang": "MB Bank", "so_tk": "0123456789", "ten_tk": "NGUYEN VAN A"}
-    assert app.store.get("ACCT#0123456789", "-") == {"ct": ct}
 
 
-def test_doi_ngan_hang_bo_lien_ket_cu(ctx):
+def test_doi_ngan_hang(ctx):
     app, _ = ctx
     tok, ct = _dang_ky(app)
     body = {"bin": "970422", "ten_ngan_hang": "MB Bank", "so_tk": "111111", "ten_tk": "A"}
     assert call(app, "POST", "/api/ngan-hang", body, tok)[0] == 200
     assert call(app, "POST", "/api/ngan-hang", {**body, "so_tk": "222222"}, tok)[0] == 200
-    assert app.store.get("ACCT#111111", "-") is None
-    assert app.store.get("ACCT#222222", "-") == {"ct": ct}
+    assert app.svc.profile(ct)["ngan_hang"]["so_tk"] == "222222"
 
 
 def test_ngan_hang_la_va_thu_nghiem(ctx):

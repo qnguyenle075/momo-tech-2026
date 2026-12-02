@@ -12,10 +12,10 @@ Sơ đồ khóa (pk / sk):
   CT#{ct} / DC#{ky}#{ma}#{id}            khoản điều chỉnh đã duyệt
   CT#{ct} / HD#{ky}#{ma}                 hóa đơn
   CT#{ct} / NHAP#{id}                    bản nháp chờ duyệt
-  CT#{ct} / GD#{id}                      giao dịch tiền về (SePay / giả lập / tay)
+  CT#{ct} / GD#{id}                      giao dịch tiền về (giả lập / dữ liệu mẫu / tay)
   CT#{ct} / XULY#{gd_id}                 giữ chỗ trước khi ghi thu một giao dịch (chống ghi thu hai lần)
   CT#{ct} / CHAT                         lịch sử hội thoại gần nhất
-  MAHD#{ma_hd} / -     TOKEN#{token} / -     ACCT#{so_tk} / -     LOGIN#{username} / -
+  MAHD#{ma_hd} / -     TOKEN#{token} / -     LOGIN#{username} / -
 """
 
 from __future__ import annotations
@@ -293,7 +293,7 @@ class Service:
         self._dat_mat_khau(ten_dn, rec, moi)
         return rec["ct"], self.tao_ma_khoi_phuc(ten_dn)
 
-    # ---------- tài khoản ngân hàng nhận tiền (VietQR + SePay) ----------
+    # ---------- tài khoản ngân hàng nhận tiền (VietQR) ----------
 
     def _kiem_tra_ngan_hang(self, ct: str, bin_: str, ten_ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
         prof = self.profile(ct)
@@ -310,12 +310,8 @@ class Service:
     def cai_ngan_hang(self, ct: str, bin_: str, ten_ngan_hang: str, so_tk: str, ten_tk: str) -> dict:
         nh = self._kiem_tra_ngan_hang(ct, bin_, ten_ngan_hang, so_tk, ten_tk)
         prof = self.profile(ct)
-        cu = (prof.get("ngan_hang") or {}).get("so_tk")
-        if cu and cu != nh["so_tk"] and (self.s.get(f"ACCT#{cu}", "-") or {}).get("ct") == ct:
-            self.s.delete(f"ACCT#{cu}", "-")
         prof["ngan_hang"] = nh
         self.luu_profile(ct, prof)
-        self.s.put(f"ACCT#{nh['so_tk']}", "-", {"ct": ct})
         return nh
 
     # ---------- hợp đồng thuê phòng (in ra ký tay) ----------
@@ -1376,7 +1372,7 @@ class Service:
                     self._ghi_so_thu(ct, hd, int(x["so_tien"]), nguon, x.get("gd_id"), luc)
         self.s.put(_pk(ct), "SOTHU#CHEP", {"luc": self.now().isoformat()})
 
-    # ---------- biên lai người thuê gửi (thay SePay) ----------
+    # ---------- biên lai người thuê gửi ----------
 
     MAX_BIEN_LAI = 5  # mỗi hóa đơn: chặn gửi tràn lan (mỗi lần gửi tốn một lượt đọc ảnh của chủ trọ)
 
