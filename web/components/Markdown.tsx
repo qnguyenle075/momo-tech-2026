@@ -71,5 +71,5 @@ export default function Markdown({ text }: { text: string }) {
     else if (line.trim()) blocks.push(<p key={`p${idx}`}>{inline(line, `p${idx}`)}</p>);
   });
   flush();
-  return <div className="space-y-1.5">{blocks}</div>;
+  return <div className="space-y-1.5 wrap-anywhere">{blocks}</div>;
 }

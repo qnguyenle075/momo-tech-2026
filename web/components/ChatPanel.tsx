@@ -305,7 +305,7 @@ export default function ChatPanel({
                     ))}
                   </div>
                 )}
-                {t.text && <span className="whitespace-pre-wrap">{t.text}</span>}
+                {t.text && <span className="whitespace-pre-wrap wrap-anywhere">{t.text}</span>}
               </div>
             </div>
           ) : (
