@@ -32,7 +32,7 @@ from typing import Any, Callable
 
 from . import auth, config, files, ngu_canh, payments, phien
 from .agent import Agent, doc_anh_co_cache
-from .ai import AI, HetLuot, HetNganSach
+from .ai import AI, HetLuot
 from .ngan_hang import danh_sach as danh_sach_ngan_hang
 from .seed import tao_giao_dich_gia_lap
 from .service import LoiNghiepVu, Service
@@ -120,7 +120,7 @@ class App:
             return _resp(e.status, {"loi": str(e)})
         except LoiNghiepVu as e:
             return _resp(400, {"loi": str(e)})
-        except (HetNganSach, HetLuot) as e:
+        except HetLuot as e:
             return _resp(429, {"loi": str(e)})
         except (json.JSONDecodeError, KeyError, ValueError, TypeError) as e:
             return _resp(400, {"loi": f"Yêu cầu không hợp lệ: {e}"})

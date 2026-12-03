@@ -33,10 +33,7 @@ AGENT_RUNTIME_ARN = _env("AGENT_RUNTIME_ARN")
 
 AUTH_SECRET = _env("AUTH_SECRET", "dev-secret-chi-dung-o-may-local")
 
-# Bảo vệ ngân sách: tài khoản Sandbox bị khóa ở 20 USD và không xem được Billing.
-BUDGET_USD = float(_env("BUDGET_USD", "10"))
 # Mỗi nhà trọ / ngày. Một tin chat = 1–4 lượt gọi, một ảnh đồng hồ = 3 lượt → 80 chỉ đủ ~20 tin, giám khảo thử là hết.
-# Tổng chi phí vẫn bị chặn bởi BUDGET_USD.
 QUOTA_AI_CALLS_PER_DAY = int(_env("QUOTA_AI_CALLS_PER_DAY", "250"))
 
 # Giá ước tính USD / 1 triệu token (input, output). Kiểm tra lại trên trang giá Bedrock.
@@ -56,7 +53,7 @@ CAU_HINH_GUI_AGENT: dict[str, type] = {
     "MODEL_CHAT": str, "MODEL_VISION": str, "MODEL_VISION_2": str, "MODEL_DINH_VI": str,
     # Gửi nội bộ được vì chỉ role của Lambda gọi được runtime
     "DEEPSEEK_API_KEY": str, "DEEPSEEK_BUDGET_USD": float,
-    "BUDGET_USD": float, "QUOTA_AI_CALLS_PER_DAY": int,
+    "QUOTA_AI_CALLS_PER_DAY": int,
 }
 
 

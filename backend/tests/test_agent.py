@@ -131,15 +131,6 @@ def test_tool_loi_tra_ve_cho_mo_hinh(ctx):
     assert res["status"] == "error"
 
 
-def test_het_ngan_sach(ctx, monkeypatch):
-    app, bedrock = ctx
-    tok = tai_khoan_thu(app)
-    monkeypatch.setattr(config, "BUDGET_USD", 0.0001)
-    app.store.incr("USAGE", "TOTAL", {"micro_usd": 1000})
-    st, r = call(app, "POST", "/api/chat", {"text": "ai còn nợ"}, tok)
-    assert st == 429 and bedrock.calls == []
-
-
 def test_chi_phi_duoc_ghi(ctx):
     app, bedrock = ctx
     tok = tai_khoan_thu(app)

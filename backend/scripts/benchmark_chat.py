@@ -216,7 +216,7 @@ KICH_BAN = [
 
 def chay(model: str, chi_tiet: bool) -> tuple[int, int, float]:
     config.MODEL_CHAT = model
-    config.BUDGET_USD, config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
+    config.QUOTA_AI_CALLS_PER_DAY = 10**9
     import boto3
 
     rt = boto3.client("bedrock-runtime", region_name="us-east-1")

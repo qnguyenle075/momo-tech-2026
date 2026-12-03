@@ -81,7 +81,7 @@ def chay_lai(t, ct: str, text: str, bo_lich_su: bool, model: str | None) -> None
     phien_id = None if bo_lich_su or not ds else ds[0]["id"]
     if model:
         config.MODEL_CHAT = model
-    config.BUDGET_USD, config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
+    config.QUOTA_AI_CALLS_PER_DAY = 10**9
     agent = Agent(Service(mem), AI(mem, client=boto3.client("bedrock-runtime", region_name="us-east-1")))
     kq = agent.chay(ct, text, phien_id=phien_id)
     print(f"\n>>> CHẠY LẠI trên bản sao ({config.MODEL_CHAT}{', KHÔNG lịch sử' if bo_lich_su else ''}):")

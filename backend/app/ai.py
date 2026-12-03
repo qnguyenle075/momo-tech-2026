@@ -1,6 +1,6 @@
 """
 Gọi Amazon Nova qua Bedrock, kèm bảo vệ ngân sách:
-- Trước mỗi lần gọi: chặn nếu tổng chi phí ước tính vượt BUDGET_USD hoặc nhà trọ hết lượt trong ngày.
+- Trước mỗi lần gọi: chặn nếu nhà trọ hết lượt trong ngày.
 - Sau mỗi lần gọi: cộng dồn token và chi phí (micro-USD) vào DynamoDB.
 Tài khoản Sandbox bị KHÓA ở 20 USD và không xem được Billing, nên đây là nguồn số liệu duy nhất.
 """
@@ -14,10 +14,6 @@ from typing import Any
 from . import config
 from . import ky as K
 from .store import Store
-
-
-class HetNganSach(Exception):
-    pass
 
 
 class HetLuot(Exception):
@@ -74,12 +70,9 @@ class AI:
             "so_lan_goi": c.get("calls", 0),
             "token_vao": c.get("tin", 0),
             "token_ra": c.get("tout", 0),
-            "nguong_usd": config.BUDGET_USD,
         }
 
     def _kiem_tra(self, ct: str) -> None:
-        if self.s.counters("USAGE", "TOTAL").get("micro_usd", 0) >= config.BUDGET_USD * 1e6:
-            raise HetNganSach("Hệ thống tạm dừng AI để bảo vệ ngân sách. Vui lòng thử lại sau.")
         hom_nay = K.now_vn().strftime("%Y-%m-%d")
         n = self.s.incr(f"CT#{ct}", f"QUOTA#{hom_nay}", {"calls": 1})["calls"]
         if n > config.QUOTA_AI_CALLS_PER_DAY:
@@ -145,7 +138,7 @@ class AI:
         )
         try:
             r = self.converse(ct, dinh_vi, **kw)
-        except (HetNganSach, HetLuot):
+        except HetLuot:
             raise
         except Exception:
             if dinh_vi == config.ANH_DU_PHONG[0]:
@@ -173,7 +166,7 @@ class AI:
         )
         try:
             r = self.converse(ct, dinh_vi, **kw)
-        except (HetNganSach, HetLuot):
+        except HetLuot:
             raise
         except Exception:
             if dinh_vi == config.ANH_DU_PHONG[0]:

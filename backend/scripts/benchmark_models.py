@@ -362,7 +362,7 @@ def main() -> int:
     # ---- Phần ảnh: pipeline nhiều bước của sản phẩm, theo từng bộ mô hình ----
     if a.chi_anh or a.presets:
         ai = AI(MemoryStore(), client=rt)
-        app_config.BUDGET_USD, app_config.QUOTA_AI_CALLS_PER_DAY = 1e9, 10**9
+        app_config.QUOTA_AI_CALLS_PER_DAY = 10**9
         for preset in (a.presets or list(PRESETS)):
             dinh_vi, doc = PRESETS[preset]
             print(f"\n=== ẢNH · {preset}: định vị {ten(dinh_vi)} · đọc {[ten(d) for d in doc]} ===")

@@ -33,7 +33,6 @@ MODEL_VISION=deepseek:flash
 MODEL_VISION_2=deepseek:flash-think
 MODEL_DINH_VI=deepseek:flash
 DEEPSEEK_API_KEY=
-BUDGET_USD=10
 EOF
   chmod 600 "$ENV_FILE"
 fi
@@ -125,7 +124,6 @@ print(json.dumps({"Variables": {
   "MODEL_DINH_VI": "${MODEL_DINH_VI-deepseek:flash}",
   "DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY:-}",
   "AGENT_RUNTIME_ARN": "${AGENT_RUNTIME_ARN:-}",
-  "BUDGET_USD": "$BUDGET_USD",
 }}))
 PY
 )

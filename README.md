@@ -85,7 +85,7 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
 
 - AgentCore lỗi thì Lambda chạy agent tại chỗ.
 - Trang người thuê dùng token ngẫu nhiên trong link, không cần đăng nhập.
-- Bảo vệ ngân sách: tổng chi phí AI bị chặn bởi `BUDGET_USD`; mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); DeepSeek có ngân sách riêng (`DEEPSEEK_BUDGET_USD`), hết thì tự chuyển sang Nova.
+- Giới hạn sử dụng: mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); trợ lý chỉ hỗ trợ việc quản lý nhà trọ, từ chối câu hỏi ngoài phạm vi; DeepSeek có ngân sách riêng (`DEEPSEEK_BUDGET_USD`), hết thì tự chuyển sang Nova.
 
 | Thư mục | Nội dung |
 |---|---|
@@ -119,7 +119,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 341 test
+cd backend && uv run pytest                                  # 340 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 

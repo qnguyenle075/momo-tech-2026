@@ -44,7 +44,7 @@ def _agent():
 
 @app.entrypoint
 def invoke(payload: dict) -> dict:
-    from app.ai import HetLuot, HetNganSach
+    from app.ai import HetLuot
     from app.service import LoiNghiepVu
 
     _ap_cau_hinh(payload.get("cau_hinh") or {})
@@ -54,7 +54,7 @@ def invoke(payload: dict) -> dict:
         return {"ok": True, **kq, "chay_tren": "agentcore"}
     except LoiNghiepVu as e:
         return {"ok": False, "status": 400, "loi": str(e)}
-    except (HetNganSach, HetLuot) as e:
+    except HetLuot as e:
         return {"ok": False, "status": 429, "loi": str(e)}
 
 

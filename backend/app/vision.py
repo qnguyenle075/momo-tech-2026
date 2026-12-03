@@ -153,9 +153,9 @@ def doc_dong_ho(ai: "AI", ct: str, data: bytes, dinh_vi: dict, models: list[str]
         try:
             return _doc_o(ai, ct, m, crop, dinh_vi["loai"])
         except Exception as e:  # một mô hình lỗi (vd API ngoài) → coi như không chắc, không làm sập yêu cầu
-            from .ai import HetLuot, HetNganSach
+            from .ai import HetLuot
 
-            if isinstance(e, (HetLuot, HetNganSach)):
+            if isinstance(e, HetLuot):
                 raise
             return {"model": m, "o_trang": [], "o_do": [], "chi_so": None, "chac_chan": False,
                     "ly_do": f"mô hình lỗi: {str(e)[:80]}"}
