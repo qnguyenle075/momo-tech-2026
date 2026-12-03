@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Đổi mô hình CHAT của trợ lý. Chạy trong CloudShell:
-#   bash infra/doi_mo_hinh_chat.sh deepseek   # DeepSeek V4.1 Flash (hiểu tiếng Việt tốt hơn), lỗi / hết ngân sách → Nova Pro
+#   bash infra/doi_mo_hinh_chat.sh deepseek   # DeepSeek V4.1 Flash (hiểu tiếng Việt tốt hơn), lỗi → Nova Pro
 #   bash infra/doi_mo_hinh_chat.sh nova       # Amazon Nova Pro
 # Chỉ sửa MODEL_CHAT trong ~/.phongtro.env, không đụng API key. Sau đó chạy: bash infra/deploy_agentcore.sh
 

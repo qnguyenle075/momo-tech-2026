@@ -93,12 +93,12 @@ def test_cau_hinh_gui_va_ap_cung_mot_danh_sach(monkeypatch):
         monkeypatch.setattr(config, k, getattr(config, k))  # khôi phục sau test
     gui = config.cau_hinh_gui_agent()
     assert set(gui) == {"TABLE_NAME", "BUCKET_NAME", "MODEL_CHAT", "MODEL_VISION", "MODEL_VISION_2", "MODEL_DINH_VI",
-                        "DEEPSEEK_API_KEY", "DEEPSEEK_BUDGET_USD", "PUBLIC_WEB_URL",
+                        "DEEPSEEK_API_KEY", "PUBLIC_WEB_URL",
                         "QUOTA_AI_CALLS_PER_DAY"}
     config.TABLE_NAME = "bang-cu"
-    config.ap_cau_hinh({**gui, "DEEPSEEK_BUDGET_USD": 1, "QUOTA_AI_CALLS_PER_DAY": "5",
+    config.ap_cau_hinh({**gui, "QUOTA_AI_CALLS_PER_DAY": "5",
                         "MODEL_VISION_2": "", "TABLE_NAME": None, "KHONG_CO_THAT": "x"})
-    assert config.DEEPSEEK_BUDGET_USD == 1.0 and config.QUOTA_AI_CALLS_PER_DAY == 5
+    assert config.QUOTA_AI_CALLS_PER_DAY == 5
     assert config.MODEL_VISION_2 == ""  # chuỗi rỗng có nghĩa (chỉ đọc 1 lần) nên vẫn được áp
     assert config.TABLE_NAME == "bang-cu"  # None thì giữ nguyên
     assert not hasattr(config, "KHONG_CO_THAT")

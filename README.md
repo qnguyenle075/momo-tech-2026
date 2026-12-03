@@ -80,12 +80,12 @@ AWS Lambda + Function URL ──────► Amazon Bedrock AgentCore Runtime
         │                                     │
         ├── DynamoDB (một bảng) ◄─────────────┤
         ├── S3 (ảnh công tơ, ảnh biên lai)    │
-        └── chat và đọc ảnh: DeepSeek V4.1 Flash, lỗi hoặc hết ngân sách thì Amazon Nova (Bedrock)
+        └── chat và đọc ảnh: DeepSeek V4.1 Flash, lỗi thì Amazon Nova (Bedrock)
 ```
 
 - AgentCore lỗi thì Lambda chạy agent tại chỗ.
 - Trang người thuê dùng token ngẫu nhiên trong link, không cần đăng nhập.
-- Giới hạn sử dụng: mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); trợ lý chỉ hỗ trợ việc quản lý nhà trọ, từ chối câu hỏi ngoài phạm vi; DeepSeek có ngân sách riêng (`DEEPSEEK_BUDGET_USD`), hết thì tự chuyển sang Nova.
+- Giới hạn sử dụng: mỗi nhà trọ có giới hạn số lượt gọi AI mỗi ngày (`QUOTA_AI_CALLS_PER_DAY`); trợ lý chỉ hỗ trợ việc quản lý nhà trọ, từ chối câu hỏi ngoài phạm vi; DeepSeek lỗi thì tự chuyển sang Nova.
 
 | Thư mục | Nội dung |
 |---|---|
@@ -119,7 +119,7 @@ npm run dev                                # http://localhost:3000
 Kiểm tra:
 
 ```bash
-cd backend && uv run pytest                                  # 340 test
+cd backend && uv run pytest                                  # 339 test
 cd web && npx next typegen && npx tsc --noEmit && npx eslint .
 ```
 
@@ -181,7 +181,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 | Mô hình | Việc | Dữ liệu gửi đi |
 |---|---|---|
 | DeepSeek V4.1 Flash (API ngoài AWS) | Chat: hiểu lệnh, gọi công cụ, trả lời | Tin nhắn của chủ trọ, sổ trọ tóm tắt (tên người thuê, số người, chỉ số, tiền nợ). Không gửi số điện thoại |
-| Amazon Nova Pro (Bedrock) | Dự phòng chat và đọc ảnh khi DeepSeek lỗi hoặc hết ngân sách | Như dòng chat ở trên; ảnh công tơ, ảnh biên lai |
+| Amazon Nova Pro (Bedrock) | Dự phòng chat và đọc ảnh khi DeepSeek lỗi | Như dòng chat ở trên; ảnh công tơ, ảnh biên lai |
 | Amazon Nova 2 Lite (Bedrock) | Dự phòng đọc ảnh công tơ (lần đọc thứ hai) | Ảnh công tơ |
 | DeepSeek V4.1 Flash (API ngoài AWS) | Đọc ảnh công tơ (định vị và đọc từng ô số) | Ảnh chủ trọ gửi trong chat |
 | DeepSeek V4.1 Flash (API ngoài AWS) | **Đọc ảnh biên lai chuyển khoản** người thuê gửi | Ảnh biên lai: có thể chứa tên người chuyển, tên và số tài khoản người nhận, số tiền, nội dung, mã giao dịch |
@@ -192,7 +192,7 @@ Phiên bản đầy đủ, gồm cả phụ thuộc gián tiếp, nằm trong `w
 
 ## Dịch vụ bên thứ ba
 
-- **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Tin nhắn chat và sổ trọ tóm tắt cũng đi qua DeepSeek (DeepSeek lỗi hoặc hết ngân sách thì chuyển sang Amazon Nova Pro); số điện thoại người thuê không bao giờ được đưa cho AI.
+- **DeepSeek API:** ảnh công tơ và **ảnh biên lai** được gửi tới máy chủ DeepSeek (ngoài AWS) để đọc. Biên lai có thể chứa tên người và số tài khoản. Tin nhắn chat và sổ trọ tóm tắt cũng đi qua DeepSeek (DeepSeek lỗi thì chuyển sang Amazon Nova Pro); số điện thoại người thuê không bao giờ được đưa cho AI.
 - **Vercel:** phục vụ giao diện tĩnh.
 
 ## Tài sản có sẵn

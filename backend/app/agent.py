@@ -596,7 +596,7 @@ class Agent:
             traceback.print_exc()
             if self._mo_hinh != CHAT_DU_PHONG:
                 print(f"[agent] {self._mo_hinh} lỗi → chuyển {CHAT_DU_PHONG}")
-                # Mô hình ngoài (DeepSeek) lỗi / hết ngân sách riêng → cả lượt này chuyển sang Nova trên Bedrock
+                # Mô hình ngoài (DeepSeek) lỗi → cả lượt này chuyển sang Nova trên Bedrock
                 self._mo_hinh = CHAT_DU_PHONG
                 return self._goi(ct, system, messages, ep_tool)
             if not ep_tool:

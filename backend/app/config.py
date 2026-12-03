@@ -15,7 +15,7 @@ REGION = _env("AWS_REGION", "us-east-1")
 PUBLIC_WEB_URL = _env("PUBLIC_WEB_URL", "http://localhost:3000").rstrip("/")
 
 # Mô hình: inference profile theo FAQ BTC. Chốt Nova 2 Lite sau benchmark 28/11 (12/12, nhanh nhất).
-MODEL_CHAT = _env("MODEL_CHAT", "deepseek:flash")  # 02/12: DeepSeek hiểu tiếng Việt tốt hơn Nova; lỗi / hết ngân sách → Nova Pro
+MODEL_CHAT = _env("MODEL_CHAT", "deepseek:flash")  # 02/12: DeepSeek hiểu tiếng Việt tốt hơn Nova; lỗi → Nova Pro
 MODEL_VISION = _env("MODEL_VISION", "deepseek:flash")  # đọc ô lần 1 (đồng hồ)
 # Đọc đồng hồ nhiều bước (app/vision.py): mô hình định vị khung số + mô hình đọc thứ hai để đối chiếu.
 # Nova Lite giữ nhiều chi tiết ảnh hơn (≈2.700 token/ảnh so với ≈780 của Nova 2 Lite) nên dùng để định vị.
@@ -24,7 +24,6 @@ MODEL_DINH_VI = _env("MODEL_DINH_VI", "deepseek:flash")
 MODEL_VISION_2 = _env("MODEL_VISION_2", "deepseek:flash-think")  # trống = chỉ đọc 1 lần
 # DeepSeek (ngoài AWS, đội tự trả tiền) — chỉ dùng đọc ảnh đồng hồ. Mã mô hình: "deepseek:flash" / "deepseek:flash-think".
 DEEPSEEK_API_KEY = _env("DEEPSEEK_API_KEY")
-DEEPSEEK_BUDGET_USD = float(_env("DEEPSEEK_BUDGET_USD", "1.8"))  # đội còn 2 USD → chừa 0,2
 # Không có DeepSeek (thiếu key / hết tiền / lỗi) → đọc ảnh bằng bộ Nova này (benchmark 28/11: tốt nhất trong các bộ Nova)
 ANH_DU_PHONG = ("us.amazon.nova-pro-v1:0", ["us.amazon.nova-pro-v1:0", "us.amazon.nova-2-lite-v1:0"])
 
@@ -52,7 +51,7 @@ CAU_HINH_GUI_AGENT: dict[str, type] = {
     "TABLE_NAME": str, "BUCKET_NAME": str, "PUBLIC_WEB_URL": str,
     "MODEL_CHAT": str, "MODEL_VISION": str, "MODEL_VISION_2": str, "MODEL_DINH_VI": str,
     # Gửi nội bộ được vì chỉ role của Lambda gọi được runtime
-    "DEEPSEEK_API_KEY": str, "DEEPSEEK_BUDGET_USD": float,
+    "DEEPSEEK_API_KEY": str,
     "QUOTA_AI_CALLS_PER_DAY": int,
 }
 

@@ -1,4 +1,4 @@
-"""Agent chat: tool, chốt chặn, ngân sách AI."""
+"""Agent chat: tool, chốt chặn, giới hạn lượt AI."""
 
 from app import auth, config
 from tests.fakes import goi_tool, tra_loi

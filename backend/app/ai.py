@@ -1,5 +1,5 @@
 """
-Gọi Amazon Nova qua Bedrock, kèm bảo vệ ngân sách:
+Gọi Amazon Nova qua Bedrock, kèm giới hạn lượt gọi:
 - Trước mỗi lần gọi: chặn nếu nhà trọ hết lượt trong ngày.
 - Sau mỗi lần gọi: cộng dồn token và chi phí (micro-USD) vào DynamoDB.
 Tài khoản Sandbox bị KHÓA ở 20 USD và không xem được Billing, nên đây là nguồn số liệu duy nhất.
@@ -79,10 +79,8 @@ class AI:
             raise HetLuot("Nhà trọ này đã dùng hết lượt AI hôm nay. Bạn vẫn có thể thao tác thủ công.")
 
     def deepseek_dung_duoc(self) -> bool:
-        """DeepSeek là API ngoài, đội tự trả tiền (vài USD) → có key và còn ngân sách riêng mới dùng."""
-        if not config.DEEPSEEK_API_KEY:
-            return False
-        return self.s.counters("USAGE", "DEEPSEEK").get("micro_usd", 0) < config.DEEPSEEK_BUDGET_USD * 1e6
+        """DeepSeek là API ngoài: có key thì dùng. Gọi lỗi (kể cả hết tiền trong tài khoản DeepSeek) thì chuyển sang Nova."""
+        return bool(config.DEEPSEEK_API_KEY)
 
     def converse(self, ct: str, model_id: str, **kw) -> dict:
         self._kiem_tra(ct)
@@ -91,7 +89,7 @@ class AI:
         ds = deepseek.la_deepseek(model_id)
         if ds:
             if not self.deepseek_dung_duoc():
-                raise RuntimeError("DeepSeek không dùng được (thiếu key hoặc hết ngân sách riêng)")
+                raise RuntimeError("DeepSeek không dùng được (thiếu key)")
             r = deepseek.converse(model_id, **kw)
         else:
             r = self.client.converse(modelId=model_id, **kw)

@@ -65,16 +65,8 @@ def test_pipeline_nova_cung_deepseek(gia_api, monkeypatch):
     )
     d = AI(store, client=nova).doc_anh("ct", anh_jpeg())
     assert d["chi_so"] == 11718 and not d["can_chup_lai"]
-    # Chi phí đếm RIÊNG: 2 lần Nova vào ngân sách AWS, 1 lần DeepSeek vào ngân sách của đội
+    # Chi phí đếm RIÊNG: 2 lần Nova (AWS), 1 lần DeepSeek
     assert store.counters("USAGE", "TOTAL")["calls"] == 2 and store.counters("USAGE", "DEEPSEEK")["calls"] == 1
-
-
-def test_het_tien_deepseek_chuyen_sang_nova(gia_api, monkeypatch):
-    monkeypatch.setattr(config, "MODEL_DINH_VI", "deepseek:flash")
-    store = MemoryStore()
-    store.incr("USAGE", "DEEPSEEK", {"micro_usd": int(config.DEEPSEEK_BUDGET_USD * 1e6)})
-    ai = AI(store, client=FakeBedrock())
-    assert ai.bo_mo_hinh_anh() == config.ANH_DU_PHONG
 
 
 def test_deepseek_loi_o_buoc_dinh_vi_thi_dung_nova(monkeypatch):
@@ -155,7 +147,7 @@ def test_agent_chat_bang_deepseek(monkeypatch, ctx):
     _, r = call(app, "POST", "/api/chat", {"text": f"điện phòng 2 là {moc + 60}"}, tok)
     assert r["mo_hinh"] == "deepseek:flash" and r["ban_nhap"][0]["payload"]["gia_tri"] == moc + 60
     assert bedrock.calls == []
-    assert app.ai.s.counters("USAGE", "DEEPSEEK")["calls"] == 2  # tính vào ngân sách DeepSeek riêng
+    assert app.ai.s.counters("USAGE", "DEEPSEEK")["calls"] == 2  # đếm riêng chi phí DeepSeek
 
 
 def test_deepseek_loi_thi_ca_luot_chuyen_sang_nova(monkeypatch, ctx):
